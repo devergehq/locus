@@ -1,7 +1,7 @@
 ---
 id: drafting-desk
 name: Drafting Desk
-description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.3.0 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
+description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.5.2 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
 triggers:
   - drafting session
   - drafting desk
@@ -28,12 +28,13 @@ If the developer asks you to confirm something, tell them it is theirs to do in 
 dashboard and why. A package an agent confirmed is worse than one nobody confirmed,
 because it looks agreed.
 
-## Before anything else: is `drafting-desk` 0.3.0 or later installed?
+## Before anything else: is `drafting-desk` 0.5.2 or later installed?
 
 Run `drafting-desk --version` before you propose a tier, fetch a ticket or record
 anything. The binary is the desk; without it nothing in this skill can be recorded. This
-skill needs **0.3.0 or later**: older binaries have no `point`, `say`, `inbox` or
-`activity`, and the commands below fail.
+skill needs **0.5.2 or later**: older binaries have no `section set --summary`, `say
+--label`, `ref add` or `figure --point`, and their inbox never carries a "That's not why",
+so the commands below fail or the developer's replies go unhandled.
 
 If it is missing or older, **stop** and tell the developer how to install or upgrade it. Do
 not install it yourself, and do not carry on with the conversation as if the record were
@@ -45,7 +46,7 @@ git clone https://github.com/devergehq/drafting-desk && cd drafting-desk   # or:
 cargo install --path crates/cli                  # puts `drafting-desk` on PATH
 ```
 
-Then ask them to come back once `drafting-desk --version` prints 0.3.0 or later. An
+Then ask them to come back once `drafting-desk --version` prints 0.5.2 or later. An
 existing store upgrades itself the first time the new binary opens it.
 
 ## 0. Pick the tier in your first message
@@ -116,9 +117,36 @@ drafting-desk entry add --session <slug> --section frontend --kind state --text 
 ```
 
 Hide what this work does not touch; pick a template where a page needs one. Put what you
-already know on the pages as `note` entries, and front-end states as `state` rows; `--point Q-n` ties one to the
-open point it waits on. Change one with `entry set E-n`; take one out with `withdraw E-n
---reason …`.
+already know on the pages as `note` entries, and front-end states as `state` rows. Change
+one with `entry set E-n`; take one out with `withdraw E-n --reason …`.
+
+**A row that waits on a question says so:** `entry add … --point Q-n`. The Workbook's
+focus view lists the questions a page's rows point at first, so the question shows up on
+the page where it matters.
+
+**Give every section you fill a one-line summary** for its Board tile, and update it as the
+section changes. Without one the tile just lists its items.
+
+```sh
+drafting-desk section set --session <slug> backend --summary "1a: where the snooze lives, column or table"
+```
+
+**Where something lives in the code is a ref, not prose.** Don't bury `file:line` in a
+note or a message; add it, and the back-end page lists it under its diagram:
+
+```sh
+drafting-desk ref add --session <slug> --section backend crates/store/src/desk.rs:1150-1180 \
+  --note "developer_says: where a choice is bound" --point Q-1
+```
+
+`--section` defaults to `backend`; `--point` ties the ref to the open point it bears on.
+
+**A blocker is a plan note tagged `open` that names the ticket**, so the nav reads "waits on
+DEV-1353":
+
+```sh
+drafting-desk entry add --session <slug> --section plan --text "Can't ship before DEV-1353 lands the findings migration" --tag open
+```
 
 Then ask the developer to run `drafting-desk serve` **in their own terminal** now (not
 through you, so the sign-in link is not in this transcript). They answer your questions
@@ -138,9 +166,13 @@ drafting-desk inbox --session <slug> --wait
 It exits when something arrives, which wakes you. Then:
 
 1. Read its JSON. Each message carries a `next` field: do what it says. It also carries
-   the open `point` a choice is about, or the `proposal` a reply answers.
+   the open `point` a choice is about, or the `proposal` a reply answers. A message with
+   `"intent": "not_why"` is his "That's not why" on a write-up (see below).
 2. **Re-arm it at once**, in the background, before you start on the work. Every return,
    every time, until the sitting ends.
+
+His messages can be long: the composer grows, and he may send several lines with numbered
+asks. Answer them point by point, in his numbering, and don't drop the ones that are hard.
 
 While it waits, the dashboard shows you as listening. If it is not running, the top bar
 reads **Not listening** and what the developer sends sits in a queue. That reading is
@@ -152,11 +184,12 @@ Before a longer piece of work (writing up a decision, dispatching a sheet), you 
 what you are doing:
 
 ```sh
-drafting-desk activity --session <slug> --section backend --item Q-3 "Writing up D-6 for Q-3"
+drafting-desk activity --session <slug> --section backend --item Q-3 "Writing up Q-3"
 ```
 
 It shows in the top bar until your next `say` clears it (or `activity --clear`), and goes
-stale after 15 minutes. It confirms nothing.
+stale after 15 minutes. It confirms nothing. With `--item Q-n` on an answered point, that
+point's trail is marked "agent on it".
 
 ## 2. Talk it through
 
@@ -200,14 +233,61 @@ drafting-desk say --session <slug> --section frontend --proposal "Hide snoozed f
 with Accept, Change it or Not now, and the reply comes back through the listener. Make an
 accepted change through the CLI, then `say` what changed.
 
-**When the developer chooses**, his Choose arrives through the listener. Choosing is not
-deciding: you record the decision, and he confirms it.
+**Label a message that corrects, replaces or follows up an earlier one**, so he can tell at
+a glance why it is there. Use a few words, 40 characters at most (longer is refused):
 
-1. Record it with `decision add --resolves Q-n`: the chosen option, and **every** other
-   option under `--rejected` with the reason it lost (see below).
-2. `say` on the same section with `--ref D-n`: what you recorded, and that it now **awaits
-   his confirm**, with the ✓ Confirm on the decision's card (beside the point in
-   Conversation, or on the Decisions page), or **Review and confirm** on the Board.
+```sh
+drafting-desk say --session <slug> --section backend --ref Q-1 --label "corrected question" "Q-1 now asks where, not whether."
+```
+
+Common labels are "corrected question", "write-up" and "new since <date>". Leave it out on
+an ordinary reply, and the dashboard picks one.
+
+### The trail: he chooses, you write up, he confirms
+
+**When the developer chooses**, his Choose arrives through the listener. Choosing is not
+deciding: you record the decision, and he confirms it. Each answered point gets a trail
+with three stops (his choice, your write-up, his confirm), shown in the agent panel, on the
+Decisions page and in the decision's history.
+
+1. **Check the latest choice first.** Until your write-up lands he can switch ("Switch to
+   A?"), so the message that woke you may not be his last word. Read the point's current
+   `answer` before you write:
+   ```sh
+   drafting-desk point list --session <slug> | jq -r '.points[] | select(.ref == "Q-1") | .answer.option'
+   ```
+   Use this, not a plain `inbox`: the listener is armed, and a second reader would take
+   its messages. If more choices arrive for the same point, the latest one counts.
+2. **Say you're on it:** `activity --session <slug> --section <key> --item Q-n "Writing up
+   Q-n"`. The trail shows "agent on it".
+3. **Record it** with `decision add --resolves Q-n`: the chosen option, and **every** other
+   option under `--rejected` with the reason it lost (see below). Once it lands the point
+   is resolved, and a later Choose on it is refused.
+4. **`say` what you recorded**, on the same section with `--ref D-n` and `--label
+   "write-up"`. That `say` also clears the activity line.
+
+The trail then moves to **waits on you** by itself. **Don't ask him in chat to confirm a
+write-up**, and don't walk him through how. The trail's ✓ Confirm, the Decisions page and **Review and confirm**
+on the Board are the places to confirm, and he can already see them. Never send him to the
+Requirements page to confirm anything: it shows status only and has no Confirm.
+
+### "That's not why"
+
+Under a write-up he can press **That's not why**: the reasons you wrote are not why he
+chose it. It reaches you as a message with `"intent": "not_why"`, `ref` the decision
+(`D-n`), and his note as the body. **The choice stands. Don't reopen it** and don't put the
+point back on the desk. Rewrite the reasons:
+
+```sh
+drafting-desk decision add --session <slug> --title "Where the snooze lives" --context "…" \
+  --supersedes D-1 --chosen "B: Separate snoozes table, findings stay untouched during DEV-1353" \
+  --rejected "A: Status column on findings :: it migrates findings while DEV-1353 changes them" --req R-1
+drafting-desk say --session <slug> --section decisions --ref D-2 --label "corrected write-up" "D-2 replaces D-1's reasons: …"
+```
+
+Keep the same chosen option and leave out `--resolves`; the point follows the decision it
+supersedes. Take his note as the reason, in his words where you can, and `say` what changed
+between the two write-ups. The new decision waits on his confirm like the first.
 
 **Tags are your reading, never his confirmation.** `--tag agreed|open|gap|info` on an
 entry or figure is your label for the page. `agreed` means he said so in the conversation
@@ -286,8 +366,13 @@ drafting-desk figure add --session <slug> --section frontend --png /tmp/review-p
   --title "Review page, snoozed" --caption "What the reviewer sees after snoozing two findings" --tag open
 ```
 
+When a frame shows a specific open point, add `--point Q-n` (or `figure set F-n --point
+Q-n` later), and Conversation shows the frame beside that point. Without it, the point gets
+its page's frames, captioned with the page they came from.
+
 Re-export and `figure add` again when the frame changes; `figure set F-n` changes only the
-caption or tag. A figure answers no requirement on its own; the decision it illustrates does.
+caption, tag or point. A figure answers no requirement on its own; the decision it
+illustrates does.
 
 ## 4. Check coverage, and what is still his
 
@@ -313,9 +398,10 @@ with a reason, or tell the developer it is a known gap. Do not paper over a gap 
 
 When the conversation has settled, ask the developer to review and confirm in the
 dashboard (`drafting-desk serve` in **their own terminal**, if it is not running already).
-Each decision has ✓ Confirm on its card; **Review and confirm** on the Board agrees to
-everything waiting on one screen, requirements first. In Lite, hand him the by-ref list
-from step 4 with it. Wait for him; do not
+Each write-up has ✓ Confirm on its trail and on the Decisions page; **Review and confirm**
+on the Board agrees to everything waiting on one screen, requirements first. Name those
+places, never the Requirements page. In Lite, hand him the by-ref list from step 4 with it.
+Wait for him; do not
 poll the server for confirmations. The listener tells you if he writes.
 
 ## 6. Export
