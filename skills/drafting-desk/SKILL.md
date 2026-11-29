@@ -1,7 +1,7 @@
 ---
 id: drafting-desk
 name: Drafting Desk
-description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.5.2 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
+description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.5.5 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
 triggers:
   - drafting session
   - drafting desk
@@ -28,13 +28,15 @@ If the developer asks you to confirm something, tell them it is theirs to do in 
 dashboard and why. A package an agent confirmed is worse than one nobody confirmed,
 because it looks agreed.
 
-## Before anything else: is `drafting-desk` 0.5.2 or later installed?
+## Before anything else: is `drafting-desk` 0.5.5 or later installed?
 
 Run `drafting-desk --version` before you propose a tier, fetch a ticket or record
 anything. The binary is the desk; without it nothing in this skill can be recorded. This
-skill needs **0.5.2 or later**: older binaries have no `section set --summary`, `say
+skill needs **0.5.5 or later**: binaries before 0.5.2 have no `section set --summary`, `say
 --label`, `ref add` or `figure --point`, and their inbox never carries a "That's not why",
-so the commands below fail or the developer's replies go unhandled.
+so the commands below fail or the developer's replies go unhandled. Before 0.5.5 the chat
+shows your messages as raw text, so the markdown this skill writes arrives as asterisks
+and backticks.
 
 If it is missing or older, **stop** and tell the developer how to install or upgrade it. Do
 not install it yourself, and do not carry on with the conversation as if the record were
@@ -46,7 +48,7 @@ git clone https://github.com/devergehq/drafting-desk && cd drafting-desk   # or:
 cargo install --path crates/cli                  # puts `drafting-desk` on PATH
 ```
 
-Then ask them to come back once `drafting-desk --version` prints 0.5.2 or later. An
+Then ask them to come back once `drafting-desk --version` prints 0.5.5 or later. An
 existing store upgrades itself the first time the new binary opens it.
 
 ## 0. Pick the tier in your first message
@@ -242,6 +244,26 @@ drafting-desk say --session <slug> --section backend --ref Q-1 --label "correcte
 
 Common labels are "corrected question", "write-up" and "new since <date>". Leave it out on
 an ordinary reply, and the dashboard picks one.
+
+**Write chat messages in basic markdown.** Your messages in the dashboard chat (`say` and
+proposals) render:
+
+- links, **bold**, *italic*, `inline code`, bullet and numbered lists, code blocks and quotes;
+- a single newline as a line break.
+
+Some markdown does not render:
+
+- A heading shows as a bold line at body size, so open with a **bold lead-in** instead.
+- Tables, images and raw HTML show as their source text, so keep them out of chat. A table
+  belongs in a sheet or an entry.
+
+Links:
+
+- Write full `https://` URLs. Only `http`, `https` and `mailto` links become clickable.
+- Relative paths and `file:` links stay text. A code location still goes through `ref add
+  path:line`.
+
+His messages stay plain text, so don't read meaning into formatting he can't send.
 
 ### The trail: he chooses, you write up, he confirms
 
