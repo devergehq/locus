@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.27] — 2026-11-30
+
 ### Changed
 
 - **The `drafting-desk` skill teaches Drafting Desk 0.6.1.** It now needs 0.6.1 or later and
