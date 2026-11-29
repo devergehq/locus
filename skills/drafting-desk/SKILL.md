@@ -268,7 +268,7 @@ Links:
 - Relative paths and `file:` links stay text. A code location still goes through `ref add
   path:line`.
 
-**The same markdown renders in the record:** point context; option summary, cost and undo;
+**Markdown also renders in the record:** point context; option summary, cost and undo;
 decision context and reasons (chosen and "lost because"); requirement text; figure
 captions; ref notes; entry text; section intros; tile lines; and the activity line. Board
 tile lines show the formatting but no clickable links. Titles and questions stay plain:
