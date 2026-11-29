@@ -11,6 +11,26 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- **The `drafting-desk` skill teaches Drafting Desk 0.5.2.** It now needs 0.5.2 or later and
+  stops with upgrade steps otherwise. The agent:
+  - gives each section it fills a Board tile summary (`section set --summary`);
+  - labels a message that corrects or follows up another (`say --label`, at most 40
+    characters);
+  - records code locations with `ref add path:line` instead of prose;
+  - ties a frame or a waiting row to its question with `--point Q-n`;
+  - writes a blocker as an `open` plan note naming the ticket.
+
+  A Choose now runs as the trail. The agent re-reads the point's latest `answer` (`point
+  list`, never a second `inbox`), posts `activity --item Q-n`, records `decision add
+  --resolves Q-n` with every loser's reason, and posts `say --label "write-up"`. The trail
+  then shows "waits on you" by itself, so the agent doesn't ask for a confirm in chat and
+  never sends anyone to the Requirements page to confirm. A "That's not why"
+  (`intent: "not_why"`) keeps the choice and rewrites the reasons as `decision add
+  --supersedes D-n`, with no `--resolves`. Long, numbered messages are answered point by
+  point. The trust paragraph is unchanged byte for byte, and Lite stays terminal-only.
+
 ## [0.5.24] — 2026-11-29
 
 ### Added
