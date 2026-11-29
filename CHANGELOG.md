@@ -13,6 +13,21 @@ refuses to build when they disagree.
 
 ### Added
 
+- **The `drafting-desk` skill runs a sitting on Drafting Desk 0.3.0's live desk.** It now checks
+  `drafting-desk --version` is 0.3.0 or later and stops with upgrade steps if not. A Full session
+  shapes the board first (`section set`, `--hide` what the work doesn't touch, `entry add` for
+  notes and state rows) and asks the developer to start `serve` then, not at the end. Every real
+  question goes on the desk as `point add`, with cost and undo per option and no choice made. The
+  agent keeps `inbox --wait` running in the background for the whole sitting, re-arms it after
+  every return and acts on each message's `next`. Without it the dashboard reads **Not
+  listening**. It talks with `say --section --ref` (and `--proposal` for a change that needs a
+  yes), and may post an `activity` line before longer work. A Choose becomes `decision add
+  --resolves Q-n` with every losing option's reason, then a `say` that the decision awaits his
+  confirm and where he gives it. Pen frames go on as `figure add` PNGs. Tags are the agent's
+  reading, never a confirmation. Before export, and when asked what's left, it lists everything
+  still proposed or needing reconfirm by ref, plus unresolved open points. Lite stays
+  terminal-only. The trust rules are unchanged word for word.
+
 - **Drafting Desk's session skill ships with the plugin, as `drafting-desk`.** It turns a Linear
   ticket or an idea into a traced design package before any code — requirements, sheets on
   demand, decisions with the options that lost — recorded through the `drafting-desk` CLI and

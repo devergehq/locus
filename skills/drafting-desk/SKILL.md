@@ -1,7 +1,7 @@
 ---
 id: drafting-desk
 name: Drafting Desk
-description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; the skill stops and says how to install it if it is missing. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
+description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.3.0 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
 triggers:
   - drafting session
   - drafting desk
@@ -28,21 +28,25 @@ If the developer asks you to confirm something, tell them it is theirs to do in 
 dashboard and why. A package an agent confirmed is worse than one nobody confirmed,
 because it looks agreed.
 
-## Before anything else: is `drafting-desk` installed?
+## Before anything else: is `drafting-desk` 0.3.0 or later installed?
 
-Run `command -v drafting-desk` before you propose a tier, fetch a ticket or record
-anything. The binary is the desk; without it nothing in this skill can be recorded.
+Run `drafting-desk --version` before you propose a tier, fetch a ticket or record
+anything. The binary is the desk; without it nothing in this skill can be recorded. This
+skill needs **0.3.0 or later**: older binaries have no `point`, `say`, `inbox` or
+`activity`, and the commands below fail.
 
-If it is not on PATH, **stop** and tell the developer how to install it. Do not install it
-yourself, and do not carry on with the conversation as if the record were being kept:
+If it is missing or older, **stop** and tell the developer how to install or upgrade it. Do
+not install it yourself, and do not carry on with the conversation as if the record were
+being kept:
 
 ```sh
-git clone https://github.com/devergehq/drafting-desk && cd drafting-desk
+git clone https://github.com/devergehq/drafting-desk && cd drafting-desk   # or: git pull in an existing clone
 (cd web && pnpm install && pnpm run generate)   # the dashboard is built into the binary
 cargo install --path crates/cli                  # puts `drafting-desk` on PATH
 ```
 
-Then ask them to come back once `drafting-desk --version` works.
+Then ask them to come back once `drafting-desk --version` prints 0.3.0 or later. An
+existing store upgrades itself the first time the new binary opens it.
 
 ## 0. Pick the tier in your first message
 
@@ -94,11 +98,121 @@ drafting-desk req add --session <slug> --kind functional --origin agent --text "
 Then show the developer the list (`drafting-desk session show <slug>`, summarised) and ask
 what is wrong or missing **before** designing anything.
 
+**Lite goes straight to step 2 and talks in the terminal:** no board, no open points, no
+listener; the dashboard only for confirming at the end. Everything from here to step 2
+is Full.
+
+### Set up the board (Full)
+
+Shape the desk to this piece of work before the conversation starts. Sections are
+`problem, today, frontend, backend, data, workflows, requirements, decisions, plan,
+delivery`; `drafting-desk section list --session <slug>` shows each with its template.
+
+```sh
+drafting-desk section set --session <slug> data --hide                       # a bug fix may not need it
+drafting-desk section set --session <slug> frontend --template frontend --heading "The review page"
+drafting-desk entry add --session <slug> --section today --text "Snooze lives only in the browser" --tag info
+drafting-desk entry add --session <slug> --section frontend --kind state --text "Snoozed finding" --detail "Greyed, hidden from Post" --tag open
+```
+
+Hide what this work does not touch; pick a template where a page needs one. Put what you
+already know on the pages as `note` entries, and front-end states as `state` rows; `--point Q-n` ties one to the
+open point it waits on. Change one with `entry set E-n`; take one out with `withdraw E-n
+--reason …`.
+
+Then ask the developer to run `drafting-desk serve` **in their own terminal** now (not
+through you, so the sign-in link is not in this transcript). They answer your questions
+and accept your proposals there during the sitting, not only at the end.
+
+### Listen for the whole sitting (Full)
+
+The developer writes to you from the dashboard: a message in the composer, a **Choose**
+on an open point, an **Accept / Change it / Not now** on a proposal. You only hear it if you
+are listening. Start the listener as soon as the board is set up, with Bash
+`run_in_background: true`:
+
+```sh
+drafting-desk inbox --session <slug> --wait
+```
+
+It exits when something arrives, which wakes you. Then:
+
+1. Read its JSON. Each message carries a `next` field: do what it says. It also carries
+   the open `point` a choice is about, or the `proposal` a reply answers.
+2. **Re-arm it at once**, in the background, before you start on the work. Every return,
+   every time, until the sitting ends.
+
+While it waits, the dashboard shows you as listening. If it is not running, the top bar
+reads **Not listening** and what the developer sends sits in a queue. That reading is
+honest; fix it by re-arming, never by explaining it away. Do not run a plain `inbox`
+while the listener is armed: whichever reads first marks the messages read, and the
+other never sees them.
+
+Before a longer piece of work (writing up a decision, dispatching a sheet), you may say
+what you are doing:
+
+```sh
+drafting-desk activity --session <slug> --section backend --item Q-3 "Writing up D-6 for Q-3"
+```
+
+It shows in the top bar until your next `say` clears it (or `activity --clear`), and goes
+stale after 15 minutes. It confirms nothing.
+
 ## 2. Talk it through
 
 This is the part that matters. Ask the questions a good reviewer would ask at the end,
 now: what happens at the edges, who is allowed, what changes for existing data, what the
 options are. One or two questions at a time.
+
+**Put every real question on the desk as an open point (Full).** An open point has two or
+more options and **no choice**. Do not decide it, and do not lead with your favourite.
+Give each option what it costs and how hard it is to undo, in an options file:
+
+```json
+[
+  {"label": "A", "title": "Status column on findings", "summary": "One place to read",
+   "cost": "A migration on findings\nEvery reader learns a new status", "undo": "Easy: drop the column"},
+  {"label": "B", "title": "Separate snoozes table", "summary": "History for free",
+   "cost": "Every read of a finding needs a join", "undo": "Hard once other tables point at it"}
+]
+```
+
+```sh
+drafting-desk point add --session <slug> --section backend --label 1a \
+  --title "Where the snooze lives" --question "Where should a snooze be stored?" \
+  --context "It must survive a reload and clear when the next round opens." \
+  --options-file /tmp/q-snooze.json --req R-6 --req R-8
+```
+
+Add `--scope` for a scope question ("is this in?") rather than a design question. A
+point's options are fixed once added; if the question changes, withdraw it and add a new
+one. In Lite, ask in the terminal instead.
+
+**Talk to the developer on the desk, next to what you mean:**
+
+```sh
+drafting-desk say --session <slug> --section backend --ref Q-1 "Put 1a on the desk: the cost is mostly in the migration."
+drafting-desk say --session <slug> --section frontend --proposal "Hide snoozed findings from Post" --touches frontend,backend "…what and why…"
+```
+
+`--section` is a section key or `board`; `--ref` is the item (`Q-n`, `R-n`, `S-n`, `D-n`,
+`E-n`, `F-n`). Use `--proposal "title"` for a change that needs his yes. He answers it
+with Accept, Change it or Not now, and the reply comes back through the listener. Make an
+accepted change through the CLI, then `say` what changed.
+
+**When the developer chooses**, his Choose arrives through the listener. Choosing is not
+deciding: you record the decision, and he confirms it.
+
+1. Record it with `decision add --resolves Q-n`: the chosen option, and **every** other
+   option under `--rejected` with the reason it lost (see below).
+2. `say` on the same section with `--ref D-n`: what you recorded, and that it now **awaits
+   his confirm**, with the ✓ Confirm on the decision's card (beside the point in
+   Conversation, or on the Decisions page), or **Review and confirm** on the Board.
+
+**Tags are your reading, never his confirmation.** `--tag agreed|open|gap|info` on an
+entry or figure is your label for the page. `agreed` means he said so in the conversation
+and nothing more. It is not a confirm, it never stands in for one, and a tagged item is
+not settled until he confirms what it rests on.
 
 Record as you go, the moment something is settled:
 
@@ -107,14 +221,14 @@ Record as you go, the moment something is settled:
   ```sh
   drafting-desk req amend --session <slug> R-3 --text "Only the reviewer can snooze" --reason "Author snoozing hides their own findings"
   ```
-- **A choice was made:** record the decision with the options that lost and why. A
-  decision with no real alternative should say so in its context rather than invent a
-  straw man.
+- **A choice was made:** record the decision with the options that lost and why, and
+  `--resolves Q-n` when it settles an open point. A decision with no real alternative
+  should say so in its context rather than invent a straw man.
   ```sh
   drafting-desk decision add --session <slug> --title "Where the snooze lives" \
     --context "Snooze must survive a reload and clear when the next round opens." \
-    --chosen "Status column on findings: one place to read" \
-    --rejected "Separate snoozes table: history for free :: every read of a finding needs a join" \
+    --resolves Q-1 --chosen "A: Status column on findings, one place to read" \
+    --rejected "B: Separate snoozes table, history for free :: every read of a finding needs a join" \
     --req R-6 --req R-8
   ```
 - **Something is out of scope:** `drafting-desk withdraw --session <slug> R-5 --reason "…"`.
@@ -154,36 +268,55 @@ Give the agent this brief, filled in:
 > relevant code paths>. Read the code it describes before drawing it. Write the Mermaid
 > source (no fences) to a temp file and a short markdown body (what the reader should
 > notice, under 120 words) to another, then record it with
-> `drafting-desk sheet add --session <slug> --kind <kind> --title "<title>" --mermaid-file <f> --body-file <f> --author agent --req R-n:<why it answers> …`.
+> `drafting-desk sheet add --session <slug> --kind <kind> --title "<title>" --mermaid-file <f> --body-file <f> --author agent --section <key> --req R-n:<why it answers> …`.
 > Keep the diagram to what the question hinges on. Do not run `drafting-desk serve`, do
 > not call the local server, do not touch the database or docs/desk. Report the sheet ref.
 
-When the agent reports back, tell the developer the sheet is on the desk and what it
-shows. To redraw: `drafting-desk sheet revise --session <slug> S-2 --mermaid-file <f>`.
+When the agent reports back, `say` on that section with `--ref S-n` that the sheet is on
+the desk and what it shows. To redraw: `drafting-desk sheet revise --session <slug> S-2
+--mermaid-file <f>`. To show an existing sheet on another page: `sheet place --session <slug> S-2 --section <key>`.
 
-## 4. Check coverage
+### Pen frames are figures
+
+A screen designed in pen goes on the desk as a PNG. Export the frame from pen (address
+your file by its URI and the frame by node id, never the active tab), then:
+
+```sh
+drafting-desk figure add --session <slug> --section frontend --png /tmp/review-page.png \
+  --title "Review page, snoozed" --caption "What the reviewer sees after snoozing two findings" --tag open
+```
+
+Re-export and `figure add` again when the frame changes; `figure set F-n` changes only the
+caption or tag. A figure answers no requirement on its own; the decision it illustrates does.
+
+## 4. Check coverage, and what is still his
+
+Run this before every export, and whenever the developer asks what is left:
 
 ```sh
 drafting-desk coverage --session <slug>
+drafting-desk session show <slug> | jq -r '[.requirements[], .sheets[], .decisions[]]
+  | map(select(.status == "proposed" or .status == "needs_reconfirm"))
+  | .[] | "\(.ref)  \(.status)  \(.title // .text)"'
+drafting-desk point list --session <slug>     # anything still open or answered-but-unrecorded
 ```
+
+`coverage` gives counts; tell him the items **by ref**: every `R-n`, `S-n` and `D-n` still
+proposed or needing reconfirm, and every open point not yet resolved. An *answered* point
+is yours: record its decision now.
 
 Every gap is a requirement nothing answers. Close it with a decision or sheet, withdraw it
 with a reason, or tell the developer it is a known gap. Do not paper over a gap with an
 `--illustrates` link; only `--req` (satisfies) counts.
 
-## 5. Hand the desk to the developer
+## 5. The developer confirms
 
-When the conversation has settled, ask the developer to review and confirm. They run, in
-**their own terminal** (not through you, so the sign-in link is not in this transcript):
-
-```sh
-drafting-desk serve
-```
-
-It opens the dashboard signed in. The package view shows every sheet with its diagram
-drawn; the Trace view shows every requirement against what answers it; **Review and
-confirm** agrees to everything on one screen. Wait for them; do not poll the server for
-confirmations.
+When the conversation has settled, ask the developer to review and confirm in the
+dashboard (`drafting-desk serve` in **their own terminal**, if it is not running already).
+Each decision has ✓ Confirm on its card; **Review and confirm** on the Board agrees to
+everything waiting on one screen, requirements first. In Lite, hand him the by-ref list
+from step 4 with it. Wait for him; do not
+poll the server for confirmations. The listener tells you if he writes.
 
 ## 6. Export
 
