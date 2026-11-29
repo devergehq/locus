@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.24] — 2026-11-29
+
 ### Added
 
 - **The `drafting-desk` skill runs a sitting on Drafting Desk 0.3.0's live desk.** It now checks
@@ -26,7 +28,15 @@ refuses to build when they disagree.
   confirm and where he gives it. Pen frames go on as `figure add` PNGs. Tags are the agent's
   reading, never a confirmation. Before export, and when asked what's left, it lists everything
   still proposed or needing reconfirm by ref, plus unresolved open points. Lite stays
-  terminal-only. The trust rules are unchanged word for word.
+  terminal-only. The trust rules are unchanged word for word. (#120)
+
+## [0.5.1 – 0.5.23] — 2026-09-21 to 2026-11-23
+
+These releases did not date their entries, so the changes they shipped collected under
+`[Unreleased]`. They are grouped here as one range rather than split by guesswork; `git log
+v0.5.0..v0.5.23` says which release carried each.
+
+### Added
 
 - **Drafting Desk's session skill ships with the plugin, as `drafting-desk`.** It turns a Linear
   ticket or an idea into a traced design package before any code — requirements, sheets on
