@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.26] — 2026-11-30
+
 ### Changed
 
 - **The `drafting-desk` skill teaches Drafting Desk 0.6.0.** It now needs 0.6.0 or later and
@@ -24,8 +26,6 @@ refuses to build when they disagree.
   A closed session is read-only. On a "session … is closed" refusal, the agent stops writing
   and tells the developer in the terminal. When `inbox --wait` returns `{"closed": …}`, it ends
   the listen loop and doesn't re-arm. Reads still work.
-
-### Changed
 
 - **The `drafting-desk` skill teaches Drafting Desk 0.5.5.** It now needs 0.5.5 or later and
   stops with the same upgrade steps otherwise. The dashboard chat now renders markdown, so a
