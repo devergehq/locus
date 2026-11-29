@@ -11,6 +11,19 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- **The `drafting-desk` skill teaches Drafting Desk 0.5.5.** It now needs 0.5.5 or later and
+  stops with the same upgrade steps otherwise. The dashboard chat now renders markdown, so a
+  new subsection next to the `say` guidance tells the agent:
+  - **What renders:** links, bold, italic, inline code, lists, code blocks and quotes. A
+    single newline is a line break.
+  - **What doesn't:** a heading shows as a bold line, so use a bold lead-in. Tables, images
+    and raw HTML show as source, so a table belongs in a sheet or an entry.
+  - **Links:** only full `http`, `https` and `mailto` links become clickable. Code locations
+    still go through `ref add path:line`.
+  - **The developer's messages** stay plain text.
+
 ## [0.5.25] — 2026-11-29
 
 ### Changed
