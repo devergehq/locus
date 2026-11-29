@@ -11,6 +11,18 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- **The `drafting-desk` skill teaches Drafting Desk 0.6.1.** It now needs 0.6.1 or later and
+  stops with the same upgrade steps otherwise. The chat-markdown subsection now says markdown
+  also renders in the record:
+  - **Where:** point context; option summary, cost and undo; decision context and reasons;
+    requirement text; figure captions; ref notes; entry text; section intros; tile lines;
+    and the activity line.
+  - **Board tile lines** show formatting but no clickable links.
+  - **Titles and questions** stay plain, and their markers are stripped, so the agent keeps
+    markdown out of them.
+
 ## [0.5.26] — 2026-11-30
 
 ### Changed
