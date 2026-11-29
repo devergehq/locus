@@ -13,6 +13,20 @@ refuses to build when they disagree.
 
 ### Changed
 
+- **The `drafting-desk` skill teaches Drafting Desk 0.6.0.** It now needs 0.6.0 or later and
+  stops with the same upgrade steps otherwise. The agent:
+  - records the PR on the session as soon as it exists (`session set --pr`, https only);
+  - exports before it suggests closing, because export is a write;
+  - suggests closing with `session suggest-close --outcome shipped|dropped --reason`, `shipped`
+    once the PR has merged and `dropped` when the work is abandoned or superseded. Only the
+    developer closes or reopens a session, in the dashboard.
+
+  A closed session is read-only. On a "session … is closed" refusal, the agent stops writing
+  and tells the developer in the terminal. When `inbox --wait` returns `{"closed": …}`, it ends
+  the listen loop and doesn't re-arm. Reads still work.
+
+### Changed
+
 - **The `drafting-desk` skill teaches Drafting Desk 0.5.5.** It now needs 0.5.5 or later and
   stops with the same upgrade steps otherwise. The dashboard chat now renders markdown, so a
   new subsection next to the `say` guidance tells the agent:

@@ -1,7 +1,7 @@
 ---
 id: drafting-desk
 name: Drafting Desk
-description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.5.5 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
+description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.6.0 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
 triggers:
   - drafting session
   - drafting desk
@@ -28,15 +28,16 @@ If the developer asks you to confirm something, tell them it is theirs to do in 
 dashboard and why. A package an agent confirmed is worse than one nobody confirmed,
 because it looks agreed.
 
-## Before anything else: is `drafting-desk` 0.5.5 or later installed?
+## Before anything else: is `drafting-desk` 0.6.0 or later installed?
 
 Run `drafting-desk --version` before you propose a tier, fetch a ticket or record
 anything. The binary is the desk; without it nothing in this skill can be recorded. This
-skill needs **0.5.5 or later**: binaries before 0.5.2 have no `section set --summary`, `say
+skill needs **0.6.0 or later**: binaries before 0.5.2 have no `section set --summary`, `say
 --label`, `ref add` or `figure --point`, and their inbox never carries a "That's not why",
 so the commands below fail or the developer's replies go unhandled. Before 0.5.5 the chat
 shows your messages as raw text, so the markdown this skill writes arrives as asterisks
-and backticks.
+and backticks. Before 0.6.0 there is no `session set --pr` or `session suggest-close`, and a
+closed session is not read-only, so step 8 cannot run.
 
 If it is missing or older, **stop** and tell the developer how to install or upgrade it. Do
 not install it yourself, and do not carry on with the conversation as if the record were
@@ -48,7 +49,7 @@ git clone https://github.com/devergehq/drafting-desk && cd drafting-desk   # or:
 cargo install --path crates/cli                  # puts `drafting-desk` on PATH
 ```
 
-Then ask them to come back once `drafting-desk --version` prints 0.5.5 or later. An
+Then ask them to come back once `drafting-desk --version` prints 0.6.0 or later. An
 existing store upgrades itself the first time the new binary opens it.
 
 ## 0. Pick the tier in your first message
@@ -192,6 +193,9 @@ drafting-desk activity --session <slug> --section backend --item Q-3 "Writing up
 It shows in the top bar until your next `say` clears it (or `activity --clear`), and goes
 stale after 15 minutes. It confirms nothing. With `--item Q-n` on an answered point, that
 point's trail is marked "agent on it".
+
+If the listener returns `{"closed": …}`, the developer has closed the session: answer any
+`messages` it carries in the terminal, and **do not re-arm**. The sitting is over (step 8).
 
 ## 2. Talk it through
 
@@ -453,6 +457,41 @@ one moment the developer is already writing a PR description. Before the PR open
 4. Re-export. Changed items come back as "needs reconfirm"; the developer confirms them
    in the dashboard, then export once more.
 5. `drafting-desk verify docs/desk/<slug>` must pass before the PR is marked ready.
+6. As soon as the PR exists, record it on the session. Only an `https://` URL is accepted:
+
+   ```sh
+   drafting-desk session set --session <slug> --pr https://github.com/<org>/<repo>/pull/<n>
+   ```
+
+Do every export the PR needs **before** you suggest closing the session (step 8). Export is
+a write, so once he closes it, a re-export waits until he reopens it.
+
+## 8. Close out
+
+When the work is done, suggest closing the session with one line on why:
+
+```sh
+drafting-desk session suggest-close --session <slug> --outcome shipped --reason "PR #18 merged"
+drafting-desk session suggest-close --session <slug> --outcome dropped --reason "Superseded by DEV-1301"
+```
+
+Use `shipped` when the PR has merged, and `dropped` when the work is abandoned or
+superseded. The suggestion closes nothing. **Only the developer closes or reopens a
+session**, in the dashboard. There is no close or reopen command, so carry on as usual
+until he does.
+
+**A closed session is read-only to you.** Every write is refused with:
+
+```
+session <slug> is closed (<outcome> <date>); ask the developer to reopen it
+```
+
+On that refusal, stop writing. Don't retry. Tell him in the terminal what you were trying
+to record, and that it needs the session reopened. Export counts as a write, so a closed
+session needs reopening before a re-export. Reads still work: `session show`, `session
+desk`, `session list`, `section list`, `point list`, `coverage` and `verify`. `inbox` and
+`inbox --wait` return `{"closed": …}` at once, with anything still unread. Treat that as
+the end of the listen loop, and don't re-arm.
 
 ## Recommended guard rails
 
