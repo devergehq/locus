@@ -22,7 +22,7 @@ What you get from it:
 1. **The Algorithm** — a 7-phase decomposition (OBSERVE → THINK → PLAN → BUILD → EXECUTE →
    VERIFY → LEARN) with verifiable criteria, loaded on demand as the `locus-algorithm` skill.
 2. **Skills** — research, council, red-team, first-principles, review-craft,
-   drafting-desk and more, loaded on demand.
+   drafting-desk, goal-forge and more, loaded on demand.
 3. **Agents** — trait-composed roles (expertise × stance × approach), not fixed personas.
 4. **Persistent memory** — PRDs, checkpoints and learnings in `~/.locus/data/`.
 
@@ -500,6 +500,7 @@ After `locus init`:
 │   ├── dispatcher/     # + dispatcher.py, config.example.json, workers/
 │   ├── drafting-desk/  # design session before code; drives the drafting-desk CLI
 │   ├── first-principles/
+│   ├── goal-forge/     # turns prose into a /goal condition the evaluator can rule on
 │   ├── iterative-depth/
 │   ├── red-team/
 │   ├── research/

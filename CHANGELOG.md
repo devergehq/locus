@@ -11,6 +11,23 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **`goal-forge` ships with the plugin.** It turns prose, notes, a ticket or a long
+  conversation into a `/goal` stop-condition that Claude Code's evaluator can rule on, plus
+  the briefing to send before it. It also diagnoses a goal that spun, hit the block cap, or
+  was declared met when it wasn't. The skill was a personal skill until now. Changes in the
+  move:
+  - **Sources:** every constant is now labelled. *docs* links to the page on
+    code.claude.com that states it. *observed* means seen in Claude Code 2.1.252,
+    undocumented, and liable to change.
+  - **Docs changes picked up:** a rate limit now pauses a goal rather than leaving it
+    running, transient errors retry three times before pausing, and
+    `CLAUDE_CODE_GOAL_CHECKIN_MINUTES=0` also turns those retries off.
+  - **Locus PRD:** a goal for work with a Locus PRD points at the PRD rather than writing a
+    `GOAL-BRIEF.md` into the repo.
+  - **Re-checking after an upgrade** now means re-reading the docs.
+
 ## [0.5.27] — 2026-11-30
 
 ### Changed
