@@ -342,6 +342,12 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
             "skills/drafting-desk/SKILL.md".into(),
             include_str!("../../../skills/drafting-desk/SKILL.md"),
         ),
+        // Goal forge - distils prose into a `/goal` stop-condition that Claude
+        // Code's evaluator can rule on from the transcript alone.
+        (
+            "skills/goal-forge/SKILL.md".into(),
+            include_str!("../../../skills/goal-forge/SKILL.md"),
+        ),
         // Agents — traits data + archetype files
         (
             "agents/traits.yaml".into(),
