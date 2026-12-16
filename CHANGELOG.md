@@ -35,6 +35,8 @@ refuses to build when they disagree.
   it"). Its unmet rows become candidate findings, and a finding cites its proof as `E-14`,
   linked (`house-style.md`, "Cite the evidence by id"). `review_lint.py --evidence` fails a
   review that cites an id the run does not hold. The dispatcher's review worker runs it at step 8.
+  A finding whose proof is a screenshot carries the image into the review under its prose,
+  because the evidence page is private to the reviewer.
 
 ## [0.5.27] — 2026-11-30
 

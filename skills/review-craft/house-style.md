@@ -257,6 +257,29 @@ anchor on the published page.
 - In the body, the evidence run is one line under **Method**: its link, its verdict and its
   matrix count — `Evidence run · request changes · 8 of 17 rows met`.
 
+**Show the screenshot, not only its id.** The evidence page is private, so the author of the PR
+usually cannot open the link. Where a finding cites a screenshot that shows the fault — a
+screen that lets you do what you should not, a file with columns it should not hold — put the
+image in the review, directly under the finding's prose:
+
+```markdown
+> **What** · An export of a definition with no columns returns all 14, including the two
+> marked private ([E-12](https://claude.ai/artifact/…#E-12)).
+
+![E-12 · the file an empty definition wrote, run 1 at 7f3c2d](<hosted image URL>)
+```
+
+- **One image per finding, the one that proves it.** Never a gallery; the page holds the rest.
+- **The alt text is the E-id and what the image shows**, so the proof reads without the image.
+- **Never use the artifact URL as an image source.** It will not render for the author. The
+  image is hosted where the PR's own readers can see it and nobody else can, and it is attached
+  when the reviewer signs off, never before. Where that is is Review Desk's decision, pending as
+  of 16 December 2026 (`docs/evidence-runs.md` in review-desk, "Decision needed").
+- **Look at it before it goes.** A screenshot can carry personal data or a token that the
+  linter cannot read in pixels. Seed data only; crop or leave it out if in doubt.
+- **No screen, no image.** A back-end finding cites its rows, log line or request; the excerpt
+  goes in the thread as a code block, under the same rules as any other proof.
+
 ## Draw the workflow
 
 **When a finding's mechanism is a workflow, draw it beneath the prose.** Five shapes qualify: a
@@ -1072,6 +1095,11 @@ marketing, uncited; and "200–400 LOC" is a distortion of the Cisco study's "un
 exceed 400", whose upper bound rests on the unsourced 60-minute claim.
 
 ## Revision
+
+**16 December 2026 (second change).** A finding that cites a screenshot now carries the image
+into the review, under its prose, because the evidence page is private and the PR's author
+cannot open it. Where the image is hosted is pending a Review Desk decision; the artifact URL is
+never an image source. No budget or linter rule changed.
 
 **16 December 2026.** "Cite the evidence by id" is new: a finding the app can show cites the
 evidence run's item (`E-14`) linked to its anchor, and the run is one line under **Method**. It
