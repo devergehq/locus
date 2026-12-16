@@ -271,10 +271,12 @@ image in the review, directly under the finding's prose:
 
 - **One image per finding, the one that proves it.** Never a gallery; the page holds the rest.
 - **The alt text is the E-id and what the image shows**, so the proof reads without the image.
-- **Never use the artifact URL as an image source.** It will not render for the author. The
-  image is hosted where the PR's own readers can see it and nobody else can, and it is attached
-  when the reviewer signs off, never before. Where that is is Review Desk's decision, pending as
-  of 16 December 2026 (`docs/evidence-runs.md` in review-desk, "Decision needed").
+- **Host it on the repository's `pr-assets` branch**, the way every PR image here already is:
+  GitHub has no API for its drag-and-drop upload. Use the folder the repository already uses
+  (`pr-assets/pr-<n>/` in Fini, `pr-assets/<ticket>/` in tc-portal), name the file by its id
+  (`E-12-empty-definition-export.png`), and link it raw. Commit only the images the posted
+  findings cite, and only when the reviewer signs off, never before.
+- **Never use the artifact URL as an image source.** It will not render for the author.
 - **Look at it before it goes.** A screenshot can carry personal data or a token that the
   linter cannot read in pixels. Seed data only; crop or leave it out if in doubt.
 - **No screen, no image.** A back-end finding cites its rows, log line or request; the excerpt
@@ -1098,8 +1100,8 @@ exceed 400", whose upper bound rests on the unsourced 60-minute claim.
 
 **16 December 2026 (second change).** A finding that cites a screenshot now carries the image
 into the review, under its prose, because the evidence page is private and the PR's author
-cannot open it. Where the image is hosted is pending a Review Desk decision; the artifact URL is
-never an image source. No budget or linter rule changed.
+cannot open it. It is hosted on the repository's `pr-assets` branch, as PR images already are;
+the artifact URL is never an image source. No budget or linter rule changed.
 
 **16 December 2026.** "Cite the evidence by id" is new: a finding the app can show cites the
 evidence run's item (`E-14`) linked to its anchor, and the run is one line under **Method**. It
