@@ -3,6 +3,8 @@
 
     python3 review_lint.py <PR> --repo OWNER/REPO                 # agent review, else your latest
     python3 review_lint.py <PR> --repo OWNER/REPO --review-id ID  # exactly this review
+    python3 review_lint.py <PR> --repo OWNER/REPO --evidence EV_DIR/site/evidence.json
+                                                    # and every E-id it cites resolves
 
 Exit 0 when every check passes, 1 otherwise, 2 when there was nothing to lint. Workers run this
 before reporting done; the Dispatcher runs it before reporting that a review is ready.
@@ -24,6 +26,9 @@ MARKER = re.compile(r"agent:[A-Za-z0-9-]+/\w+")
 SEV = re.compile(r"\*\*(Blocker|Should|Nit|Question)\b", re.I)
 ALERT = {"blocker": "caution", "should": "warning", "question": "note"}
 PARTS = ("**What**", "**Why it matters**", "**What I'd do**")
+# An evidence-run id, and one cited as plain text rather than as a link to the page's anchor.
+EVID = re.compile(r"\bE-\d+\b")
+BARE_EVID = re.compile(r"(?<![\[#\w-])E-\d+\b(?!\]\()")
 
 
 def gh_full(path):
@@ -322,6 +327,8 @@ def main():
                     help="the repository the PR belongs to; no default, deliberately")
     ap.add_argument("--review-id", type=int, metavar="ID",
                     help="lint exactly this review, marker or not, whoever posted it")
+    ap.add_argument("--evidence", metavar="PATH",
+                    help="the evidence run's evidence.json: every E-id the review cites must be in it")
     a = ap.parse_args()
     L = Lint()
 
@@ -523,6 +530,24 @@ def main():
     # Both are now house style for descriptions, and `pr_lint.py` owns that artefact - its budget
     # counts folds and fences raw, and `fold-in-body` warns on bulk. A review linter that failed
     # on the author's description graded the reviewer for something they did not write.
+
+    # ---- evidence: a cited id that resolves to nothing is a dead proof (house-style, "Cite the
+    # evidence by id"). Only with --evidence: without the run's data there is nothing to resolve
+    # against, and guessing which page a review meant would check the wrong run.
+    if a.evidence:
+        try:
+            with open(a.evidence, encoding="utf-8") as fh:
+                known = {e["id"] for e in json.load(fh).get("evidence", [])}
+        except (OSError, ValueError, KeyError) as exc:
+            die(f"cannot read evidence {a.evidence}: {exc}")
+        texts = [b] + [c["body"] or "" for c in mine]
+        cited = sorted({m for t in texts for m in EVID.findall(t)}, key=lambda x: int(x[2:]))
+        L.check(not [e for e in cited if e not in known], "evidence.resolves",
+                f"{len(cited)} cited; unknown: {', '.join(e for e in cited if e not in known)}"
+                if [e for e in cited if e not in known] else f"{len(cited)} cited, all in the run")
+        bare = [m for t in texts for m in BARE_EVID.findall(t)]
+        L.check(not bare, "evidence.linked", f"{len(bare)} E-id(s) cited without a link to the page",
+                warn_only=True)
 
     sys.exit(L.report())
 

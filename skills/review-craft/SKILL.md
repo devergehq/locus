@@ -51,6 +51,7 @@ waits for a human to approve it before anything reaches GitHub.
 | `review_lint.py` | A deterministic, read-only check of a *posted* review against those rules | Before you tell anyone the review is ready |
 | `pr_lint.py` | The same, for a *PR description* — its budget for that diff, headings, placeholders, rotting dates, and the comment its working notes link to | Before you tell anyone the PR is ready |
 | `examples/synthetic-billing-review.md` | One worked review, end to end | When you want the shape rather than the rules |
+| *the `evidence-run` skill* | The QA and requirements layer: the change driven end to end, every requirement traced original → ticket → work, a matrix and a verdict on one page, with ids a finding cites (`E-14`) | When the change can be exercised — `understand.md`, "Then exercise it" |
 
 ## The short version
 
@@ -70,6 +71,10 @@ Everything below is argued in `house-style.md`. This is the part worth holding i
 - **Ask the Google question of every finding before it goes anywhere: will the author take an
   action?** If you cannot name one, it belongs in Suppressed with a reason, not in a thread. A
   finding that is true and that nobody acts on counts against you.
+- **Show it working, then cite the proof.** When the change can be exercised — a screen, an API,
+  a CLI, a data job — the review carries an evidence run (`evidence-run`) after the understanding
+  and before the lenses. Its unmet and diverging rows are candidate findings, and a finding cites
+  the item that proves it, linked: "returns 503: see [E-14](…#E-14)".
 - **Numbers, not adjectives.** "1 in 81 draws", not "quite likely".
 - **Say what you did not check.** The coverage gap is the most honest number in a review and the
   easiest one to bury.
@@ -127,6 +132,7 @@ Everything below is argued in `house-style.md`. This is the part worth holding i
 ```bash
 python3 review_lint.py <PR> --repo OWNER/REPO         # a posted review: agent's, else your latest
 python3 review_lint.py <PR> --repo OWNER/REPO --review-id <ID>   # exactly that review
+python3 review_lint.py <PR> --repo OWNER/REPO --evidence EV_DIR/site/evidence.json  # + cited E-ids
 python3 pr_lint.py --repo OWNER/REPO --pr <PR>        # a PR description
 python3 pr_lint.py draft.md --changed-lines 50        # a description before the PR exists
 python3 brief_lint.py brief.json                      # a brief before it is written
@@ -209,6 +215,15 @@ line. **Copy its judgement, not its index**: the index to copy is the template i
 `house-style.md`, which is what the linter checks.
 
 ## Revision
+
+**16 December 2026.** The evidence layer. `understand.md` gains "Then exercise it": when a change
+can be exercised, the review carries an evidence run from the new `evidence-run` skill at
+`workers/review.md` step 8 — read an existing run at the PR's head, re-run surgically from an
+older one, or run one fresh. Its unmet and diverging matrix rows, and its dropped or
+mistranslated trace notes, are candidate findings; `plan.not_run` feeds **Not verified**.
+`house-style.md` gains "Cite the evidence by id", and `review_lint.py --evidence` fails a review
+citing an `E-` id the run does not hold and warns on one cited without its link. Nothing that
+was checked before is checked differently.
 
 **11 October 2026 (third change).** One rule more, 26 in `brief_lint.py`: every solution part
 carries a `one_line` of at most 12 plain words, which is what the Solution page draws on the

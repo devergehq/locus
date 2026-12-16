@@ -1,0 +1,109 @@
+---
+id: evidence-run
+name: Evidence Run
+description: Agentic QA — drive a PR, a branch or your own uncommitted work end to end (UI through a headless browser, API as request and response with the rows and queue entries it wrote, CLI and data jobs as input, command and output), trace every requirement from its original source through the ticket to the work, and publish one evidence page rendered from a versioned JSON contract, with a verdict. Re-runs after fixes are surgical — only the open, failed or touched rows run again — and the page shows run 1 → run 2. USE WHEN the user says "evidence run", "evidence pass", "run an evidence pass on PR #59", "do the QA run for FUE-2009", "QA run", "agentic UAT", "UAT this", "prove it works", "re-run the evidence", "requirements traceability", or a review needs to show the change working against its requirements.
+triggers:
+  - evidence run
+  - evidence pass
+  - qa run
+  - qa pass
+  - agentic uat
+  - uat run
+  - uat this
+  - evidence page
+  - evidence report
+  - prove it works
+  - re-run the evidence
+  - rerun the evidence
+  - requirements traceability
+  - traceability matrix
+---
+
+# Evidence run
+
+**The agent drives the QA step, records all of it, and gives a verdict against the requirements.**
+
+You are handed a change — a PR, a branch, or work in this workspace that has no PR yet — and its
+requirements. You exercise every behaviour it adds or changes, the failure and edge states
+included. You trace every requirement through three layers: the original sources, the ticket,
+and the work. Then you publish **one page, rendered from one data file**, so that every run of
+every change looks the same and Review Desk, a review and a person can all read it.
+
+| Say | Gets |
+|---|---|
+| "run an evidence pass on PR #59" | a full run against the PR's head and its linked tickets |
+| "do the QA run for FUE-2009" | the ticket's branch or PR, found from the ticket |
+| "evidence run on this branch" / "on my changes" | the branch, or the working tree, with no PR |
+| "re-run the evidence" | a **surgical** run: only what is open or what the new commits touched |
+
+## Hard rules
+
+1. **Never push, comment, approve, merge or move a ticket.** The run is read-only towards GitHub
+   and Linear. The page is published private; sharing it is the human's call.
+2. **Seed and fixture data stay local.** Nothing the run creates is committed.
+3. **Drive from a scratch directory outside the repository.** The harness, its `node_modules` and
+   its output never land in the tree under test.
+4. **If a permission rule blocks a step** — typing a credential, writing another session's
+   database, reaching a production host — **stop and ask the human. Never work around it.** A
+   run that found a way round a rule has evidence of nothing.
+5. **No secret reaches disk.** The harness drops `Authorization`, `Cookie`, `Set-Cookie` and API
+   key headers at capture. `render.py` redacts again, and `evidence_lint.py` **fails** on any
+   bearer token, JWT, API key or secret-named field that slipped through. A secret is never
+   forced past the linter.
+6. **Say how sign-in was done.** `run.env.auth` is `real_signin`, `bypass`, `token_injected` or
+   `none`, and the page prints it in the header. Nothing that was stubbed is shown as real:
+   each stubbed item carries `stubbed: true` and names its entry in `run.env.stubs`.
+7. **A claim without evidence is not met.** The linter fails a `met` row that cites nothing.
+
+## What is here
+
+| File | What it is | Read it when |
+|---|---|---|
+| `method.md` | The run itself: find the requirements, plan the flows, drive them by mode, trace, decide, publish, re-run | Before you start, every time |
+| `contract.md` | `evidence-run/v1`, field by field, with the ids and the evidence directory | When you write `evidence.json` |
+| `schema/evidence-run.v1.schema.json` | The JSON Schema: the contract for every other reader | When a tool other than these reads the file |
+| `harness/capture.mjs` | Playwright helper: one recorded context per flow, a screenshot per step, the step's HTTP calls attached, API calls, DB/log/CLI records | Copy it to your scratch directory |
+| `render.py` | `assemble` folds captured fragments into the document; `page` lints, redacts, thumbnails and renders the site | After driving, and after every edit |
+| `evidence_lint.py` | References, files, traceability, verdict consistency, history, secrets | Before `page`, and before you say it's done |
+| `rerun.py` | `plan` picks what run N+1 repeats; `merge` folds it in and keeps the history | On every run after the first |
+| `template/index.html` | **The** page. One template, every run. Never hand-build a page | Never edit per run |
+| `examples/synthetic.evidence.json` | A two-run example of an invented shop, run 2 surgical | When you want the shape |
+
+## The short version
+
+```bash
+SK=~/.locus/skills/evidence-run          # or ${CLAUDE_PLUGIN_ROOT}/skills/evidence-run
+EV=~/.locus/data/evidence/<owner>-<repo>/<KEY>      # one directory per change, every run
+
+# run 1
+cp $SK/harness/capture.mjs $SCRATCH/ && (cd $SCRATCH && npm i playwright)
+node $SCRATCH/drive.mjs $EV 1             # your driver, using capture.mjs
+python3 $SK/render.py assemble $EV        # → $EV/evidence.json; now write the trace
+python3 $SK/evidence_lint.py $EV/evidence.json
+python3 $SK/render.py page $EV            # → $EV/site/ + publish.json → publish_files
+
+# run 2, after fixes
+python3 $SK/rerun.py plan $EV --repo-dir <repo>      # → runs/2/plan.json
+node $SCRATCH/drive.mjs $EV 2 <planned flows>
+python3 $SK/render.py assemble $EV                   # → runs/2/rerun.json; write rows + verdict
+python3 $SK/rerun.py merge $EV && python3 $SK/render.py page $EV
+```
+
+Republish run 2 to **the same artifact** (pass its slug), so the link a review cited keeps
+working and now shows the delta.
+
+## With review-craft
+
+`review-craft` reads a change; this skill exercises it. In a review, an evidence run is the
+QA and requirements layer between the Solution step and the lenses (see `understand.md` there):
+a matrix row that is not met or diverges is a candidate finding, and a finding cites its proof
+as `E-14` — "returns 503: see E-14" — linked to `#E-14` on the page, which opens that item.
+
+## Revision
+
+**16 December 2026.** New. Distilled from five hand-built evidence pages — two UI flows on
+fixtures, a backend change with a gate, a 55-screen UI port, an autofill form and a rate
+editor — that answered the same question in five different looks, and from a sixth, API-only,
+in progress. What they shared became the method and the contract; what differed became one
+template. Branded to Deverge (Chiron GoRound TC, navy #1E3D59). The template's final layout
+waits on the Pencil design `qa-skill-artifacts`.

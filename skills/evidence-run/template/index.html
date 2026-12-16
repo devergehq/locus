@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__EVIDENCE_TITLE__</title>
+<meta name="claude:search" content="An evidence report for a code change: the app was driven end to end, every step screenshotted or captured, and each requirement traced from its original source through the ticket to what the change does. A matrix marks each one met, partial, not met, divergent or outside the ticket, and the page ends in a verdict with what is missing. Also called a QA evidence pack, UAT report or requirements traceability matrix.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@300;400;600;700&display=swap" rel="stylesheet">
+<!--
+  evidence-run template. ONE template for every run: everything below the header is drawn
+  from the JSON in #evidence-data, which render.py inlines. Do not hand-edit a rendered page;
+  change evidence.json and render again. Deverge palette: navy #1E3D59, caption #48749E,
+  orange #FA9819, blue tint #B6C9CF, baby blue #C6EBF7, sky #DEEEFE, off-blue #E8EBEF.
+-->
+<style>
+:root{color-scheme:light dark;
+--navy:#1e3d59;--cap:#48749e;--orange:#fa9819;--tint:#b6c9cf;--baby:#c6ebf7;--sky:#deeefe;--off:#e8ebef;
+--bg:light-dark(#ffffff,#0f2133);--panel:light-dark(#e8ebef,#16304a);--panel2:light-dark(#deeefe,#1b3a58);
+--ink:light-dark(#14212e,#eef3f8);--mute:light-dark(#4a5d70,#a9bdd0);--rule:light-dark(#d3dae1,#28496a);
+--link:light-dark(#2f5f8c,#9fd0ff);
+--met:light-dark(#2f6f9f,#7cc0f2);--partial:light-dark(#b86a00,#fab45a);--not:light-dark(#b3261e,#ff8a7f);
+--div:light-dark(#5b3f8f,#c9b2ff);--out:light-dark(#5e6b78,#a7b4c1);--nr:light-dark(#77808a,#8d98a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Chiron GoRound TC","Nunito","Varela Round",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code,pre{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}code{overflow-wrap:anywhere}
+h1{font-weight:300;font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 14px;max-width:24ch}
+h2{font-weight:600;font-size:28px;line-height:1.1;margin:0 0 12px}
+h3{font-weight:600;font-size:19px;margin:24px 0 8px}
+p,li{max-width:76ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}
+header.band{background:var(--navy);color:#fff}
+header a{color:var(--baby)}
+.meta{color:var(--baby);font-size:15px;margin:0 0 12px}
+.dek{font-size:18px;color:#dbe7f2;margin:0 0 20px}
+.auth{display:inline-block;border:1.5px solid var(--orange);color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:600;margin-left:6px}
+.auth.real_signin{border-color:var(--baby)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0}
+.kpi{background:#ffffff14;border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:32px;font-weight:300;line-height:1}
+.kpi span{color:var(--baby);font-size:14px}
+.kpi.hot b{color:var(--orange)}
+.decision{display:inline-block;background:var(--orange);color:var(--navy);font-weight:700;border-radius:8px;padding:4px 12px;margin:0 0 12px}
+.sbar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:#ffffff22;margin:8px 0 6px}
+.sbar span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:0}
+.runs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:14px}
+.runs .r{background:#ffffff14;border-radius:8px;padding:6px 10px}
+.runs .r.cur{outline:2px solid var(--orange)}
+nav.scroll{display:flex;gap:4px;padding:8px max(5vw,16px);background:var(--panel);border-bottom:1px solid var(--rule);white-space:nowrap}
+nav.scroll a{color:var(--ink);text-decoration:none;padding:9px 12px;border-radius:999px;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--panel2);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section.band{border-bottom:1px solid var(--rule)}
+section.band:nth-of-type(even){background:light-dark(#f6f8fa,#122840)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 16px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--rule)}
+th{color:var(--mute);font-weight:600;font-size:14px}
+.id{font:600 13px ui-monospace,Menlo,monospace;color:var(--cap);white-space:nowrap}
+:root[data-theme=dark] .id{color:var(--baby)}
+.chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:1.5px solid currentColor}
+.chip.met{color:#fff;background:var(--met);border-color:var(--met)}
+.chip.partial{color:var(--partial)}
+.chip.not_met{color:#fff;background:var(--not);border-color:var(--not)}
+.chip.diverges{color:var(--div);border-style:dashed}
+.chip.outside{color:var(--out);border-style:dotted}
+.chip.not_run{color:var(--nr);border-style:dotted}
+.chip.blocker{color:#fff;background:var(--not);border-color:var(--not)}
+.chip.should{color:var(--partial)}
+.chip.nit{color:var(--out)}
+.chip.question{color:var(--met)}
+.chip.stub{color:var(--orange);border-style:dashed}
+.chip.carried{color:var(--nr);border-style:dotted;font-weight:400}
+.ev{font:600 13px ui-monospace,Menlo,monospace;white-space:nowrap}
+.layers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+@media(max-width:760px){.layers{grid-template-columns:minmax(0,1fr)}}
+.layer{background:var(--panel);border-radius:10px;padding:14px 16px;border-top:4px solid var(--cap)}
+.layer.t{border-top-color:var(--orange)}.layer.w{border-top-color:var(--navy)}
+:root[data-theme=dark] .layer.w{border-top-color:var(--baby)}
+.layer b{font-size:30px;font-weight:300;display:block;line-height:1}
+.notes{display:grid;gap:10px}
+.note{background:var(--panel);border-radius:10px;padding:10px 14px;border-left:4px solid var(--tint)}
+.note.mistranslated,.note.dropped{border-left-color:var(--not)}
+.note.beyond_ticket,.note.ticket_only{border-left-color:var(--orange)}
+.note.decided_otherwise{border-left-color:var(--div)}
+.note h4{margin:0 0 2px;font-size:15px}
+.flow{background:var(--panel);border-radius:12px;padding:16px;margin:20px 0}
+.flow h3{margin:0 0 4px}
+.flow .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}
+@media(max-width:900px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+video{width:100%;border-radius:8px;background:#000;display:block}
+.vcap{font-size:13px;color:var(--mute);margin:4px 0 10px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;align-content:start}
+.thumb{background:var(--bg);border:1px solid var(--rule);padding:0;border-radius:8px;overflow:hidden;cursor:zoom-in;text-align:left;color:var(--ink);font:inherit}
+.thumb img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;display:block;background:var(--off)}
+.thumb span{display:block;padding:7px 9px;font-size:13.5px;line-height:1.35}
+.thumb:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.items{display:grid;gap:8px;margin-top:12px}
+.item{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 12px}
+.item summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;min-height:28px}
+.item pre{background:var(--panel2);border-radius:6px;padding:8px 10px;margin:8px 0 0;max-height:360px}
+.st{font:600 13px ui-monospace,Menlo,monospace;padding:0 6px;border-radius:4px;background:var(--panel2)}
+.st.e4,.st.e5{background:var(--not);color:#fff}
+.flash{animation:flash 1.6s ease-out}
+@keyframes flash{from{box-shadow:0 0 0 4px var(--orange)}to{box-shadow:0 0 0 4px transparent}}
+.hist{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+.hist .arrow{color:var(--mute)}
+tr.changed td:first-child{box-shadow:inset 4px 0 0 var(--orange)}
+.verdict{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:860px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.vcard{background:var(--navy);color:#fff;border-radius:14px;padding:20px 22px}
+.vcard p,.vcard li{color:#dbe7f2}
+.finding{border-top:1px solid var(--rule);padding:12px 0}
+.finding h4{margin:0 0 4px;font-size:16px}
+.succ{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.succ div{background:var(--panel);border-radius:10px;padding:12px 14px}
+footer{padding:28px max(5vw,16px) 60px;color:var(--mute);font-size:14px}
+#lb{position:fixed;inset:0;background:rgba(8,20,32,.95);display:none;flex-direction:column;z-index:20;color:#fff}
+#lb.on{display:flex}
+#lb .bar{display:flex;gap:8px;align-items:center;padding:10px 14px;flex-wrap:wrap}
+#lb .bar p{margin:0;flex:1 1 300px;font-size:15px}
+#lb .bar small{display:block;color:var(--baby);font-size:13px}
+#lb button{background:#ffffff14;color:#fff;border:1px solid #ffffff44;border-radius:8px;min-height:44px;min-width:44px;font:600 16px inherit;cursor:pointer;padding:0 12px}
+#stage{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;cursor:zoom-in}
+#stage.z{cursor:zoom-out;display:block}
+#stage img{max-width:100%;max-height:100%;object-fit:contain}
+#stage.z img{max-width:none;max-height:none;width:calc(100% * var(--z,2))}
+.empty{color:var(--mute);font-style:italic}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="w" id="hdr"><p class="meta">Evidence run</p><h1>Loading the evidence…</h1></div></header>
+<nav class="scroll" aria-label="Sections"><a href="#purpose">Purpose</a><a href="#requirements">Requirements</a><a href="#acceptance">Acceptance criteria</a><a href="#plan">Test plan</a><a href="#evidence">Evidence</a><a href="#matrix">Matrix</a><a href="#success">What success looks like</a><a href="#verdict">Verdict</a><a href="#runs">Runs</a></nav>
+<main>
+<section class="band" id="purpose"><div class="w"><h2>Purpose</h2><div id="purpose-body"></div></div></section>
+<section class="band" id="requirements"><div class="w"><h2>Requirements: from the original to the ticket</h2><div id="req-body"></div></div></section>
+<section class="band" id="acceptance"><div class="w"><h2>Acceptance criteria</h2><div id="ac-body"></div></div></section>
+<section class="band" id="plan"><div class="w"><h2>Test plan: what was run</h2><div id="plan-body"></div></div></section>
+<section class="band" id="evidence"><div class="w"><h2>Evidence</h2><p>Select a screenshot to open it full size. Click the image or use + and − to zoom; ← and → move between steps; Esc closes. Every item has an id, such as E-3, that a review can cite and this page can open: add <code>#E-3</code> to the address.</p><div id="ev-body"></div></div></section>
+<section class="band" id="matrix"><div class="w"><h2>Matrix: original ↔ ticket ↔ evidence</h2><div id="mx-body"></div></div></section>
+<section class="band" id="success"><div class="w"><h2>What success looks like</h2><div id="succ-body"></div></div></section>
+<section class="band" id="verdict"><div class="w"><h2>Verdict and what's missing</h2><div id="verdict-body"></div></div></section>
+<section class="band" id="runs"><div class="w"><h2>Runs</h2><div id="runs-body"></div></div></section>
+</main>
+<footer id="foot"></footer>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Screenshot viewer">
+<div class="bar"><button id="lp" aria-label="Previous step">←</button><button id="ln" aria-label="Next step">→</button><p id="lcap"></p><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="lx">Close</button></div>
+<div id="stage"><img id="limg" alt=""></div>
+</div>
+<script type="application/json" id="evidence-data">/*__EVIDENCE_JSON__*/</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+let D;
+try{D=JSON.parse($('evidence-data').textContent)}catch(e){D=null}
+if(!D||!D.run){$('hdr').innerHTML='<p class="meta">Evidence run</p><h1>No evidence data in this page</h1><p class="dek">Render it with render.py page RUN_DIR.</p>'}
+else{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LABEL={met:'Met',partial:'Partial',not_met:'Not met',diverges:'Diverges',outside:'Outside the ticket',not_run:'Not run'};
+const SEV={blocker:'Blocker',should:'Should',nit:'Nit',question:'Question'};
+const DEC={ready:'Ready',ready_with_fixes:'Ready with fixes',request_changes:'Request changes',blocked:'Blocked',cannot_verify:'Cannot verify'};
+const AUTH={real_signin:'Real sign-in',bypass:'Auth bypass',token_injected:'Token injected',none:'No sign-in'};
+const NOTE={mistranslated:'Mistranslated',dropped:'Dropped',ticket_only:'Ticket only',consistent:'Consistent',beyond_ticket:'Beyond the ticket',decided_otherwise:'Decided otherwise'};
+const COL={met:'var(--met)',partial:'var(--partial)',not_met:'var(--not)',diverges:'var(--div)',outside:'var(--out)',not_run:'var(--nr)'};
+const chip=(k,map=LABEL)=>`<span class="chip ${esc(k)}">${esc(map[k]||k)}</span>`;
+const run=D.run,env=run.env||{},runs=D.runs||[],cur=runs.length||1;
+const EV={};(D.evidence||[]).forEach(e=>EV[e.id]=e);
+const REQ={};(D.requirements||[]).forEach(r=>REQ[r.id]=r);
+const FLOW={};(D.flows||[]).forEach(f=>FLOW[f.id]=f);
+const evl=ids=>(ids||[]).map(i=>`<a class="ev" href="#${esc(i)}" data-ev="${esc(i)}">${esc(i)}</a>`).join(' ')||'<span class="empty">none</span>';
+const rid=ids=>(ids||[]).map(i=>`<span class="id" title="${esc(REQ[i]?.text||'')}">${esc(i)}</span>`).join(' ')||'—';
+const date=s=>{if(!s)return'';const d=new Date(s);return isNaN(d)?esc(s):d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})};
+const short=s=>esc(String(s||'').slice(0,7));
+const counts={};(D.matrix||[]).forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
+const ev=D.evidence||[];
+const n=k=>ev.filter(e=>e.kind===k).length;
+const blockers=(D.findings||[]).filter(f=>f.severity==='blocker'&&(f.status||'open')==='open').length;
+
+/* header */
+const target=run.pr?`<a href="${esc(run.pr.url||'#')}">PR #${esc(run.pr.number)}</a>`:esc(run.target==='worktree'?'Working tree':'Branch');
+const tickets=(run.tickets||[]).map(t=>t.url?`<a href="${esc(t.url)}">${esc(t.key)}</a>`:esc(t.key)).join(', ');
+$('hdr').innerHTML=`<p class="meta">${target}${tickets?' · '+tickets:''} · ${esc(run.repo)}${run.branch?' · '+esc(run.branch):''} at <code>${short(run.head_sha)}</code> · driven ${date(run.started_at)} <span class="auth ${esc(env.auth)}">${esc(AUTH[env.auth]||env.auth)}</span></p>
+<p class="decision">${esc(DEC[D.verdict.decision]||D.verdict.decision)}</p>
+<h1>${esc(D.verdict.headline)}</h1>
+${D.verdict.summary?`<p class="dek">${esc(D.verdict.summary)}</p>`:''}
+<div class="kpis">
+<div class="kpi"><b>${(D.flows||[]).length}</b><span>flows driven</span></div>
+<div class="kpi"><b>${n('screenshot')}</b><span>screenshots</span></div>
+<div class="kpi"><b>${n('video')}</b><span>recordings</span></div>
+<div class="kpi"><b>${n('http')+n('db')+n('log')+n('cli')}</b><span>requests, rows, logs</span></div>
+<div class="kpi"><b>${counts.met||0}/${(D.matrix||[]).length}</b><span>matrix rows met</span></div>
+<div class="kpi ${blockers?'hot':''}"><b>${blockers}</b><span>open blockers</span></div>
+</div>
+<div class="sbar" role="img" aria-label="Matrix rows by status">${Object.keys(LABEL).filter(k=>counts[k]).map(k=>`<span style="width:${counts[k]/(D.matrix.length||1)*100}%;background:${COL[k]}" title="${LABEL[k]}: ${counts[k]}"></span>`).join('')}</div>
+<div class="legend">${Object.keys(LABEL).filter(k=>counts[k]).map(k=>`<span><i style="background:${COL[k]}"></i>${LABEL[k]} ${counts[k]}</span>`).join('')}</div>
+${runs.length>1?`<div class="runs">${runs.map(r=>`<span class="r ${r.n===cur?'cur':''}">Run ${r.n} · <code>${short(r.head_sha)}</code> · ${esc(r.scope)}${r.verdict?' · '+esc(DEC[r.verdict]||r.verdict):''}</span>`).join('<span aria-hidden="true">→</span>')}</div>`:''}`;
+
+/* purpose */
+const byLayer=l=>(D.requirements||[]).filter(r=>r.layer===l);
+$('purpose-body').innerHTML=`<p>${esc(D.purpose)}</p>
+<div class="layers">
+<div class="layer"><b>${byLayer('original').length}</b><h3 style="margin:6px 0 2px">(a) Original requirements</h3><p>Spec, architecture, functional requirements, stories and their acceptance criteria.</p></div>
+<div class="layer t"><b>${byLayer('ticket').length}</b><h3 style="margin:6px 0 2px">(b) The ticket</h3><p>${esc((run.tickets||[]).map(t=>t.key+(t.title?' '+t.title:'')).join('; ')||'No ticket')}: description, acceptance criteria, done-when.</p></div>
+<div class="layer w"><b>${(D.matrix||[]).length}</b><h3 style="margin:6px 0 2px">(c) The work</h3><p>What the change does, shown by ${ev.length} evidence items across ${(D.flows||[]).length} flows.</p></div>
+</div>
+<h3>How it was driven</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Detail</th></tr></thead><tbody>
+<tr><td>Stack</td><td>${esc(env.stack)}${(env.urls||[]).length?'<br>'+env.urls.map(u=>`<code>${esc(u)}</code>`).join(' '):''}</td></tr>
+<tr><td>Sign-in</td><td>${chip(env.auth,AUTH)} ${esc(env.auth_note||'')}${(env.users||[]).length?'<br>'+env.users.map(u=>`${esc(u.role)}${u.login?` (<code>${esc(u.login)}</code>)`:''}`).join(' · '):''}</td></tr>
+${env.driver?`<tr><td>Driver</td><td>${esc(env.driver)}</td></tr>`:''}
+${env.data?`<tr><td>Data</td><td>${esc(env.data)}</td></tr>`:''}
+${(env.stubs||[]).map(s=>`<tr><td>${chip('stub',{stub:'Stub '+s.id})}</td><td><b>${esc(s.what)}</b>. ${esc(s.why)}${(s.flows||[]).length?' Flows: '+s.flows.map(esc).join(', '):''}</td></tr>`).join('')}
+</tbody></table></div>`;
+
+/* requirements */
+const orig=byLayer('original'),tick=byLayer('ticket'),work=byLayer('work');
+const reqTable=(rows,withTrace)=>rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Id</th><th>Source</th><th>Requirement</th>${withTrace?'<th>Traces to</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td class="id">${esc(r.id)}${r.priority?` <span class="chip">${esc(r.priority)}</span>`:''}</td><td>${r.source?.url?`<a href="${esc(r.source.url)}">${esc(r.source.title||r.source.ref||r.source.kind)}</a>`:esc(r.source?.title||r.source?.ref||r.source?.kind)}</td><td>${esc(r.text)}${r.before?`<br><small>Before: ${esc(r.before)}</small>`:''}</td>${withTrace?`<td>${rid(r.traces_to)}</td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p class="empty">None recorded.</p>';
+$('req-body').innerHTML=`<h3>Original requirements this change touches</h3>${reqTable(orig,false)}
+<h3>What the ticket asks</h3>${reqTable(tick,true)}
+${work.length?`<h3>What the work adds of its own</h3>${reqTable(work,true)}`:''}
+<h3>Where original and ticket overlap, drift or leave gaps</h3>
+${(D.trace_notes||[]).length?`<div class="notes">${D.trace_notes.map(t=>`<div class="note ${esc(t.kind)}"><h4>${esc(NOTE[t.kind]||t.kind)} ${rid(t.requirements)}</h4><p style="margin:0">${esc(t.text)}</p></div>`).join('')}</div>`:'<p class="empty">No drift recorded.</p>'}`;
+
+/* acceptance */
+$('ac-body').innerHTML=(D.acceptance||[]).length?`<p>Each criterion is binary.</p><div class="scroll"><table class="stack"><thead><tr><th>Id</th><th>Given / when / then</th><th>Source</th><th>Result</th><th>Evidence</th></tr></thead><tbody>${D.acceptance.map(a=>`<tr><td class="id">${esc(a.id)}</td><td>${esc(a.text)}</td><td>${esc(a.source||'')}</td><td>${chip(a.status)}${a.note?`<br><small>${esc(a.note)}</small>`:''}</td><td>${evl(a.evidence)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">The ticket states none; see the matrix.</p>';
+
+/* plan */
+const P=D.plan||{};
+$('plan-body').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Ran</th><th>Detail</th></tr></thead><tbody>${(P.ran||[]).map(r=>`<tr><td>${esc(r.item)}</td><td>${esc(r.detail)}</td></tr>`).join('')}</tbody></table></div>
+<h3>Not run</h3>${(P.not_run||[]).length?`<div class="scroll"><table class="stack"><thead><tr><th>Not checked</th><th>Why</th></tr></thead><tbody>${P.not_run.map(r=>`<tr><td>${esc(r.item)}</td><td>${esc(r.why)}</td></tr>`).join('')}</tbody></table></div>`:'<p>Nothing was left out.</p>'}
+${(P.workarounds||[]).length?`<h3>Local workarounds</h3><div class="scroll"><table class="stack"><thead><tr><th>What</th><th>Why</th><th>Evidence</th></tr></thead><tbody>${P.workarounds.map(r=>`<tr><td>${esc(r.what)}</td><td>${esc(r.why)}</td><td>${evl(r.evidence)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+
+/* evidence */
+const shots=[];
+const stubTag=e=>e.stubbed?` ${chip('stub',{stub:'Stubbed'+(e.stub?' '+e.stub:'')})}`:'';
+const tile=e=>{shots.push(e);return `<button class="thumb" id="${esc(e.id)}" data-i="${shots.length-1}"><img loading="lazy" decoding="async" src="${esc(e.thumb||e.file)}" alt="${esc(e.caption)}"><span><b class="ev">${esc(e.id)}</b> ${e.step?'step '+esc(e.step)+' · ':''}${esc(e.caption)}${stubTag(e)}</span></button>`};
+const pretty=v=>typeof v==='string'?v:JSON.stringify(v,null,2);
+const body=e=>{
+ if(e.kind==='http'){const h=e.http;return `<pre>${esc(h.method)} ${esc(h.url)}${h.request?.headers?'\n'+esc(Object.entries(h.request.headers).map(([k,v])=>k+': '+v).join('\n')):''}${h.request?.body!==undefined?'\n\n'+esc(pretty(h.request.body)):''}</pre><pre>HTTP ${esc(h.status)}${h.duration_ms!=null?' · '+esc(Math.round(h.duration_ms))+' ms':''}${h.response?.headers?'\n'+esc(Object.entries(h.response.headers).map(([k,v])=>k+': '+v).join('\n')):''}${h.response?.body!==undefined?'\n\n'+esc(pretty(h.response.body)):''}</pre>`}
+ if(e.kind==='db'){const d=e.db;let t='';if(d.columns&&d.rows)t=`<div class="scroll"><table><thead><tr>${d.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;return `${d.query?`<pre>${esc(d.query)}</pre>`:''}${t}${d.before?`<p><b>Before</b></p><pre>${esc(d.before)}</pre>`:''}${d.after?`<p><b>After</b></p><pre>${esc(d.after)}</pre>`:''}`}
+ if(e.kind==='log')return `<pre>${esc(e.log.source?e.log.source+'\n':'')}${esc((e.log.lines||[]).join('\n'))}</pre>`;
+ if(e.kind==='cli'){const c=e.cli;return `<pre>$ ${esc(c.command)}${c.exit_code!=null?'\n# exit '+esc(c.exit_code):''}${c.stdout?'\n'+esc(c.stdout):''}${c.stderr?'\n'+esc(c.stderr):''}</pre>`}
+ if(e.kind==='file')return `<p><a href="${esc(e.file)}">${esc(e.file)}</a></p>`;
+ return '';
+};
+const head=e=>{const s=e.kind==='http'?`<span class="st e${String(e.http.status)[0]}">${esc(e.http.status)}</span>`:`<span class="st">${esc(e.kind)}</span>`;return `<b class="ev">${esc(e.id)}</b> ${s} ${e.step?'step '+esc(e.step)+' · ':''}${esc(e.caption)}${e.observed?` · <span style="color:var(--mute)">${esc(e.observed)}</span>`:''}${stubTag(e)}`};
+const item=e=>`<details class="item" id="${esc(e.id)}"><summary>${head(e)}</summary>${body(e)}</details>`;
+const block=items=>{
+ const vids=items.filter(e=>e.kind==='video'),pics=items.filter(e=>e.kind==='screenshot'),rest=items.filter(e=>e.kind!=='video'&&e.kind!=='screenshot');
+ return `<div class="${vids.length&&pics.length?'fgrid':''}">${vids.length?`<div>${vids.map(v=>`<video id="${esc(v.id)}" controls preload="metadata" src="${esc(v.file)}"></video><p class="vcap"><b class="ev">${esc(v.id)}</b> ${esc(v.caption)}</p>`).join('')}</div>`:''}${pics.length?`<div class="thumbs">${pics.map(tile).join('')}</div>`:''}</div>
+ ${rest.length?`<div class="items">${rest.map(item).join('')}</div>`:''}`};
+/* A flow driven in several runs shows its latest run first; earlier runs stay, folded, so every E-id a review cited still opens. */
+const flowHtml=(f,items)=>{
+ const latestRun=Math.max(0,...items.map(e=>e.run||1));
+ const now=items.filter(e=>(e.run||1)===latestRun);
+ const older=[...new Set(items.map(e=>e.run||1))].filter(r=>r!==latestRun).sort((a,b)=>b-a);
+ return `<div class="flow" id="flow-${esc(f.id)}"><h3>${esc(f.label||'')} ${esc(f.title)}</h3><p class="sub">${esc(f.mode).toUpperCase()} · ${esc(f.actor||'no user')}${runs.length>1?` · driven in run ${esc(latestRun)}`:''}${(f.stubs||[]).map(s=>' '+chip('stub',{stub:'Stub '+s})).join('')}${f.note?' · '+esc(f.note):''}</p>
+ ${block(now)}
+ ${older.map(r=>`<details class="item older" style="margin-top:12px"><summary><b>Run ${esc(r)}</b>&nbsp;<span style="color:var(--mute)">the same flow as it was driven then</span></summary>${block(items.filter(e=>(e.run||1)===r))}</details>`).join('')}</div>`};
+const loose=ev.filter(e=>!e.flow||!FLOW[e.flow]);
+$('ev-body').innerHTML=(D.flows||[]).map(f=>flowHtml(f,ev.filter(e=>e.flow===f.id))).join('')+(loose.length?flowHtml({id:'other',title:'Other evidence',mode:'—'},loose):'');
+
+/* matrix */
+const hist=r=>(r.history||[]).map(h=>`<span title="Run ${esc(h.run)}${h.carried?', carried':''}">${h.carried?`<span class="chip carried">${esc(LABEL[h.status]||h.status)}</span>`:chip(h.status)}</span>`).join('<span class="arrow">→</span>');
+const changed=r=>{const h=r.history||[];return h.length>1&&!h[h.length-1].carried&&h[h.length-1].status!==h[h.length-2].status};
+$('mx-body').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Row</th><th>Original</th><th>Ticket</th><th>What the change does</th><th>Evidence</th><th>Status${runs.length>1?' by run':''}</th></tr></thead><tbody>${(D.matrix||[]).map(r=>`<tr id="${esc(r.id)}" class="${changed(r)?'changed':''}"><td class="id">${esc(r.id)}</td><td>${rid(r.original)}</td><td>${rid(r.ticket)}</td><td>${esc(r.work)}${r.note?`<br><small style="color:var(--mute)">${esc(r.note)}</small>`:''}</td><td>${evl(r.evidence)}</td><td><div class="hist">${runs.length>1?hist(r):chip(r.status)}</div></td></tr>`).join('')}</tbody></table></div>`;
+
+/* success */
+$('succ-body').innerHTML=(D.success||[]).length?`<p>The change is done when each of these holds.</p><div class="succ">${D.success.map(s=>`<div><p style="margin:0 0 8px"><span class="id">${esc(s.id)}</span> ${chip(s.status)}</p><p style="margin:0">${esc(s.text)}</p>${(s.evidence||[]).length?`<p style="margin:8px 0 0">${evl(s.evidence)}</p>`:''}</div>`).join('')}</div>`:'<p class="empty">Not stated.</p>';
+
+/* verdict */
+const V=D.verdict;
+$('verdict-body').innerHTML=`<div class="verdict"><div class="vcard"><p class="decision">${esc(DEC[V.decision]||V.decision)}</p><h3 style="color:#fff;margin-top:0">${esc(V.headline)}</h3><ol>${(V.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ol>${(V.split||[]).length?`<p><b>Suggested split</b></p><ol>${V.split.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}</div>
+<div><h3 style="margin-top:0">Findings</h3>${(D.findings||[]).length?D.findings.map(f=>`<div class="finding" id="${esc(f.id)}"><h4>${chip(f.severity,SEV)} <span class="id">${esc(f.id)}</span> ${esc(f.title)}${f.status&&f.status!=='open'?' '+chip(f.status==='fixed'?'met':'not_run',{met:'Fixed',not_run:"Won't fix"}):''}</h4>${f.text?`<p style="margin:4px 0">${esc(f.text)}</p>`:''}<p style="margin:0">${evl(f.evidence)} ${(f.matrix||[]).map(m=>`<a class="id" href="#${esc(m)}">${esc(m)}</a>`).join(' ')}</p></div>`).join(''):'<p class="empty">No findings.</p>'}</div></div>
+<h3>What's missing</h3>${(V.missing||[]).length?`<div class="scroll"><table class="stack"><thead><tr><th>Gap</th><th>Weight</th><th>Evidence</th></tr></thead><tbody>${V.missing.map(m=>`<tr><td>${esc(m.text)}</td><td>${esc(m.weight)}</td><td>${evl(m.evidence)} ${(m.matrix||[]).map(x=>`<a class="id" href="#${esc(x)}">${esc(x)}</a>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>`:'<p>Nothing missing.</p>'}`;
+
+/* runs */
+const latest=runs[runs.length-1]||{};
+const moved=(D.matrix||[]).filter(changed);
+$('runs-body').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Run</th><th>Head</th><th>Date</th><th>Scope</th><th>Why</th><th>Re-ran</th><th>Verdict</th></tr></thead><tbody>${runs.map(r=>`<tr><td class="id">Run ${esc(r.n)}</td><td><code>${short(r.head_sha)}</code></td><td>${date(r.date)}</td><td>${esc(r.scope)}</td><td>${esc(r.reason||'')}${(r.changed_files||[]).length?`<br><small>${r.changed_files.length} file(s) changed</small>`:''}</td><td>${r.scope==='full'?'everything':`${(r.rerun?.matrix||[]).length} rows, ${(r.rerun?.flows||[]).length} flows`}</td><td>${r.verdict?esc(DEC[r.verdict]||r.verdict):''}</td></tr>`).join('')}</tbody></table></div>
+${runs.length>1?`<h3>What moved in run ${esc(latest.n)}</h3>${moved.length?`<ul>${moved.map(r=>{const h=r.history;return `<li><a class="id" href="#${esc(r.id)}">${esc(r.id)}</a> ${chip(h[h.length-2].status)} → ${chip(h[h.length-1].status)} ${esc(r.work)}</li>`}).join('')}</ul>`:'<p>No row changed status.</p>'}<p style="color:var(--mute)">${(D.matrix||[]).filter(r=>(r.history||[]).slice(-1)[0]?.carried).length} rows were carried from run ${esc(latest.n-1)} without re-running, because they were settled and nothing changed touched them.</p>`:'<p>This is the first run.</p>'}`;
+
+$('foot').innerHTML=`Generated by the evidence-run skill${run.generated_by?.version?' v'+esc(run.generated_by.version):''} from <a href="evidence.json">evidence.json</a> (${esc(D.schema)}). ${run.finished_at?'Finished '+date(run.finished_at)+'. ':''}Nothing in this run was pushed, commented, approved or merged; data is local seed or fixture data.`;
+
+/* lightbox */
+const lb=$('lb'),img=$('limg'),stage=$('stage'),cap=$('lcap');
+let at=0,z=1,last=null;
+const zoom=v=>{z=Math.max(1,Math.min(4,v));stage.classList.toggle('z',z>1);stage.style.setProperty('--z',z)};
+const show=i=>{at=(i+shots.length)%shots.length;const s=shots[at];img.src=s.file;img.alt=s.caption;cap.innerHTML=`<b>${esc(s.id)}</b> ${esc(s.caption)}${s.stubbed?' (stubbed)':''}<small>${esc(s.observed||'')}</small>`;zoom(1);stage.scrollTo(0,0)};
+const open=i=>{show(i);lb.classList.add('on');$('lx').focus()};
+const close=()=>{lb.classList.remove('on');img.removeAttribute('src');last?.focus()};
+const goto=id=>{const el=document.getElementById(id);if(!el)return;const e=EV[id];if(e&&e.kind==='screenshot'){last=el;open(+el.dataset.i);return}const fold=el.closest('details.older');if(fold)fold.open=true;if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView({block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')};
+document.addEventListener('click',e=>{const t=e.target.closest('.thumb');if(t){last=t;open(+t.dataset.i);return}const a=e.target.closest('a[data-ev]');if(a){e.preventDefault();history.replaceState(null,'','#'+a.dataset.ev);goto(a.dataset.ev)}});
+$('lx').onclick=close;$('lp').onclick=()=>show(at-1);$('ln').onclick=()=>show(at+1);
+$('zi').onclick=()=>zoom(z+.5);$('zo').onclick=()=>zoom(z-.5);
+img.addEventListener('click',()=>zoom(z>1?1:2));
+document.addEventListener('keydown',e=>{if(!lb.classList.contains('on'))return;if(e.key==='Escape')close();else if(e.key==='ArrowRight')show(at+1);else if(e.key==='ArrowLeft')show(at-1);else if(e.key==='+'||e.key==='=')zoom(z+.5);else if(e.key==='-')zoom(z-.5)});
+const fromHash=()=>{const h=decodeURIComponent(location.hash.slice(1));if(/^(E-\d+|M-\d+|F\d+)$/.test(h))goto(h)};
+window.addEventListener('hashchange',fromHash);fromHash();
+}
+}
+</script>
+</body>
+</html>

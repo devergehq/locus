@@ -191,6 +191,35 @@ with their was-and-now lines, the options table, and the parts. Nothing about co
 developer signs off, in the dashboard, and your brief gives you no route to one. You are showing
 your work so they can correct you early and cheaply — which is most of its value.
 
+## Then exercise it — the evidence layer, `review.md` step 8
+
+The three steps above say what the change is *for* and whether it is the right *shape*. They
+never show it **working**. When the change can be exercised — a screen, an API, a CLI, a data
+job — the review carries an **evidence run** (the `evidence-run` skill) as its QA and
+requirements layer, after the understanding is shown and before the lenses:
+
+| There is | Do |
+|---|---|
+| an `evidence.json` for this change whose `run.head_sha` is the PR's head | read it; that run is your evidence |
+| one at an older head | `rerun.py plan`, then the surgical re-run it names |
+| none | a full evidence run against the head |
+| a change nothing can exercise (docs, a type-only refactor, CI config) | none, and say so in **Not verified** |
+
+What it gives the review:
+
+- **Candidate findings.** Every matrix row that is `not_met` or `diverges`, and every trace note
+  that is `dropped` or `mistranslated`, is a candidate. The Google question still decides
+  whether it becomes one: name the action the author takes, or suppress it with the reason.
+- **Proof, by id.** A finding cites the evidence that shows it — "returns 503 when Portal 404s:
+  see E-14" — linked to `#E-14` on the published page, which opens that item. A Blocker the app
+  can show is shown.
+- **The requirements trace**, which the Understand step does not do: where the ticket dropped or
+  mistranslated an original requirement, and where the change goes beyond the ticket.
+- **Coverage.** `plan.not_run` goes straight into **Not verified**.
+
+The run is read-only like the rest of the review: it never pushes, comments or approves, and
+its page is published private.
+
 ---
 
 ## Rules that hold across all three steps

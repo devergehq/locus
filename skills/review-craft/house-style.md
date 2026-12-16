@@ -235,6 +235,28 @@ diff. Pin it to the diff line that *triggers* the behaviour, and say in the thre
 fault is elsewhere, naming it. A finding with nothing to pin to at all — a missing ticket, a wrong
 figure in the description — stays in the body table with no link.
 
+## Cite the evidence by id
+
+Where the review has an evidence run behind it (`understand.md`, "Then exercise it"), **a
+finding the app can show is shown**: the **What** line names the evidence id, linked to its
+anchor on the published page.
+
+```markdown
+> **What** · Deleting the last Draft answers 503 and rolls back, because Portal 404s the
+> transition route ([E-14](https://claude.ai/artifact/…#E-14)).
+```
+
+- **The id, not a description of it.** "see E-14" is checkable in one click; "the screenshot
+  of the error" is not. The link opens that exact item — a screenshot opens in the viewer.
+- **One or two ids per finding**, the ones that prove it. The rest are a click away on the page.
+- **Evidence ids are stable across runs.** A re-run adds `E-33…` and never renumbers, so a
+  citation in round one still opens in round two, folded under its run.
+- **The evidence page is not a substitute for the finding.** The mechanism and the action still
+  go in the thread; the id is the proof, and the proof is what `<details>` used to hold.
+- **A stubbed item proves only the stubbed case.** Cite it with the word: "(stubbed, E-22)".
+- In the body, the evidence run is one line under **Method**: its link, its verdict and its
+  matrix count — `Evidence run · request changes · 8 of 17 rows met`.
+
 ## Draw the workflow
 
 **When a finding's mechanism is a workflow, draw it beneath the prose.** Five shapes qualify: a
@@ -1050,6 +1072,11 @@ marketing, uncited; and "200–400 LOC" is a distortion of the Cisco study's "un
 exceed 400", whose upper bound rests on the unsourced 60-minute claim.
 
 ## Revision
+
+**16 December 2026.** "Cite the evidence by id" is new: a finding the app can show cites the
+evidence run's item (`E-14`) linked to its anchor, and the run is one line under **Method**. It
+follows from the evidence layer `understand.md` now places at step 8; no budget or linter rule
+changed.
 
 **11 October 2026.** Two things stated, neither of them new behaviour. A finding's **title is at
 most 12 words** and is not the claim: DEV-891 gave the title a field and a composed heading but no

@@ -11,6 +11,29 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
+  for FUE-2009" drives the change end to end, and traces every requirement through the original
+  source, the ticket and the work. It publishes one page with a verdict, and the page is
+  rendered from a versioned JSON contract (`evidence-run/v1`, with a JSON Schema). It covers:
+  - **Modes:** UI through headless Playwright, API as request and response with the rows and
+    logs it wrote, and CLI and data jobs as input, command and output.
+  - **Tools:** a capture harness, `render.py`, `evidence_lint.py` (references, traceability,
+    verdict consistency, and secrets: an unredacted bearer token fails it), and `rerun.py`.
+  - **Re-runs after fixes are surgical.** Only the open rows and the flows the new commits
+    touched run again, and the page shows run 1 → run 2.
+  - **One Deverge-branded template for every run.** Its final layout follows the Pencil design
+    when it exists.
+
+### Changed
+
+- **review-craft has an evidence layer.** When a change can be exercised, a review carries an
+  evidence run after the understanding and before the lenses (`understand.md`, "Then exercise
+  it"). Its unmet rows become candidate findings, and a finding cites its proof as `E-14`,
+  linked (`house-style.md`, "Cite the evidence by id"). `review_lint.py --evidence` fails a
+  review that cites an id the run does not hold. The dispatcher's review worker runs it at step 8.
+
 ## [0.5.27] — 2026-11-30
 
 ### Changed
