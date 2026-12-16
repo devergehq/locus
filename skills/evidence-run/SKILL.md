@@ -105,5 +105,7 @@ as `E-14` — "returns 503: see E-14" — linked to `#E-14` on the page, which o
 fixtures, a backend change with a gate, a 55-screen UI port, an autofill form and a rate
 editor — that answered the same question in five different looks, and from a sixth, API-only,
 in progress. What they shared became the method and the contract; what differed became one
-template. Branded to Deverge (Chiron GoRound TC, navy #1E3D59). The template's final layout
-waits on the Pencil design `qa-skill-artifacts`.
+template. Branded to Deverge (Chiron GoRound TC, navy #1E3D59). The layout follows the
+Pencil design `qa-skill-artifact.pen` (16 December 2026): the header with the verdict card, the
+run strip, three requirement lanes, the matrix with one dot per run, evidence by flow, findings
+beside the verdict, the test plan and the success lines, each drawn at desktop and 400px.

@@ -23,8 +23,10 @@ refuses to build when they disagree.
     verdict consistency, and secrets: an unredacted bearer token fails it), and `rerun.py`.
   - **Re-runs after fixes are surgical.** Only the open rows and the flows the new commits
     touched run again, and the page shows run 1 → run 2.
-  - **One Deverge-branded template for every run.** Its final layout follows the Pencil design
-    when it exists.
+  - **One Deverge-branded template for every run.** Its layout follows the Pencil design
+    `qa-skill-artifact.pen`, at desktop and 400px. The three lines of the Deverge mark become the
+    three requirement lanes, and one dot per run, hollow where a row was carried, runs from the
+    run strip into the matrix.
 
 ### Changed
 
