@@ -428,5 +428,24 @@ json.dump(d, open(sys.argv[2], "w"))
 EOF
 ok "attempt starts at 2: a first attempt has none"  "$(lint "$work/attempt.json" --no-files)" 1
 
+python3 - "$sk/examples/synthetic.evidence.json" "$work/tn.json" <<'EOF'
+import json, sys
+d = json.load(open(sys.argv[1])); d["trace_notes"][0]["evidence"] = ["E-999"]
+json.dump(d, open(sys.argv[2], "w"))
+EOF
+ok "a trace note citing missing evidence fails"    "$(lint "$work/tn.json" --no-files)" 1
+ev6="$work/ev6"; mkdir -p "$ev6"
+python3 - "$ev" "$ev6" <<'EOF'
+import json, shutil, sys
+src, dst = sys.argv[1], sys.argv[2]
+shutil.copytree(src, dst, dirs_exist_ok=True); shutil.rmtree(dst + "/site", ignore_errors=True)
+d = json.load(open(dst + "/evidence.json"))
+shot = next(e for e in d["evidence"] if e["kind"] == "screenshot")
+shot["shot"] = "element"; shot.pop("thumb", None)
+open(dst + "/shot-id", "w").write(shot["id"])
+json.dump(d, open(dst + "/evidence.json", "w"))
+EOF
+python3 "$sk/render.py" page "$ev6" >/dev/null 2>&1 || true
+ok "a close-up gets no blurry thumbnail"           "$(python3 -c "import json;d=json.load(open('$ev6/site/evidence.json'));i=open('$ev6/shot-id').read();print(bool(next(e for e in d['evidence'] if e['id']==i).get('thumb')))")" False
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

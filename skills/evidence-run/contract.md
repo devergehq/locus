@@ -88,6 +88,8 @@ inline so the page works offline and in a sandbox, and the footer links the file
 
 - Validate against the schema, then trust the references: `evidence_lint.py` has already checked
   the schema too, that every id resolves and that every file exists.
+- A screenshot with `shot: "element"` (a close-up) has no `thumb`: draw its `file`.
+- A trace note may cite `evidence`: the item that shows the drift.
 - A retried flow's second and later attempts carry `attempt: N` on every item; absent means
   the first. The flow's `video` is the last attempt's recording.
 - One directory holds every run of a change, so a document's `runs` always start at 1 and

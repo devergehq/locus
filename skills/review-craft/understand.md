@@ -216,6 +216,9 @@ What it gives the review:
 - **The requirements trace**, which the Understand step does not do: where the ticket dropped or
   mistranslated an original requirement, and where the change goes beyond the ticket.
 - **Coverage.** `plan.not_run` goes straight into **Not verified**.
+- **Criteria by id.** The run numbers the ticket's acceptance criteria (`AC-1` …). Name them by
+  that id wherever the review lists them, so Review Desk shows each one's proof beside it. A
+  review whose criteria differ from the run's in number or order otherwise loses that match.
 
 The run is read-only like the rest of the review: it never pushes, comments or approves, and
 its page is published private.

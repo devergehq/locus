@@ -180,7 +180,9 @@ def page(run_dir: Path, out: Path | None, template: Path, force: bool) -> int:
         if not f:
             continue
         files.append(f)
-        if e["kind"] == "screenshot" and not e.get("thumb"):
+        # A close-up is already small; shrinking it again only blurs it, so it has no thumb and
+        # readers draw `file`.
+        if e["kind"] == "screenshot" and not e.get("thumb") and e.get("shot") != "element":
             thumb = f"thumbs/{Path(f).stem}.jpg"
             if make_thumb(run_dir / f, out / thumb):
                 e["thumb"] = thumb

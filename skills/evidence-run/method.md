@@ -249,7 +249,9 @@ Drive the planned flows with `run: N` (the harness continues evidence ids from
 `.next-evidence-id` and prefixes the files `rN-`), `render.py assemble $EV`, then fill
 `runs/N/rerun.json`: the `run` block at the new head, each re-run matrix row with its new status
 and evidence, **every** finding (mark fixed ones `status: fixed` rather than deleting them),
-success, plan and verdict. Then:
+success, plan and verdict, and **every acceptance criterion whose proof this run re-drove**, citing
+this run's evidence. `merge` replaces those whole and keeps the rest, so a criterion left out goes
+on citing the run that last proved it, which a reader takes to be the newest proof. Then:
 
 ```bash
 python3 rerun.py merge $EV && python3 evidence_lint.py $EV/evidence.json && python3 render.py page $EV

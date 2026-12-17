@@ -148,6 +148,7 @@ def lint(doc: dict, base: Path | None) -> Report:
 
     for n in doc.get("trace_notes") or []:
         check_req_refs(f"trace note ({n.get('kind')})", n.get("requirements"))
+        check_evidence_refs(f"trace note ({n.get('kind')})", n.get("evidence"))
 
     # ---- flows
     for f in doc["flows"]:

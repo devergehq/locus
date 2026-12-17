@@ -43,7 +43,8 @@ on the same rows.** Use the numbers to kill your own suggestions too: "defensive
 clamps have been refuted by real negative lines.
 
 **L7 — Ticket fit (moderate; applied unevenly).** Map each acceptance criterion to a diff line
-and a test. Is anything the ticket calls TBD shipping undecided? Does the PR contradict an
+and a test. When the review has an evidence run, name each criterion by the run's id for it
+(`AC-3`), so the criterion and its proof match by id, never by position. Is anything the ticket calls TBD shipping undecided? Does the PR contradict an
 explicit instruction in the ticket?
 
 *This lens was the most unevenly applied of the eight: in the sample it was one reviewer's

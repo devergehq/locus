@@ -385,7 +385,7 @@ const lanes=[['Original',srcs(orig)||'no source recorded',orig.map(reqCard)],['T
 const notes=[...(D.trace_notes||[])].sort((a,b)=>NOTE_ORDER.indexOf(a.kind)-NOTE_ORDER.indexOf(b.kind));
 $('req-body').innerHTML=head('Requirements','What was meant, what was asked, what was built','Three layers, traced by id. The notes say where the ticket lost or changed the spec, and where the change went beyond it.')+
 `<div class="lanes">${lanes.map(([t,s,cards],a)=>`<div class="lane"><div class="lhead">${lmark(a)}<h3>${t}</h3><small>${esc(s)}</small></div>${cards.length?fold(cards):'<p class="empty">None recorded.</p>'}</div>`).join('')}</div>
-<div class="notes"><h3>Trace notes</h3>${notes.length?notes.map(t=>`<div class="note"><span class="kind k-${esc(t.kind)}">${esc(NOTE[t.kind]||t.kind)}</span><span class="ids">${(t.requirements||[]).map(esc).join(' · ')}</span><p>${esc(t.text)}</p></div>`).join(''):'<p class="empty">No drift recorded.</p>'}</div>`;
+<div class="notes"><h3>Trace notes</h3>${notes.length?notes.map(t=>`<div class="note"><span class="kind k-${esc(t.kind)}">${esc(NOTE[t.kind]||t.kind)}</span><span class="ids">${(t.requirements||[]).map(esc).join(' · ')}</span><p>${esc(t.text)}</p>${evl(t.evidence)}</div>`).join(''):'<p class="empty">No drift recorded.</p>'}</div>`;
 if(matchMedia('(max-width:760px)').matches)document.querySelectorAll('details.more').forEach(d=>d.open=false);
 
 /* matrix */
