@@ -88,6 +88,10 @@ def lint(doc: dict, base: Path | None) -> Report:
         rep.err(f"schema is {doc.get('schema')!r}, expected {ec.SCHEMA_ID!r}")
     if rep.errors:
         return rep
+    # The schema is the contract other readers enforce (Review Desk refuses a document that
+    # fails it), so a document that fails it never passes here either.
+    for e in ec.schema_errors(doc):
+        rep.err(f"schema: {e}")
 
     run = doc["run"]
     env = run.get("env") or {}

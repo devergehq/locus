@@ -383,12 +383,14 @@ console.log(`refused\t${refused}`);
 console.log(`frags\t${frags}`);
 console.log(`passes\t${cap.passes}`);
 console.log(`failnote\t${a2.evidence.find((e) => e.kind === 'note').caption}`);
+console.log(`attempt\t${[...new Set(a2.evidence.map((e) => e.attempt))].join(',')}`);
 EOF
   node "$work/retry.mjs" "$sk/harness/capture.mjs" "$work/ev5" >"$work/h" 2>&1 || true
   ok "a flow driven twice without retry is refused"  "$(h refused)" true
   ok "with retry, the attempt gets its own fragment" "$(h frags)" 'f1-api.a2.json,f1-api.json'
   ok "and capture.json adds both closed passes"       "$(h passes)" 2
   ok "f.fail() records why the flow stopped"         "$(h failnote)" 'Flow stopped (attempt 2)'
+  ok "a retry's items say which attempt they are"    "$(h attempt)" 2
 else
   echo "  skip  node is not installed"
 fi
@@ -410,6 +412,21 @@ EOF
       "$(NODE_PATH="$EVIDENCE_AJV/node_modules" node "$work/ajv.js" "$sk/schema/evidence-run.v1.schema.json" "$sk/examples/$ex" 2>&1)" yes
   done
 fi
+
+# --- The schema is enforced by the lint, the way Review Desk enforces it -------------------
+python3 - "$sk/examples/synthetic.evidence.json" "$work/badgen.json" <<'EOF'
+import json, sys
+d = json.load(open(sys.argv[1])); d["run"]["generated_by"] = "evidence-run skill abc123"
+json.dump(d, open(sys.argv[2], "w"))
+EOF
+ok "the lint refuses a document that fails the schema" "$(lint "$work/badgen.json" --no-files)" 1
+ok "and names the field"                           "$(grep -c 'schema: \$.run.generated_by' "$work/out")" 1
+python3 - "$sk/examples/synthetic.evidence.json" "$work/attempt.json" <<'EOF'
+import json, sys
+d = json.load(open(sys.argv[1])); d["evidence"][0]["attempt"] = 1
+json.dump(d, open(sys.argv[2], "w"))
+EOF
+ok "attempt starts at 2: a first attempt has none"  "$(lint "$work/attempt.json" --no-files)" 1
 
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

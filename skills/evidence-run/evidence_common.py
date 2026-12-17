@@ -1,7 +1,8 @@
 """Shared by evidence_lint.py, render.py and rerun.py: loading, ids and redaction.
 
 Standard library only, like every other script Locus ships beside a skill. The JSON Schema
-in schema/ is the contract for other readers (Review Desk validates with ajv); this module
+in schema/ is the contract for other readers (Review Desk validates with a full JSON Schema
+validator); `schema_errors` checks it here, and this module
 does the checks a schema cannot — references between collections, files on disk, secrets —
 and none of the ones it can, except where a missing field would crash a check below.
 """
@@ -104,6 +105,87 @@ SECRET_VALUE_PATTERNS = (
     ("AWS key id", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("password in URL", re.compile(r"://[^/\s:@]+:[^/\s@]+@")),
 )
+
+
+SCHEMA_FILE = Path(__file__).resolve().parent / "schema" / "evidence-run.v1.schema.json"
+_TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+
+
+def _type_ok(value, t: str) -> bool:
+    if t == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if t == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, _TYPES[t])
+
+
+def schema_errors(doc, schema: dict | None = None, limit: int = 50) -> list[str]:
+    """Check doc against schema/evidence-run.v1.schema.json, standard library only.
+
+    Covers exactly the keywords the schema uses (type, required, properties,
+    additionalProperties, items, minItems, minLength, minimum, enum, const, pattern, oneOf,
+    $ref to $defs); `format` is an annotation and is not checked. Other readers (Review
+    Desk) run a full validator against the same file, so a document that passes here and
+    fails there is a bug in this function.
+    """
+    root = schema or json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
+    errs: list[str] = []
+
+    def walk(v, s: dict, at: str) -> None:
+        if len(errs) >= limit:
+            return
+        if "$ref" in s:
+            s = root["$defs"][s["$ref"].rsplit("/", 1)[-1]]
+        if "oneOf" in s:
+            hits = [b for b in s["oneOf"] if not _sub(v, b)]
+            if len(hits) != 1:
+                errs.append(f"{at}: matches {len(hits)} of the oneOf branches, not exactly 1")
+            return
+        t = s.get("type")
+        if t is not None:
+            ts = t if isinstance(t, list) else [t]
+            if not any(_type_ok(v, x) for x in ts):
+                errs.append(f"{at}: is {type(v).__name__}, the schema wants {' or '.join(ts)}")
+                return
+        if "const" in s and v != s["const"]:
+            errs.append(f"{at}: must be {s['const']!r}")
+        if "enum" in s and v not in s["enum"]:
+            errs.append(f"{at}: {v!r} is not one of {s['enum']}")
+        if isinstance(v, str):
+            if len(v) < s.get("minLength", 0):
+                errs.append(f"{at}: shorter than {s['minLength']}")
+            if "pattern" in s and not re.search(s["pattern"], v):
+                errs.append(f"{at}: {v!r} does not match {s['pattern']}")
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and "minimum" in s and v < s["minimum"]:
+            errs.append(f"{at}: below {s['minimum']}")
+        if isinstance(v, list):
+            if len(v) < s.get("minItems", 0):
+                errs.append(f"{at}: fewer than {s['minItems']} items")
+            if "items" in s:
+                for i, x in enumerate(v):
+                    walk(x, s["items"], f"{at}[{i}]")
+        if isinstance(v, dict):
+            props = s.get("properties", {})
+            for k in s.get("required", []):
+                if k not in v:
+                    errs.append(f"{at}: missing {k!r}")
+            for k, x in v.items():
+                if k in props:
+                    walk(x, props[k], f"{at}.{k}")
+                elif s.get("additionalProperties") is False:
+                    errs.append(f"{at}: {k!r} is not in the schema")
+                elif isinstance(s.get("additionalProperties"), dict):
+                    walk(x, s["additionalProperties"], f"{at}.{k}")
+
+    def _sub(v, s) -> list[str]:
+        saved = len(errs)
+        walk(v, s, "$")
+        found = errs[saved:]
+        del errs[saved:]
+        return found
+
+    walk(doc, root, "$")
+    return errs
 
 
 def stub_list(item: dict) -> list[str]:

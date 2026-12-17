@@ -22,7 +22,7 @@ a value means, is `v2`, a new schema file beside this one, and a renderer that r
 |---|---|
 | `schema` | `"evidence-run/v1"` |
 | `purpose` | the one question the page answers |
-| `run` | the latest run: target, repo, branch, head and base sha, PR, tickets, `env`, times, `artifact_url`, `generated_by` |
+| `run` | the latest run: target, repo, branch, head and base sha, PR, tickets, `env`, times, `artifact_url`, `generated_by` (an object: `{skill, version, agent}`, never a sentence) |
 | `run.env` | `stack`, `urls`, **`auth`** (`real_signin`, `bypass`, `token_injected`, `none`) and `auth_note`, `users` (role and login, never a password), `driver`, `data`, `capture` {excluded_sign_in, excluded_hosts, ignored_dev_tools} from the harness, `dependencies[]` {name, ref, brought_forward, note}, **`stubs`** {id, what, why, **`origin`** (`run`, the default, or `change` when the change itself ships it, e.g. fixtures), flows} |
 | `runs[]` | every run, oldest first: `n`, `head_sha`, `date`, `scope` (`full` or `surgical`), `reason`, `changed_files`, `rerun.{matrix,flows}`, `verdict` |
 | `requirements[]` | `id`, `layer` (`original`, `ticket`, `work`), `source.{kind,title,ref,url}`, `text`, `priority` (only when the source has one), `traces_to[]`, `before` |
@@ -86,7 +86,11 @@ inline so the page works offline and in a sandbox, and the footer links the file
 ## Reading it from another tool
 
 - Validate against the schema, then trust the references: `evidence_lint.py` has already checked
-  that every id resolves and every file exists.
+  the schema too, that every id resolves and that every file exists.
+- A retried flow's second and later attempts carry `attempt: N` on every item; absent means
+  the first. The flow's `video` is the last attempt's recording.
+- One directory holds every run of a change, so a document's `runs` always start at 1 and
+  grow. A document whose run 1 is newer than a stored run 2 is not a continuation: refuse it.
 - The latest run is `runs[-1]`. A row's change in that run is `history[-2]` → `history[-1]`,
   unless `history[-1].carried`.
 - An evidence id's page anchor is `#E-14`: opening it shows the item (a screenshot opens in the

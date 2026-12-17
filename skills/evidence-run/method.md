@@ -20,7 +20,8 @@ flowchart LR
 
 Write `run.target`, `repo`, `branch`, `head_sha`, `base_sha`, `pr` and `tickets` first. The
 evidence directory is `~/.locus/data/evidence/<owner>-<repo>/<KEY or pr-N or branch>/` — one per
-change, shared by every run of it.
+change, shared by every run of it. **Never one per head:** a new head is the next run in the same
+directory (`rerun.py plan`). A new directory restarts at run 1, and Review Desk refuses it.
 
 ## 2. Gather the requirements, in three layers
 

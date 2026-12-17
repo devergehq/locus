@@ -154,3 +154,9 @@ an asset whose path says "auth" is no longer counted as a sign-in, a crash says 
 screenshot, a crashed flow keeps its evidence, a stub that differs by run carries `run_notes`,
 and `render.py` reports the number of files it will publish.
 
+**18 December 2026, Review Desk's first read.** Building Review Desk's store against the real
+document found that it failed its own schema (`generated_by` written as a sentence) and nothing
+here noticed, because the lint never checked the schema. It does now, with a small validator
+that agrees with a full one on every case tried. A retry's items carry `attempt`, and the
+method says outright that a new head is the next run in the same directory, never a new one.
+

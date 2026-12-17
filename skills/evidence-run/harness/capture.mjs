@@ -489,6 +489,8 @@ export async function openRun({
             flowDoc.video = vid;
           }
         }
+        // A retry's items say which attempt they belong to, so a reader never has to infer it.
+        if (attempt > 1) for (const e of evidence) e.attempt = attempt;
         const frag = { flow: flowDoc, evidence };
         fs.writeFileSync(fragPath(id, attempt), JSON.stringify(frag, null, 2) + '\n');
         fragments.push(frag);
