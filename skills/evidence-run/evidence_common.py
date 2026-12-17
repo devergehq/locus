@@ -106,6 +106,12 @@ SECRET_VALUE_PATTERNS = (
 )
 
 
+def stub_list(item: dict) -> list[str]:
+    """An item's stub ids: `stub` may be one id or a list."""
+    s = item.get("stub")
+    return [s] if isinstance(s, str) else list(s or [])
+
+
 def load(path: str | Path) -> dict:
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)

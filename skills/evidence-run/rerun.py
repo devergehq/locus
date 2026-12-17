@@ -163,7 +163,13 @@ def merge(prev: dict, nxt: dict, plan: dict | None) -> tuple[dict, list[str]]:
     if missing:
         problems.append(f"the plan re-runs {', '.join(sorted(missing))} but the re-run reports no status for them")
 
-    out["run"] = nxt.get("run") or out["run"]
+    # The re-run's run block updates the old one field by field, env included, so a re-run that
+    # only carries what changed (its head, its times, what the harness left out) keeps the rest.
+    nrun = nxt.get("run") or {}
+    if not nrun.get("head_sha"):
+        problems.append("the re-run's run block names no head_sha: say which commit run "
+                        f"{n} drove, even when it is the same as before")
+    out["run"] = {**out["run"], **nrun, "env": {**(out["run"].get("env") or {}), **(nrun.get("env") or {})}}
     out["runs"].append({
         "n": n,
         "head_sha": out["run"]["head_sha"],

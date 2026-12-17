@@ -236,8 +236,8 @@ details.older>div{padding:0 14px 14px}
 .pitem{border-top:1px solid var(--rule);padding:10px 0;display:grid;gap:3px}
 .pitem b{font-size:14px}
 .pitem p{font-size:13px;color:var(--mute)}
-.env{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 28px;border:1px solid var(--rule);border-radius:12px;padding:16px;margin-top:20px}
-.env div{display:grid;gap:2px;font-size:13px}
+.env{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start;gap:12px 28px;border:1px solid var(--rule);border-radius:12px;padding:16px;margin-top:20px}
+.env div{display:grid;gap:2px;font-size:13px;align-content:start;min-width:0;overflow-wrap:anywhere}
 .env b{font-size:11px;color:var(--mute)}
 /* success */
 .succ{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
@@ -401,7 +401,8 @@ document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{document.
 /* evidence */
 const shots=[];
 const STUB={};(env.stubs||[]).forEach(s=>STUB[s.id]=s);
-const stubTag=e=>e.stubbed?`<span class="stub">${STUB[e.stub]?.origin==='change'?'Fixture data':'Stubbed'}${e.stub?' · '+esc(e.stub):''}</span>`:'';
+const stubIds=e=>Array.isArray(e.stub)?e.stub:(e.stub?[e.stub]:[]);
+const stubTag=e=>e.stubbed?stubIds(e).map(id=>`<span class="stub">${STUB[id]?.origin==='change'?'Fixture data':'Stubbed'} · ${esc(id)}</span>`).join(' ')||'<span class="stub">Stubbed</span>':'';
 const shotTag=e=>e.shot==='element'?' <span class="chip plain">close-up</span>':e.shot==='viewport'?' <span class="chip plain">visible area only</span>':'';
 const tile=e=>{shots.push(e);return `<button class="thumb" id="${esc(e.id)}" data-i="${shots.length-1}"><span class="im"><img loading="lazy" decoding="async" src="${esc(e.thumb||e.file)}" alt="${esc(e.caption)}">${stubTag(e)}</span><span class="cap"><span class="ev">${esc(e.id)}</span><span>${e.step?'Step '+esc(e.step)+' · ':''}${esc(e.caption)}</span></span></button>`};
 const pretty=v=>typeof v==='string'?v:JSON.stringify(v,null,2);
@@ -452,7 +453,9 @@ ${(V.missing||[]).some(m=>m.evidence?.length)?`<p>A review cites these as <span 
 const P=D.plan||{};
 const ICON={ran:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',not:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 15.5 7-7"/></svg>'};
 const pcol=(cls,icon,t,items,a,b)=>`<div class="pcol ${cls}"><h3>${icon}${esc(t)}</h3>${items.length?items.map(r=>`<div class="pitem"><b>${esc(r[a])}</b><p>${esc(r[b])}</p>${r.evidence?.length?evl(r.evidence):''}</div>`).join(''):'<p class="empty">Nothing.</p>'}</div>`;
-const envRows=[['Stack',esc(env.stack)+((env.urls||[]).length?' · '+env.urls.map(u=>`<code>${esc(u)}</code>`).join(' '):'')],['Driver',esc(env.driver)],['Signed in',`${esc(AUTH[env.auth]||env.auth||'')}${env.auth_note?' · '+esc(env.auth_note):''}`],['Data',esc(env.data)],...(env.stubs||[]).map(s=>[`Stub ${s.id}${s.origin==='change'?' · ships with the change':''}`,`${esc(s.what)}${(s.flows||[]).length?' · '+s.flows.map(f=>esc(FLOW[f]?.label||f)).join(', '):''}`])].filter(([,v])=>v);
+const envRows=[['Stack',esc(env.stack)+((env.urls||[]).length?' · '+env.urls.map(u=>`<code>${esc(u)}</code>`).join(' '):'')],['Driver',esc(env.driver)],['Signed in',`${esc(AUTH[env.auth]||env.auth||'')}${env.auth_note?' · '+esc(env.auth_note):''}`],['Data',esc(env.data)],...(env.dependencies||[]).map(d=>[`Runs against`,`${esc(d.name)}${d.ref?' <code>'+esc(d.ref)+'</code>':''}${d.brought_forward?' · <b>brought forward for this run</b>':''}${d.note?' · '+esc(d.note):''}`]),
+...(env.capture?[[`Left out`,`${esc(env.capture.excluded_sign_in||0)} sign-in request(s), never captured${(env.capture.excluded_hosts||[]).length?' ('+env.capture.excluded_hosts.map(esc).join(', ')+')':''} · ${esc(env.capture.ignored_dev_tools||0)} dev-tool request(s) skipped as noise`]]:[]),
+...(env.stubs||[]).map(s=>[`Stub ${s.id}${s.origin==='change'?' · ships with the change':''}`,`${esc(s.what)}${(s.flows||[]).length?' · '+s.flows.map(f=>esc(FLOW[f]?.label||f)).join(', '):''}`])].filter(([,v])=>v);
 $('plan-body').innerHTML=head('Test plan','What ran, what did not, and why')+`<div class="pcols">${pcol('ran',ICON.ran,'Ran',P.ran||[],'item','detail')}${pcol('',ICON.not,'Not run',P.not_run||[],'item','why')}${(P.workarounds||[]).length?pcol('',ICON.not,'Local workarounds',P.workarounds,'what','why'):''}</div>
 <div class="env">${envRows.map(([k,v])=>`<div><b>${esc(k)}</b><span>${v}</span></div>`).join('')}</div>`;
 

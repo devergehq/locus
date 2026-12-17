@@ -84,6 +84,10 @@ f=$(broken stubnote "$stubonly; r[\"note\"] = \"The menu logic is the same whate
 ok "unless its note says why"                      "$(lint "$f" --no-files)" 0
 f=$(broken origin 'd["run"]["env"]["stubs"][0]["origin"] = "fixture"')
 ok "a stub origin other than run or change fails"  "$(lint "$f" --no-files)" 1
+f=$(broken stublist 's=next(e for e in d["evidence"] if e.get("stubbed")); s["stub"]=[s["stub"], "S9"]')
+ok "an item naming an undeclared stub in a list fails" "$(lint "$f" --no-files)" 1
+f=$(broken stublistok 's=next(e for e in d["evidence"] if e.get("stubbed")); s["stub"]=[s["stub"]]')
+ok "a list of declared stubs passes"               "$(lint "$f" --no-files)" 0
 f=$(broken change 'd["run"]["env"]["stubs"][0]["origin"] = "change"')
 ok "a stub the change ships passes"                "$(lint "$f" --no-files)" 0
 f=$(broken blockedmet 'r=next(r for r in d["matrix"] if r["status"]=="met"); r["blocked_by"]="FUE-1970"')
@@ -249,6 +253,34 @@ EOF
 set +e; python3 "$sk/rerun.py" merge "$ev2" >"$work/out" 2>&1; c=$?; set -e
 ok "a re-run reusing an old evidence id is refused" "$c" 1
 ok "and so is one that skips a planned row"        "$(says 'the plan re-runs M-8')" yes
+python3 - "$ev2" <<'EOF'
+import json, sys
+p = sys.argv[1] + "/runs/3/rerun.json"; d = json.load(open(p))
+d["run"] = {"env": {"capture": {"excluded_sign_in": 2}}}
+json.dump(d, open(p, "w"))
+EOF
+set +e; python3 "$sk/rerun.py" merge "$ev2" >"$work/out" 2>&1; c=$?; set -e
+ok "a re-run that names no head is refused"        "$c" 1
+ok "and says to name the commit it drove"          "$(says 'names no head_sha')" yes
+
+echo "Capture counts and republishing"
+ev3="$work/ev3"; mkdir -p "$ev3/runs/1/fragments"
+cat > "$ev3/runs/1/fragments/f1-x.json" <<'EOF'
+{"flow": {"id": "f1-x", "title": "X", "mode": "api", "run": 1, "touches": []}, "evidence": [{"id": "E-1", "kind": "note", "flow": "f1-x", "step": 1, "run": 1, "caption": "x"}]}
+EOF
+echo '{"excluded_sign_in": 2, "excluded_hosts": ["portal.test"], "ignored_dev_tools": 120}' > "$ev3/runs/1/capture.json"
+python3 "$sk/render.py" assemble "$ev3" >/dev/null 2>&1
+ok "assemble puts what the harness left out on the run" "$(python3 -c "import json;d=json.load(open('$ev3/evidence.json'));print(d['run']['env']['capture']['excluded_sign_in'], d['run']['env']['capture']['ignored_dev_tools'])")" "2 120"
+ok "publish.json names no page for a new document"  "$(python3 -c "import json;print('artifact_url' in json.load(open('$ev/site/publish.json')))")" False
+python3 - "$ev" <<'EOF'
+import json, sys
+p = sys.argv[1] + "/evidence.json"; d = json.load(open(p))
+d["evidence"][23]["http"]["request"]["body"] = {"ok": True}
+d["run"]["artifact_url"] = "https://claude.ai/artifact/EXAMPLE"
+json.dump(d, open(p, "w"))
+EOF
+python3 "$sk/render.py" page "$ev" >/dev/null 2>&1 || true
+ok "but names the page a document already lives on" "$(python3 -c "import json;print(json.load(open('$ev/site/publish.json')).get('artifact_url'))")" "https://claude.ai/artifact/EXAMPLE"
 
 echo "The schema"
 ok "parses as JSON"                                "$(python3 -c "import json;json.load(open('$sk/schema/evidence-run.v1.schema.json'));print('yes')")" yes
@@ -286,6 +318,9 @@ const out = {
   host: m.isSignInTraffic('https://idp.test/api/me', null, ['idp.test']),
   app: m.isSignInTraffic('https://app.test/api/assignments/9', '{"status":"withdrawn"}'),
   policy: JSON.stringify(m.redactValue({ password_policy: 'strong', user_password: 'x' })),
+  nextdev: m.isDevToolTraffic('http://app.test/__nextjs_original-stack-frames'),
+  boost: m.isDevToolTraffic('https://portal.test/_boost/browser-logs'),
+  appget: m.isDevToolTraffic('http://app.test/api/assignments'),
 };
 for (const [k, v] of Object.entries(out)) console.log(`${k}\t${v}`);
 EOF
@@ -304,6 +339,9 @@ EOF
   ok "nor a host in excludeHosts"                    "$(h host)" true
   ok "but captures the app's own calls"              "$(h app)" false
   ok "and keeps password_policy"                     "$(h policy)" '{"password_policy":"strong","user_password":"[REDACTED]"}'
+  ok "skips Next's dev overlay as noise"             "$(h nextdev)" true
+  ok "and Laravel Boost's browser logs"              "$(h boost)" true
+  ok "but not the app's own calls"                   "$(h appget)" false
 else
   echo "  skip  node is not installed"
 fi

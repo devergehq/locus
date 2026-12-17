@@ -27,7 +27,14 @@
 // Credentials never reach disk:
 //   - Sign-in traffic is not captured at all by default: any request to a login, logout,
 //     OAuth, callback, token or session path, any request whose body carries a password, and
-//     any host in `excludeHosts`. Pass your own `exclude(req)` to change that.
+//     any host in `excludeHosts`. A sign-in on another host (an identity provider) excludes
+//     that whole host for the rest of the run: its console logs and pings can carry anything.
+//     Pass your own `exclude(req)` to change that.
+//   - Dev-tool traffic is not evidence and is skipped: Next's dev overlay, HMR, Vite, Laravel
+//     Boost's browser logs. `ignore(req)` replaces that list.
+//   - run.close() writes runs/N/capture.json: how many requests were excluded as sign-in and
+//     from which hosts, and how many were skipped as dev tools. `render.py assemble` puts it
+//     on the page, so the reader can see what was left out and why.
 //   - What is captured is redacted at capture: credential headers, secret-named fields in a
 //     JSON or form body, secrets in a URL's query, an OAuth code beside its state, bearer
 //     tokens and JWTs in text. render.py and evidence_lint.py check again and refuse.
@@ -42,6 +49,10 @@
 //
 // Each flow may set its own `viewport` (a phone-width flow beside desktop ones), `storageState`
 // and `contextOptions`; they override the run's.
+//
+// `observed` may be a function, `async (page) => string`, called after `waitFor` holds, so a
+// value read from the page is read once the page shows it. A plain string is written by you.
+// `stub` may be one id or a list ('S1' or ['S1', 'S2']) when an item shows more than one.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,6 +78,13 @@ const SECRET_TEXT = [
 ];
 const FORM_PAIR = /(^|[?&;\s])([A-Za-z0-9_.\-[\]]+)=([^&\s#"']*)/g;
 const SIGN_IN_PATH = /(^|\/)(login|logout|signin|sign-in|sign_in|signout|sign-out|oauth|oauth2|authorize|callback|token|session|sessions|auth|sso|saml|mfa|2fa|two-factor)(\/|$)/i;
+
+const DEV_TOOL_PATH = /^\/(__nextjs[^/]*|_next\/webpack-hmr|_next\/static\/webpack|@vite|@react-refresh|@id\/|@fs\/|__vite_ping|_boost|_debugbar|_ignition|telescope\/telescope-api|__webpack_hmr|sockjs-node)/i;
+
+// Requests that are the dev server talking to itself, never the app's behaviour.
+export function isDevToolTraffic(url) {
+  try { return DEV_TOOL_PATH.test(new URL(url).pathname); } catch { return false; }
+}
 
 const formKey = (k) => k.replace(/\]$/, '').split(/[[\].]/).pop() || k;
 
@@ -187,9 +205,24 @@ export async function openRun({
   launchOptions = {},
   contextOptions = {},
   excludeHosts = [],
-  exclude = (req) => isSignInTraffic(req.url(), req.postData(), excludeHosts),
+  exclude,
+  ignore = (req) => isDevToolTraffic(req.url()),
   logNetwork = (req, res) => req.method() !== 'GET' || (res && res.status() >= 400),
 } = {}) {
+  // Hosts a sign-in was seen on, other than the app's own. Everything they serve is excluded
+  // from then on: an identity provider's logs and pings are not the change's evidence.
+  const appHost = (() => { try { return new URL(baseURL).hostname; } catch { return ''; } })();
+  const learned = new Set();
+  const counts = { excluded_sign_in: 0, excluded_hosts: new Set(), ignored_dev_tools: 0 };
+  const isExcluded = (req) => {
+    const url = req.url();
+    let host = '';
+    try { host = new URL(url).hostname; } catch { /* not a URL */ }
+    const hit = exclude ? exclude(req) : isSignInTraffic(url, req.postData(), [...excludeHosts, ...learned]);
+    if (hit && host && host !== appHost && !exclude) learned.add(host);
+    if (hit) { counts.excluded_sign_in += 1; if (host) counts.excluded_hosts.add(host); }
+    return hit;
+  };
   if (!outDir) throw new Error('openRun: outDir is required');
   // One evidence directory per change, shared by every run: run N's files sit beside run 1's,
   // so the merged document can cite both. Run 1's names are plain; later runs prefix rN-.
@@ -240,7 +273,9 @@ export async function openRun({
       page = await context.newPage();
       const capture = async (res) => {
         const req = res.request();
-        if (!logNetwork(req, res) || exclude(req)) return;
+        if (isExcluded(req)) return;
+        if (ignore(req)) { counts.ignored_dev_tools += 1; return; }
+        if (!logNetwork(req, res)) return;
         let resBody;
         try { resBody = bodyFor(await res.text()); } catch { /* body gone after navigation */ }
         pending.push({
@@ -272,6 +307,8 @@ export async function openRun({
     };
 
     const locate = (target) => (typeof target === 'string' ? page.locator(target).first() : target);
+    const targetLabel = (target, label) => label || (typeof target === 'string' ? target : String(target));
+    const observe = async (observed) => (typeof observed === 'function' ? observed(page) : observed);
 
     return {
       id,
@@ -290,12 +327,14 @@ export async function openRun({
       //              is read or captured. Describe in `observed` only what you waited for.
       //   target   - screenshot this element instead of the page (a close-up as the step).
       //   expand   - a scrolling container to grow to its content for a full-page shot.
-      async step(caption, { observed, stub, fullPage = true, waitFor, target, expand } = {}) {
-        stepNo += 1;
+      //   label    - how to name `target` on the page when it is a locator, not a selector.
+      async step(caption, { observed, stub, fullPage = true, waitFor, target, expand, label } = {}) {
         if (page) {
           await page.waitForLoadState('networkidle').catch(() => {});
-          await waitForState(page, waitFor);
+          await waitForState(page, waitFor);   // before the step is numbered: a failed wait burns nothing
         }
+        stepNo += 1;
+        observed = await observe(observed);
         await settle();
         flushHttp(stepNo, Boolean(stub), stub);
         if (page) {
@@ -312,7 +351,7 @@ export async function openRun({
           }
           evidence.push({
             id: newId(), kind: 'screenshot', flow: id, step: stepNo, run, caption, file, shot,
-            ...(target && typeof target === 'string' && { target }),
+            ...(target && { target: targetLabel(target, label) }),
             ...(observed && { observed }), ...(stub && { stubbed: true, stub }),
           });
         } else {
@@ -323,16 +362,17 @@ export async function openRun({
 
       // A close-up of one element, as its own screenshot on the current step: a row, a menu,
       // a toast. Takes the same `waitFor`.
-      async closeup(caption, target, { observed, stub, waitFor } = {}) {
+      async closeup(caption, target, { observed, stub, waitFor, label } = {}) {
         if (!page) throw new Error(`flow ${id} has no page to take a close-up of`);
         await waitForState(page, waitFor);
+        observed = await observe(observed);
         closeups += 1;
         const step = Math.max(stepNo, 1);
         const file = `shots/${prefix}${id}-${pad(step)}-c${closeups}.png`;
         await locate(target).screenshot({ path: path.join(outDir, file) });
         const item = {
           id: newId(), kind: 'screenshot', flow: id, step, run, caption, file, shot: 'element',
-          ...(typeof target === 'string' && { target }),
+          target: targetLabel(target, label),
           ...(observed && { observed }), ...(stub && { stubbed: true, stub }),
         };
         evidence.push(item);
@@ -403,6 +443,13 @@ export async function openRun({
     async close() {
       if (browser) await browser.close();
       fs.writeFileSync(idFile, String(nextId));
+      const capture = {
+        excluded_sign_in: counts.excluded_sign_in,
+        excluded_hosts: [...counts.excluded_hosts].sort(),
+        ignored_dev_tools: counts.ignored_dev_tools,
+      };
+      fs.writeFileSync(path.join(outDir, 'runs', String(run), 'capture.json'), JSON.stringify(capture, null, 2) + '\n');
+      fragments.capture = capture;
       fs.rmSync(path.join(outDir, 'video/.tmp'), { recursive: true, force: true });
       return fragments;
     },

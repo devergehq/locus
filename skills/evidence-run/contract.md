@@ -23,7 +23,7 @@ a value means, is `v2`, a new schema file beside this one, and a renderer that r
 | `schema` | `"evidence-run/v1"` |
 | `purpose` | the one question the page answers |
 | `run` | the latest run: target, repo, branch, head and base sha, PR, tickets, `env`, times, `artifact_url`, `generated_by` |
-| `run.env` | `stack`, `urls`, **`auth`** (`real_signin`, `bypass`, `token_injected`, `none`) and `auth_note`, `users` (role and login, never a password), `driver`, `data`, **`stubs`** {id, what, why, **`origin`** (`run`, the default, or `change` when the change itself ships it, e.g. fixtures), flows} |
+| `run.env` | `stack`, `urls`, **`auth`** (`real_signin`, `bypass`, `token_injected`, `none`) and `auth_note`, `users` (role and login, never a password), `driver`, `data`, `capture` {excluded_sign_in, excluded_hosts, ignored_dev_tools} from the harness, `dependencies[]` {name, ref, brought_forward, note}, **`stubs`** {id, what, why, **`origin`** (`run`, the default, or `change` when the change itself ships it, e.g. fixtures), flows} |
 | `runs[]` | every run, oldest first: `n`, `head_sha`, `date`, `scope` (`full` or `surgical`), `reason`, `changed_files`, `rerun.{matrix,flows}`, `verdict` |
 | `requirements[]` | `id`, `layer` (`original`, `ticket`, `work`), `source.{kind,title,ref,url}`, `text`, `priority` (only when the source has one), `traces_to[]`, `before` |
 | `trace_notes[]` | `kind` (`mistranslated`, `dropped`, `ticket_only`, `consistent`, `beyond_ticket`, `decided_otherwise`), `requirements[]`, `text` |
@@ -54,7 +54,7 @@ and `observed` (what it showed). Then, by kind:
 | `file` | `file`: any other artefact (an export, a generated PDF) |
 | `note` | a step with nothing to capture: an observation only |
 
-`stubbed: true` plus `stub: "S1"` marks an item any part of which came from a stub. The page
+`stubbed: true` plus `stub: "S1"` (or `["S1", "S2"]`) marks an item any part of which came from a stub. The page
 shows it on the item itself, in the lightbox and in the header's stub list; a stub whose
 `origin` is `change` shows as *Fixture data*.
 

@@ -72,7 +72,7 @@ def _stubbed_only(ids, ev_by_id) -> list[str]:
     items = [ev_by_id[i] for i in ids or [] if i in ev_by_id]
     if not items or not all(e.get("stubbed") for e in items):
         return []
-    return sorted({e.get("stub") or "?" for e in items})
+    return sorted({sid for e in items for sid in (ec.stub_list(e) or ["?"])})
 
 
 def lint(doc: dict, base: Path | None) -> Report:
@@ -180,8 +180,9 @@ def lint(doc: dict, base: Path | None) -> Report:
         if e.get("stubbed"):
             if not e.get("stub"):
                 rep.err(f"{eid} is stubbed but does not name which stub (run.env.stubs)")
-            elif e["stub"] not in stub_ids:
-                rep.err(f"{eid} names stub {e['stub']}, which run.env.stubs does not declare")
+            for sid in ec.stub_list(e):
+                if sid not in stub_ids:
+                    rep.err(f"{eid} names stub {sid}, which run.env.stubs does not declare")
         if base is not None:
             for key in ("file", "thumb"):
                 if e.get(key) and not (base / e[key]).is_file():

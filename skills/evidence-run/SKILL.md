@@ -94,7 +94,9 @@ python3 $SK/rerun.py merge $EV && python3 $SK/render.py page $EV
 ```
 
 Republish run 2 to **the same artifact** (pass its slug), so the link a review cited keeps
-working and now shows the delta.
+working and now shows the delta. **A new head on the same change is always a re-run in the same
+directory**, never a fresh run 1: ids are stable only inside one directory, and a fresh run
+republished over an old page would point every cited id at a different item.
 
 ## With review-craft
 
@@ -123,3 +125,14 @@ tests. It also added: `launchOptions` / `contextOptions`; a viewport and sign-in
 sign-in once, in memory; close-ups; `waitFor` before a capture; an honest `shot` scope; stubs
 with `origin: "change"` for fixtures the change ships; and `blocked_by` with the decision rule
 for rows waiting on other work. The page's section menu now sits in the content column.
+
+**17 December 2026, later.** A second live run on the hardened skill, with no patches, proved
+the sign-in exclusion on a real login and found the next layer: an identity provider's console
+logs captured beside its sign-in; `observed` read before `waitFor`; dev-server noise (120 calls
+in one flow); no count of what was left out; one stub per item; a failed wait burning a step;
+nowhere to say a service was brought forward; and a fresh run republished over an older page,
+which renumbered its ids. All fixed: a host that served a sign-in is excluded for the run,
+dev-tool paths are skipped, `runs/N/capture.json` puts both counts on the page, `observed` may
+be a function called after the wait, `stub` may be a list, `run.env.dependencies` records what
+was brought forward, and a new head is a re-run in the same directory. The environment panel's
+values now sit under their labels.

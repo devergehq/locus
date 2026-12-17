@@ -75,7 +75,11 @@ token, use it and record `bypass` or `token_injected` with an `auth_note`.
 every later flow as `storageState`. It holds the session cookies, so it never goes to a file.
 The harness does not capture sign-in traffic at all (login, OAuth, callback, token and session
 paths, any body with a password, any host in `excludeHosts`), and redacts what it does capture.
-Add your identity provider's host to `excludeHosts` when its paths are unusual.
+A sign-in seen on another host (an identity provider) excludes that whole host for the rest of
+the run, since its console logs and pings can carry anything; add the host to `excludeHosts`
+up front when its sign-in paths are unusual. Dev-tool traffic (Next's dev overlay, HMR, Vite,
+Laravel Boost) is skipped as noise. Both counts land in `runs/N/capture.json`, and the page
+says what was left out.
 
 **Local hosts.** Pass what the stack needs through `contextOptions` (`ignoreHTTPSErrors: true`
 for a local `.test` certificate) and `launchOptions` (`channel: 'chrome'` or an
@@ -92,9 +96,12 @@ for a local `.test` certificate) and `launchOptions` (`channel: 'chrome'` or an
 what the reader sees under the thumbnail, so write it as you go, not from memory afterwards.
 
 **Wait for what you describe.** A menu, a toast or a search result arrives after the click.
-Pass `waitFor` (a selector, a locator, or a function) naming the thing `observed` describes, so
-the capture and any DOM read happen after it is there. Then check `observed` against the
-screenshot, not the other way round: the screenshot is what the reader trusts.
+Pass `waitFor` (a selector, a locator, or a function) naming the thing `observed` describes.
+When `observed` is read from the page, pass it as a function,
+`observed: (page) => page.locator('h1').innerText()`: it is called after `waitFor` holds. A
+string you compute yourself before the call is read *before* the wait, and races the UI. Then
+check `observed` against the screenshot, not the other way round: the screenshot is what the
+reader trusts.
 
 **Close-ups.** A full screen at thumbnail size hides a row's badge or a menu's items. Take
 `f.closeup('The row menu', '[role=menu]')` beside the step's screenshot wherever the proof is
@@ -125,6 +132,15 @@ every item is stubbed and which has no note.
 **Workarounds.** If you had to do something to get the app running that a clean checkout would
 not need (an undeclared dependency, a missing migration), that is a finding, and the workaround
 goes in `plan.workarounds` with the evidence of the failure it worked around.
+
+**Services the change runs against.** List each one (another app, a local Portal, a queue) in
+`run.env.dependencies` with the ref it ran at. When the run had to bring one forward before the
+change would work (the change calls an endpoint the local copy did not have yet), set
+`brought_forward: true` and say what it needed. That is the environment catching up, not a
+fault in the change, and the reader should see it without reading the workarounds.
+
+**An item that shows two stubs** (a seeded record on a fixture screen) names both:
+`stub: ['S1', 'S2']`.
 
 Then `python3 render.py assemble $EV`.
 
@@ -182,7 +198,18 @@ python3 render.py page $EV                      # → $EV/site/ and site/publish
 
 Publish `site/` with the artifacts server's `publish_files`, using the files and title in
 `publish.json`. It starts private. Record the URL in `run.artifact_url`, and send it with the
-headline and the open findings. **Republish later runs to the same artifact.**
+headline and the open findings.
+
+**One page per evidence directory, one evidence directory per change.** Evidence ids are only
+stable inside one directory, so:
+
+- **A new head on the same change is a re-run**, never a fresh run 1: `rerun.py plan` against
+  the same directory, ids continuing. Republish it to the same artifact. A review that cited
+  `E-14` still opens the same `E-14`.
+- **A fresh run 1 in a new directory is a new page.** Never republish it over an older page:
+  its `E-1` is a different item from the old page's `E-1`, and every id cited from the old page
+  would open the wrong thing. `publish.json` carries `artifact_url` only from the document
+  itself, so republish exactly when it names one.
 
 ## Re-running after fixes
 

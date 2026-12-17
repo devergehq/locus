@@ -21,7 +21,8 @@ never waved through, `--force` or not. It then writes a self-contained site dire
     site/index.html       the template with evidence.json inlined, so it renders offline
     site/evidence.json    the same data, redacted: the contract other tools read
     site/shots/ thumbs/ video/ files/    every file the data cites, and nothing else
-    site/publish.json     {title, files: [{as, path}]} for the artifacts server's publish_files
+    site/publish.json     {title, files: [{as, path}], artifact_url?} for publish_files; artifact_url
+                          only when the document already lives on a page (republish there)
 
 Exit 0 on success, 1 when the data fails lint, 2 when it could not run.
 """
@@ -82,6 +83,10 @@ def assemble(ev_dir: Path, run: int | None) -> int:
     order += [fid for fid in flows if fid not in order]
     doc["flows"] = [flows[fid] for fid in order]
     doc["evidence"] = sorted(evidence.values(), key=lambda e: ec.evidence_number(e["id"]))
+    # What the harness left out, so the page can say so (runs/N/capture.json).
+    cap_file = ev_dir / "runs" / str(run) / "capture.json"
+    if cap_file.exists():
+        doc.setdefault("run", {}).setdefault("env", {})["capture"] = json.loads(cap_file.read_text(encoding="utf-8"))
     doc = ec.redact(doc)
     ec.dump(doc, target)
     print(f"assembled run {run}: {len(frags)} fragment(s), {added} new evidence item(s) → {target}")
@@ -201,6 +206,10 @@ def page(run_dir: Path, out: Path | None, template: Path, force: bool) -> int:
                   {"as": "evidence.json", "path": str((out / "evidence.json").resolve())}]
                  + [{"as": rel, "path": str((out / rel).resolve())} for rel in sorted(set(files))],
     }
+    # Republish only to the page this document already lives on. A fresh run in a new evidence
+    # directory has no artifact_url, so it gets a new page and never renumbers an old one.
+    if doc["run"].get("artifact_url"):
+        manifest["artifact_url"] = doc["run"]["artifact_url"]
     (out / "publish.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"rendered {title!r} → {out}/index.html ({len(files)} files)")
     for w in rep.warnings:
