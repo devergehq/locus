@@ -46,13 +46,17 @@ every change looks the same and Review Desk, a review and a person can all read 
 4. **If a permission rule blocks a step** — typing a credential, writing another session's
    database, reaching a production host — **stop and ask the human. Never work around it.** A
    run that found a way round a rule has evidence of nothing.
-5. **No secret reaches disk.** The harness drops `Authorization`, `Cookie`, `Set-Cookie` and API
-   key headers at capture. `render.py` redacts again, and `evidence_lint.py` **fails** on any
-   bearer token, JWT, API key or secret-named field that slipped through. A secret is never
-   forced past the linter.
+5. **No secret reaches disk.** The harness does not capture sign-in traffic at all, and redacts
+   credential headers, secret-named fields, URL secrets and OAuth codes in everything else.
+   `render.py` redacts again, and `evidence_lint.py` **fails** on any bearer token, JWT, API key,
+   secret-named field, or password in a form or JSON body kept as text that slipped through. A
+   secret is never forced past the linter. Signed-in state passes between flows in memory, never
+   through a file.
 6. **Say how sign-in was done.** `run.env.auth` is `real_signin`, `bypass`, `token_injected` or
    `none`, and the page prints it in the header. Nothing that was stubbed is shown as real:
-   each stubbed item carries `stubbed: true` and names its entry in `run.env.stubs`.
+   each stubbed item carries `stubbed: true` and names its entry in `run.env.stubs`. Fixtures
+   the change itself ships are a stub with `origin: "change"`; **fixture data never proves the
+   data**.
 7. **A claim without evidence is not met.** The linter fails a `met` row that cites nothing.
 
 ## What is here
@@ -72,11 +76,11 @@ every change looks the same and Review Desk, a review and a person can all read 
 ## The short version
 
 ```bash
-SK=~/.locus/skills/evidence-run          # or ${CLAUDE_PLUGIN_ROOT}/skills/evidence-run
+SK=${EVIDENCE_SKILL_DIR:-${CLAUDE_PLUGIN_ROOT:-$HOME/.locus}/skills/evidence-run}   # wherever this file is
 EV=~/.locus/data/evidence/<owner>-<repo>/<KEY>      # one directory per change, every run
 
 # run 1
-cp $SK/harness/capture.mjs $SCRATCH/ && (cd $SCRATCH && npm i playwright)
+cp $SK/harness/capture.mjs $SCRATCH/ && chmod u+w $SCRATCH/capture.mjs && (cd $SCRATCH && npm i playwright)
 node $SCRATCH/drive.mjs $EV 1             # your driver, using capture.mjs
 python3 $SK/render.py assemble $EV        # → $EV/evidence.json; now write the trace
 python3 $SK/evidence_lint.py $EV/evidence.json
@@ -109,3 +113,13 @@ template. Branded to Deverge (Chiron GoRound TC, navy #1E3D59). The layout follo
 Pencil design `qa-skill-artifact.pen` (16 December 2026): the header with the verdict card, the
 run strip, three requirement lanes, the matrix with one dot per run, evidence by flow, findings
 beside the verdict, the test plan and the success lines, each drawn at desktop and 400px.
+
+**17 December 2026.** Hardened after the first live run (tc-price-book PR #62, real sign-in
+through a local Portal). That run found the harness would have written the login POST,
+password included, into its evidence, and that the linter missed a password in a form or JSON
+body kept as text, and an OAuth code in a callback URL. Now sign-in traffic is never captured,
+everything else is redacted at capture, and both are checked again at lint and render, with
+tests. It also added: `launchOptions` / `contextOptions`; a viewport and sign-in state per flow;
+sign-in once, in memory; close-ups; `waitFor` before a capture; an honest `shot` scope; stubs
+with `origin: "change"` for fixtures the change ships; and `blocked_by` with the decision rule
+for rows waiting on other work. The page's section menu now sits in the content column.

@@ -16,9 +16,13 @@ What it checks that a schema cannot:
   - every original and ticket requirement reaches a matrix row, or a trace note says why not
   - a `met` row carries evidence; a ready verdict has no blocker and no unmet row
   - each row's history ends in its current status; runs count 1, 2, 3 with no gap
-  - stubbed evidence names a stub the environment declares
+  - stubbed evidence names a stub the environment declares; a met row or criterion proven by
+    stubbed evidence alone says why in its note
+  - blocked_by only on a row that is not met; ready_with_fixes only when every unmet row is
+    blocked_by other work or cited by an open finding
   - no credential anywhere: Authorization / Cookie headers, secret-named fields, bearer
-    tokens, JWTs, API keys. One unredacted bearer token fails the run.
+    tokens, JWTs, API keys, and the same inside strings: a form-encoded or JSON body kept as
+    text, a URL's query, an OAuth code beside its state. One unredacted secret fails the run.
 """
 
 from __future__ import annotations
@@ -63,6 +67,14 @@ def _ids(items, label, rep, pattern=None):
     return seen
 
 
+def _stubbed_only(ids, ev_by_id) -> list[str]:
+    """The stubs behind `ids` when every cited item is stubbed, else []."""
+    items = [ev_by_id[i] for i in ids or [] if i in ev_by_id]
+    if not items or not all(e.get("stubbed") for e in items):
+        return []
+    return sorted({e.get("stub") or "?" for e in items})
+
+
 def lint(doc: dict, base: Path | None) -> Report:
     rep = Report()
 
@@ -84,6 +96,9 @@ def lint(doc: dict, base: Path | None) -> Report:
     if run.get("target") == "pr" and not run.get("pr"):
         rep.err("run.target is pr but run.pr is missing")
     stub_ids = _ids(env.get("stubs"), "run.env.stubs", rep, r"S\d+")
+    for s in env.get("stubs") or []:
+        if s.get("origin", "run") not in ec.STUB_ORIGINS:
+            rep.err(f"stub {s.get('id')} has origin {s.get('origin')!r}; expected {' or '.join(ec.STUB_ORIGINS)}")
 
     # ---- runs: 1, 2, 3 …, and the last one is this document's head
     runs = doc["runs"]
@@ -156,6 +171,10 @@ def lint(doc: dict, base: Path | None) -> Report:
             rep.err(f"{eid} says run {e.get('run')}, but there are {last_run} runs")
         if kind in ("screenshot", "video", "file") and not e.get("file"):
             rep.err(f"{eid} is a {kind} with no file")
+        if e.get("shot") is not None and (kind != "screenshot" or e["shot"] not in ec.SHOT_SCOPES):
+            rep.err(f"{eid} has shot {e['shot']!r}; only a screenshot has one: {', '.join(ec.SHOT_SCOPES)}")
+        if e.get("shot") == "element" and not e.get("target"):
+            rep.warn(f"{eid} is an element close-up that does not say which element (target)")
         if kind in ("http", "db", "log", "cli") and not e.get(kind):
             rep.err(f"{eid} is a {kind} item with no {kind} block")
         if e.get("stubbed"):
@@ -185,6 +204,12 @@ def lint(doc: dict, base: Path | None) -> Report:
             rep.err(f"{rid} has status {status!r}")
         if status == "met" and not row.get("evidence"):
             rep.err(f"{rid} is met with no evidence: a claim with nothing behind it")
+        stubbed_only = _stubbed_only(row.get("evidence"), ev_by_id)
+        if status == "met" and stubbed_only and not row.get("note"):
+            rep.err(f"{rid} is met on stubbed evidence only ({', '.join(stubbed_only)}): say in its note why "
+                    "that proves it, or mark it not_met")
+        if row.get("blocked_by") and status not in ("not_met", "partial", "not_run"):
+            rep.err(f"{rid} is {status} but names blocked_by: only a row that is not met, partial or not run waits on other work")
         hist = row.get("history") or []
         if not hist:
             rep.err(f"{rid} has no history")
@@ -210,6 +235,10 @@ def lint(doc: dict, base: Path | None) -> Report:
         check_req_refs(f"acceptance {a.get('id')}", a.get("requirements"))
         if a.get("status") == "met" and not a.get("evidence"):
             rep.err(f"acceptance {a.get('id')} is met with no evidence")
+        a_stubbed = _stubbed_only(a.get("evidence"), ev_by_id)
+        if a.get("status") == "met" and a_stubbed and not a.get("note"):
+            rep.err(f"acceptance {a.get('id')} is met on stubbed evidence only ({', '.join(a_stubbed)}): "
+                    "say in its note why that proves it, or mark it not_met")
     for s in doc["success"]:
         check_evidence_refs(f"success {s.get('id')}", s.get("evidence"))
     for f in doc["findings"]:
@@ -238,6 +267,16 @@ def lint(doc: dict, base: Path | None) -> Report:
         rep.err(f"verdict is {decision} with open blockers {', '.join(open_blockers)}")
     if decision == "ready" and unmet:
         rep.err(f"verdict is ready with rows not met or diverging: {', '.join(unmet)}")
+    if decision == "ready_with_fixes":
+        # Every row that is not met is either waiting on other work (blocked_by) or has a
+        # finding the author can act on. Otherwise the change fails a requirement it owns and
+        # the decision is request_changes.
+        cited = {m for f in doc["findings"] if f.get("status", "open") == "open" for m in f.get("matrix") or []}
+        owned = [r["id"] for r in doc["matrix"]
+                 if r.get("status") == "not_met" and not r.get("blocked_by") and r["id"] not in cited]
+        if owned:
+            rep.err(f"verdict is ready_with_fixes, but {', '.join(owned)} not met with no blocked_by and no open "
+                    "finding: a requirement the change owns is unmet, which is request_changes")
     for m in v.get("missing") or []:
         check_evidence_refs("verdict.missing", m.get("evidence"))
         for mid in m.get("matrix") or []:

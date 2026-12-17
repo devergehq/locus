@@ -1,14 +1,17 @@
 // capture.mjs — record flows as evidence-run/v1 fragments.
 //
 // Copy this file into a scratch directory OUTSIDE the repository under test, install
-// Playwright there (`npm i playwright`), and import it from your own driver script:
+// Playwright there (`npm i playwright`), and import it from your own driver script. A copy
+// taken from a read-only install keeps its mode: `chmod u+w capture.mjs` before you edit it.
 //
 //   import { openRun } from './capture.mjs';
-//   const run = await openRun({ outDir: EV_DIR, baseURL: 'https://app.local', run: 1 });
+//   const run = await openRun({ outDir: EV_DIR, baseURL: 'https://app.test', run: 1,
+//                               contextOptions: { ignoreHTTPSErrors: true } });
 //   const f = await run.flow({ id: 'f1-apply-code', title: 'Apply a code', actor: 'Shopper',
 //                              touches: ['app/Discounts/**'] });
 //   await f.page.goto('/cart');
-//   await f.step('Cart before a code', { observed: 'Total $120.00' });
+//   await f.step('Cart before a code', { observed: 'Total $120.00', waitFor: 'text=Total' });
+//   await f.closeup('The total line', '.cart-total', { observed: '$120.00' });
 //   ...
 //   await f.finish();
 //   await run.close();       // writes EV_DIR/runs/<n>/fragments/<flow>.json
@@ -16,17 +19,34 @@
 // Then `python3 render.py assemble EV_DIR` folds the fragments into EV_DIR/evidence.json
 // (run 1) or EV_DIR/runs/<n>/rerun.json (a surgical run, for `rerun.py merge`).
 //
-// What it records, per flow: one browser context with video on; a full-page screenshot per
-// step; every non-GET request and every response of 400 or more since the previous step, as
-// an `http` evidence item tied to that step. API-only flows use `f.http(...)` and need no
-// browser. Credentials never reach disk: secret headers are dropped at capture, and render
-// and lint redact and refuse anything that slips through.
+// What it records, per flow: one browser context with video on; a screenshot per step, and a
+// close-up wherever you ask for one; every non-GET request and every response of 400 or more
+// since the previous step, as an `http` evidence item tied to that step. API-only flows use
+// `f.http(...)` and need no browser.
 //
-// It never signs in for you. Sign in the way the run's `env.auth` will say you did.
+// Credentials never reach disk:
+//   - Sign-in traffic is not captured at all by default: any request to a login, logout,
+//     OAuth, callback, token or session path, any request whose body carries a password, and
+//     any host in `excludeHosts`. Pass your own `exclude(req)` to change that.
+//   - What is captured is redacted at capture: credential headers, secret-named fields in a
+//     JSON or form body, secrets in a URL's query, an OAuth code beside its state, bearer
+//     tokens and JWTs in text. render.py and evidence_lint.py check again and refuse.
+//
+// Signing in: it never types a credential for you. Sign in the way `run.env.auth` will say
+// you did. To sign in once and reuse it, keep the state in memory, never in a file:
+//
+//   const login = await run.flow({ id: 'f0-sign-in', ... });   // sign in, step, then:
+//   const state = await login.storageState();                  // cookies, in memory only
+//   await login.finish();
+//   const f2 = await run.flow({ id: 'f2-search', storageState: state, ... });
+//
+// Each flow may set its own `viewport` (a phone-width flow beside desktop ones), `storageState`
+// and `contextOptions`; they override the run's.
 
 import fs from 'node:fs';
 import path from 'node:path';
 
+const REDACTED = '[REDACTED]';
 const SECRET_HEADERS = new Set([
   'authorization', 'proxy-authorization', 'cookie', 'set-cookie',
   'x-api-key', 'x-auth-token', 'x-csrf-token', 'x-xsrf-token',
@@ -34,23 +54,127 @@ const SECRET_HEADERS = new Set([
 const KEEP_HEADERS = new Set(['content-type', 'accept', 'location', 'retry-after', 'x-request-id']);
 const MAX_BODY = 20_000;
 
-function headersFor(h) {
+// Mirrors evidence_common.SECRET_KEY. The two must agree; scripts/test-evidence-run.sh checks it.
+export const SECRET_KEY = new RegExp(
+  '^(.*_)?(password|passwd|pwd|secret|api_?key|access_?token|refresh_?token|id_?token|'
+  + 'auth_?token|session_?id|bearer|private_?key|client_?secret|code_?verifier|'
+  + 'token|csrf_?token|xsrf_?token|otp|one_?time_?(code|password)|totp|mfa_?code|recovery_?code)'
+  + '(_(confirmation|confirm|again|repeat|new|old|current|plain|value))?$', 'i');
+const SECRET_TEXT = [
+  /\bBearer\s+[A-Za-z0-9\-._~+/]{12,}=*/gi,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  /\bBasic\s+[A-Za-z0-9+/]{12,}=*/g,
+];
+const FORM_PAIR = /(^|[?&;\s])([A-Za-z0-9_.\-[\]]+)=([^&\s#"']*)/g;
+const SIGN_IN_PATH = /(^|\/)(login|logout|signin|sign-in|sign_in|signout|sign-out|oauth|oauth2|authorize|callback|token|session|sessions|auth|sso|saml|mfa|2fa|two-factor)(\/|$)/i;
+
+const formKey = (k) => k.replace(/\]$/, '').split(/[[\].]/).pop() || k;
+
+// Redact every credential in a string: JSON held as text, form pairs, a URL's query, tokens.
+export function redactText(text) {
+  if (typeof text !== 'string' || text === '') return text;
+  const t = text.trim();
+  if ((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[') && t.endsWith(']'))) {
+    try { return JSON.stringify(redactValue(JSON.parse(t))); } catch { /* not JSON after all */ }
+  }
+  const oauth = /(^|[?&])state=/i.test(text);
+  let out = text.replace(FORM_PAIR, (m, lead, key, value) => {
+    if (!value || value.startsWith(REDACTED) || value.startsWith('%5BREDACTED')) return m;
+    const name = formKey(key);
+    return SECRET_KEY.test(name) || (oauth && name.toLowerCase() === 'code') ? `${lead}${key}=${REDACTED}` : m;
+  });
+  for (const rx of SECRET_TEXT) out = out.replace(rx, REDACTED);
+  return out;
+}
+
+// Redact a parsed body: secret-named fields whole, strings inside by redactText.
+export function redactValue(v) {
+  if (Array.isArray(v)) return v.map(redactValue);
+  if (v && typeof v === 'object') {
+    const out = {};
+    for (const [k, val] of Object.entries(v)) {
+      out[k] = typeof val === 'string' && val !== '' && SECRET_KEY.test(k) ? REDACTED : redactValue(val);
+    }
+    return out;
+  }
+  return typeof v === 'string' ? redactText(v) : v;
+}
+
+export function headersFor(h) {
   const out = {};
   for (const [k, v] of Object.entries(h || {})) {
     const key = k.toLowerCase();
-    if (SECRET_HEADERS.has(key)) out[key] = '[REDACTED]';
-    else if (KEEP_HEADERS.has(key)) out[key] = v;
+    if (SECRET_HEADERS.has(key)) out[key] = REDACTED;
+    else if (KEEP_HEADERS.has(key)) out[key] = key === 'location' ? redactText(v) : v;
   }
   return out;
 }
 
-function bodyFor(text) {
+export function bodyFor(text) {
   if (text == null || text === '') return undefined;
-  if (text.length > MAX_BODY) text = text.slice(0, MAX_BODY) + `… [${text.length - MAX_BODY} more characters]`;
-  try { return JSON.parse(text); } catch { return text; }
+  if (typeof text !== 'string') return redactValue(text);
+  let cut = '';
+  if (text.length > MAX_BODY) { cut = `… [${text.length - MAX_BODY} more characters]`; text = text.slice(0, MAX_BODY); }
+  try { return redactValue(JSON.parse(text)); } catch { return redactText(text) + cut; }
+}
+
+// The default: sign-in traffic is never captured. `url` and `postData` are plain strings so a
+// test can call it without a browser.
+export function isSignInTraffic(url, postData, excludeHosts = []) {
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  if (excludeHosts.some((h) => u.hostname === h || u.hostname.endsWith('.' + h) || (h.startsWith('*.') && u.hostname.endsWith(h.slice(1))))) return true;
+  if (SIGN_IN_PATH.test(u.pathname)) return true;
+  if (postData && /(^|[&{",\s])"?(password|passwd|pwd)"?\s*[=:]/i.test(postData)) return true;
+  return false;
 }
 
 const pad = (n) => String(n).padStart(2, '0');
+
+async function waitForState(page, waitFor) {
+  if (!waitFor || !page) return;
+  if (typeof waitFor === 'function') return waitFor(page);
+  const loc = typeof waitFor === 'string' ? page.locator(waitFor).first() : waitFor;
+  await loc.waitFor({ state: 'visible' });
+}
+
+// What a full-page screenshot actually reaches. When the document does not scroll but a
+// container inside it does, Playwright's fullPage stops at the window: say so.
+async function shotScope(page, fullPage) {
+  if (!fullPage) return 'viewport';
+  const innerScroll = await page.evaluate(() => {
+    const doc = document.scrollingElement || document.documentElement;
+    if (doc.scrollHeight > window.innerHeight + 1) return false;
+    for (const el of document.querySelectorAll('body *')) {
+      const s = getComputedStyle(el);
+      if (/(auto|scroll)/.test(s.overflowY) && el.clientHeight > 150 && el.scrollHeight > el.clientHeight + 1) return true;
+    }
+    return false;
+  }).catch(() => false);
+  return innerScroll ? 'viewport' : 'full_page';
+}
+
+// Let a scrolling container grow to its content for one shot, then put it back.
+async function withExpanded(page, selector, fn) {
+  if (!selector) return fn();
+  await page.evaluate((sel) => {
+    window.__evExpanded = [];
+    let el = document.querySelector(sel);
+    while (el && el !== document.body) {
+      window.__evExpanded.push([el, el.getAttribute('style')]);
+      el.style.setProperty('height', 'auto', 'important');
+      el.style.setProperty('max-height', 'none', 'important');
+      el.style.setProperty('overflow', 'visible', 'important');
+      el = el.parentElement;
+    }
+  }, selector);
+  try { return await fn(); } finally {
+    await page.evaluate(() => {
+      for (const [el, style] of window.__evExpanded || []) style == null ? el.removeAttribute('style') : el.setAttribute('style', style);
+      delete window.__evExpanded;
+    }).catch(() => {});
+  }
+}
 
 export async function openRun({
   outDir,
@@ -60,6 +184,10 @@ export async function openRun({
   startId,
   headless = true,
   storageState,
+  launchOptions = {},
+  contextOptions = {},
+  excludeHosts = [],
+  exclude = (req) => isSignInTraffic(req.url(), req.postData(), excludeHosts),
   logNetwork = (req, res) => req.method() !== 'GET' || (res && res.status() >= 400),
 } = {}) {
   if (!outDir) throw new Error('openRun: outDir is required');
@@ -79,43 +207,49 @@ export async function openRun({
   const ensureBrowser = async () => {
     if (!browser) {
       const { chromium } = await import('playwright');
-      browser = await chromium.launch({ headless });
+      browser = await chromium.launch({ headless, ...launchOptions });
     }
     return browser;
   };
 
   const fragments = [];
 
-  async function flow({ id, title, actor, mode = 'ui', touches = [], stubs = [], label, note }) {
+  async function flow({
+    id, title, actor, mode = 'ui', touches = [], stubs = [], label, note,
+    viewport: flowViewport, storageState: flowState, contextOptions: flowContext = {},
+  }) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`flow id ${id} must be kebab-case`);
     const evidence = [];
     const flowDoc = { id, title, mode, run, touches, ...(label && { label }), ...(actor && { actor }), ...(stubs.length && { stubs }), ...(note && { note }) };
     let stepNo = 0;
+    let closeups = 0;
     let pending = [];
     // A response's body is read asynchronously, so a capture can still be in flight when the
     // next step fires. Each step waits for them, or a call lands on the step after its own.
     let inflight = [];
     let context, page;
+    const vp = flowViewport || viewport;
 
     if (mode === 'ui') {
       const b = await ensureBrowser();
       context = await b.newContext({
-        baseURL, viewport, storageState,
-        recordVideo: { dir: path.join(outDir, 'video/.tmp'), size: viewport },
+        baseURL, viewport: vp, storageState: flowState ?? storageState,
+        ...contextOptions, ...flowContext,
+        recordVideo: { dir: path.join(outDir, 'video/.tmp'), size: vp },
       });
       page = await context.newPage();
-      page.on('response', (res) => { inflight.push(capture(res)); });
       const capture = async (res) => {
         const req = res.request();
-        if (!logNetwork(req, res)) return;
+        if (!logNetwork(req, res) || exclude(req)) return;
         let resBody;
         try { resBody = bodyFor(await res.text()); } catch { /* body gone after navigation */ }
         pending.push({
-          method: req.method(), url: req.url(), status: res.status(),
+          method: req.method(), url: redactText(req.url()), status: res.status(),
           request: { headers: headersFor(await req.allHeaders().catch(() => ({}))), body: bodyFor(req.postData()) },
           response: { headers: headersFor(await res.allHeaders().catch(() => ({}))), body: resBody },
         });
       };
+      page.on('response', (res) => { inflight.push(capture(res)); });
     }
 
     const settle = async () => {
@@ -137,28 +271,72 @@ export async function openRun({
       pending = [];
     };
 
+    const locate = (target) => (typeof target === 'string' ? page.locator(target).first() : target);
+
     return {
       id,
       page,
       context,
 
+      // The signed-in state, in memory, for the next flow's `storageState`. Never write it to
+      // a file: it holds the session cookies.
+      async storageState() {
+        if (!context) throw new Error(`flow ${id} has no browser context`);
+        return context.storageState();
+      },
+
       // Screenshot the page as it is now, and attach the calls made since the last step.
-      async step(caption, { observed, stub, fullPage = true } = {}) {
+      //   waitFor  - a selector, locator or async (page) => {} that must hold before anything
+      //              is read or captured. Describe in `observed` only what you waited for.
+      //   target   - screenshot this element instead of the page (a close-up as the step).
+      //   expand   - a scrolling container to grow to its content for a full-page shot.
+      async step(caption, { observed, stub, fullPage = true, waitFor, target, expand } = {}) {
         stepNo += 1;
-        if (page) await page.waitForLoadState('networkidle').catch(() => {});
+        if (page) {
+          await page.waitForLoadState('networkidle').catch(() => {});
+          await waitForState(page, waitFor);
+        }
         await settle();
         flushHttp(stepNo, Boolean(stub), stub);
         if (page) {
           const file = `shots/${prefix}${id}-${pad(stepNo)}.png`;
-          await page.screenshot({ path: path.join(outDir, file), fullPage });
+          let shot;
+          if (target) {
+            await locate(target).screenshot({ path: path.join(outDir, file) });
+            shot = 'element';
+          } else {
+            shot = await withExpanded(page, expand, async () => {
+              await page.screenshot({ path: path.join(outDir, file), fullPage });
+              return expand ? 'full_page' : shotScope(page, fullPage);
+            });
+          }
           evidence.push({
-            id: newId(), kind: 'screenshot', flow: id, step: stepNo, run, caption, file,
+            id: newId(), kind: 'screenshot', flow: id, step: stepNo, run, caption, file, shot,
+            ...(target && typeof target === 'string' && { target }),
             ...(observed && { observed }), ...(stub && { stubbed: true, stub }),
           });
         } else {
           evidence.push({ id: newId(), kind: 'note', flow: id, step: stepNo, run, caption, ...(observed && { observed }) });
         }
         return evidence[evidence.length - 1].id;
+      },
+
+      // A close-up of one element, as its own screenshot on the current step: a row, a menu,
+      // a toast. Takes the same `waitFor`.
+      async closeup(caption, target, { observed, stub, waitFor } = {}) {
+        if (!page) throw new Error(`flow ${id} has no page to take a close-up of`);
+        await waitForState(page, waitFor);
+        closeups += 1;
+        const step = Math.max(stepNo, 1);
+        const file = `shots/${prefix}${id}-${pad(step)}-c${closeups}.png`;
+        await locate(target).screenshot({ path: path.join(outDir, file) });
+        const item = {
+          id: newId(), kind: 'screenshot', flow: id, step, run, caption, file, shot: 'element',
+          ...(typeof target === 'string' && { target }),
+          ...(observed && { observed }), ...(stub && { stubbed: true, stub }),
+        };
+        evidence.push(item);
+        return item.id;
       },
 
       // An API call made directly (API mode, or a call the UI offers no control for).
@@ -176,8 +354,8 @@ export async function openRun({
           caption: caption || `${method} ${new URL(full).pathname}`,
           observed: observed || `HTTP ${res.status}`,
           http: {
-            method, url: full, status: res.status, duration_ms: Date.now() - started,
-            request: { headers: headersFor({ 'content-type': 'application/json', ...headers }), body },
+            method, url: redactText(full), status: res.status, duration_ms: Date.now() - started,
+            request: { headers: headersFor({ 'content-type': 'application/json', ...headers }), body: bodyFor(body) },
             response: { headers: headersFor(Object.fromEntries(res.headers)), body: bodyFor(text) },
           },
           ...(stub && { stubbed: true, stub }),
@@ -187,11 +365,11 @@ export async function openRun({
       },
 
       // Anything else worth keeping: a DB read, log lines, a CLI run. `kind` is db, log or cli
-      // and `block` is that kind's block as the contract defines it.
+      // and `block` is that kind's block as the contract defines it. Redacted like a body.
       record(kind, caption, block, { observed, step, stub } = {}) {
         const item = {
           id: newId(), kind, flow: id, step: step ?? Math.max(stepNo, 1), run, caption,
-          ...(observed && { observed }), [kind]: block, ...(stub && { stubbed: true, stub }),
+          ...(observed && { observed }), [kind]: redactValue(block), ...(stub && { stubbed: true, stub }),
         };
         evidence.push(item);
         return item.id;

@@ -21,6 +21,16 @@ refuses to build when they disagree.
     logs it wrote, and CLI and data jobs as input, command and output.
   - **Tools:** a capture harness, `render.py`, `evidence_lint.py` (references, traceability,
     verdict consistency, and secrets: an unredacted bearer token fails it), and `rerun.py`.
+  - **Secrets never reach the evidence.** The harness does not capture sign-in traffic, and
+    redacts credential headers, secret fields in JSON and form bodies, URL secrets and OAuth
+    codes in the rest. The linter and renderer check again, inside bodies kept as text too.
+    Found by the first live run, on a real sign-in.
+  - **Fixtures are declared, not counted.** A stub with `origin: "change"` marks fixtures the
+    change ships; a requirement met on stubbed evidence alone must say why. A row waiting on
+    another ticket carries `blocked_by`, and the decision rules say how it bears on the verdict.
+  - **The harness:** close-ups, `waitFor` before a capture, an honest `shot` scope for apps that
+    scroll inside a container, a viewport and sign-in state per flow, sign-in once in memory,
+    and `launchOptions` / `contextOptions` for local certificates and browsers.
   - **Re-runs after fixes are surgical.** Only the open rows and the flows the new commits
     touched run again, and the page shows run 1 → run 2.
   - **One Deverge-branded template for every run.** Its layout follows the Pencil design

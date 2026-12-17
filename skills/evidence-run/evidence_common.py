@@ -23,6 +23,8 @@ EVIDENCE_KINDS = ("screenshot", "video", "http", "log", "db", "cli", "file", "no
 LAYERS = ("original", "ticket", "work")
 DECISIONS = ("ready", "ready_with_fixes", "request_changes", "blocked", "cannot_verify")
 AUTH_MODES = ("real_signin", "bypass", "token_injected", "none")
+STUB_ORIGINS = ("run", "change")
+SHOT_SCOPES = ("full_page", "viewport", "element")
 
 REDACTED = "[REDACTED]"
 
@@ -43,10 +45,52 @@ SECRET_HEADERS = {
 # (`password_confirmation`, `current_password`), so `token_type` and `password_policy` pass.
 SECRET_KEY = re.compile(
     r"^(.*_)?(password|passwd|pwd|secret|api_?key|access_?token|refresh_?token|id_?token|"
-    r"auth_?token|session_?id|bearer|private_?key|client_?secret|code_?verifier)"
+    r"auth_?token|session_?id|bearer|private_?key|client_?secret|code_?verifier|"
+    r"token|csrf_?token|xsrf_?token|otp|one_?time_?(code|password)|totp|mfa_?code|recovery_?code)"
     r"(_(confirmation|confirm|again|repeat|new|old|current|plain|value))?$",
     re.I,
 )
+
+# `key=value` inside a string: a form-encoded body, a URL's query, a log line. The key is the
+# name as a form sends it, so `user[password]` and `password_confirmation` both count.
+FORM_PAIR = re.compile(r"(?:(?<=^)|(?<=[?&;\s]))([A-Za-z0-9_.\-\[\]]+)=([^&\s#\"']*)")
+
+# An OAuth authorization code is only a secret beside its `state`: a bare `code=` is a
+# discount code as often as anything else, so it is matched only where `state=` is present too.
+OAUTH_STATE = re.compile(r"(?:^|[?&])state=", re.I)
+
+
+def _form_key(key: str) -> str:
+    """`user[password]` → `password`; `data.password` → `password`."""
+    return re.split(r"[\[\].]", key.rstrip("]"))[-1] or key
+
+
+def _secret_pairs(text: str) -> list[tuple[str, str, int, int]]:
+    """Every `key=value` in `text` whose value is a credential: (key, what, start, end) of the value."""
+    hits = []
+    oauth = bool(OAUTH_STATE.search(text))
+    for m in FORM_PAIR.finditer(text):
+        key, value = m.group(1), m.group(2)
+        if not value or value.startswith(REDACTED) or value.startswith("%5BREDACTED"):
+            continue
+        name = _form_key(key)
+        if SECRET_KEY.match(name):
+            hits.append((key, f"a value for the form field {key!r}", m.start(2), m.end(2)))
+        elif oauth and name.lower() == "code":
+            hits.append((key, "an OAuth authorization code", m.start(2), m.end(2)))
+    return hits
+
+
+def _json_in_string(text: str):
+    """The parsed value when a string holds a JSON object or array, else None."""
+    t = text.strip()
+    if len(t) < 2 or t[0] not in "{[" or t[-1] not in "}]":
+        return None
+    try:
+        parsed = json.loads(t)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, (dict, list)) else None
 
 # Values that are a credential wherever they appear: inside a log line, a response body
 # pasted as a string, a curl command.
@@ -112,6 +156,12 @@ def find_secrets(node, path: str = "$") -> list[tuple[str, str]]:
         for name, rx in SECRET_VALUE_PATTERNS:
             if rx.search(node):
                 hits.append((path, f"a {name}"))
+        inner = _json_in_string(node)
+        if inner is not None:
+            # A body captured as text is still a body: look inside it as if it were parsed.
+            hits.extend((p.replace("$", f"{path}<json>", 1), what) for p, what in find_secrets(inner))
+        else:
+            hits.extend((path, what) for _, what, _, _ in _secret_pairs(node))
     return hits
 
 
@@ -137,7 +187,13 @@ def redact(node):
     if isinstance(node, list):
         return [redact(v) for v in node]
     if isinstance(node, str):
+        inner = _json_in_string(node)
+        if inner is not None and find_secrets(inner):
+            return json.dumps(redact(inner), ensure_ascii=False)
         for name, rx in SECRET_VALUE_PATTERNS:
             node = rx.sub(f"{REDACTED} ({name})", node)
+        # Replace from the end, so earlier offsets stay valid.
+        for _, _, start, end in reversed(_secret_pairs(node)):
+            node = node[:start] + REDACTED + node[end:]
         return node
     return node

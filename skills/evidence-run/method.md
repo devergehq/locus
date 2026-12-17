@@ -71,9 +71,19 @@ real sign-in where you can (`auth: real_signin`). If a rule stops you typing a c
 **stop and ask** — do not switch to a bypass on your own. If the human gives you a bypass or a
 token, use it and record `bypass` or `token_injected` with an `auth_note`.
 
+**Sign in once, in memory.** Drive a sign-in flow, take `await f.storageState()`, and hand it to
+every later flow as `storageState`. It holds the session cookies, so it never goes to a file.
+The harness does not capture sign-in traffic at all (login, OAuth, callback, token and session
+paths, any body with a password, any host in `excludeHosts`), and redacts what it does capture.
+Add your identity provider's host to `excludeHosts` when its paths are unusual.
+
+**Local hosts.** Pass what the stack needs through `contextOptions` (`ignoreHTTPSErrors: true`
+for a local `.test` certificate) and `launchOptions` (`channel: 'chrome'` or an
+`executablePath` when Playwright's own browser is not installed).
+
 | Mode | Drive with | Capture per step |
 |---|---|---|
-| `ui` | `capture.mjs`: one recorded context per flow, `f.step(caption, {observed})` after each action | a full-page screenshot, the flow's video, every non-GET call and every 4xx/5xx since the last step |
+| `ui` | `capture.mjs`: one recorded context per flow, `f.step(caption, {observed, waitFor})` after each action, `f.closeup(caption, target)` for the part that matters | a screenshot, close-ups where asked, the flow's video, every non-GET call and every 4xx/5xx since the last step |
 | `api` | `f.http(method, url, {body, headers})` | request and response, status, duration; then `f.record('db', …)` for the rows it wrote and `f.record('log', …)` for the queue, outbox or log lines |
 | `cli` | run the command; `f.record('cli', caption, {command, exit_code, stdout, stderr})` | the input data as a `file` or `db` item before, the output after |
 | `data` | the job, against a local copy | input rows → command → output rows and the job's log, each a `db` / `cli` / `log` item |
@@ -81,10 +91,36 @@ token, use it and record `bypass` or `token_injected` with an `auth_note`.
 `observed` is what the step showed — the status, the toast, the number — in a sentence. It is
 what the reader sees under the thumbnail, so write it as you go, not from memory afterwards.
 
+**Wait for what you describe.** A menu, a toast or a search result arrives after the click.
+Pass `waitFor` (a selector, a locator, or a function) naming the thing `observed` describes, so
+the capture and any DOM read happen after it is there. Then check `observed` against the
+screenshot, not the other way round: the screenshot is what the reader trusts.
+
+**Close-ups.** A full screen at thumbnail size hides a row's badge or a menu's items. Take
+`f.closeup('The row menu', '[role=menu]')` beside the step's screenshot wherever the proof is
+one element. A finding that cites a close-up is read in one glance.
+
+**What a screenshot covers.** Each screenshot records `shot`: `full_page`, `viewport` or
+`element`. When an app scrolls inside a container rather than the page (most app shells), a
+full-page capture stops at the window and the harness records `viewport`. Pass
+`expand: '<the container>'` to grow it to its content for that shot.
+
+**One flow, one viewport.** A phone-width flow sets its own `viewport` on `run.flow(...)`; there
+is no need for a second `openRun`.
+
 **Stubs.** Where something cannot run locally (a partner API, a payment provider), stub the
 smallest thing, in one flow, and declare it: an `env.stubs` entry (`S1`, what, why, flows), and
 `stub: 'S1'` on every step it touched. Drive the same case **unstubbed** too where you can, so
 the reader sees both.
+
+**Fixtures the change ships.** A screen built ahead of its API often reads fixtures. That is not
+something the run did, but it is just as unreal: declare it as a stub with `origin: "change"`,
+and mark every item that shows fixture data with it. The page then says *Fixture data* on each
+one. **Fixture data proves the screen, never the data.** A row about what the screen does with
+whatever it is given (a menu item that appears only while unsigned) can be `met` on fixtures, and
+its note says so. A row about the data itself (the coordinator's real packages) is `not_met`,
+with `blocked_by` naming the work that brings the real data. The linter fails a `met` row whose
+every item is stubbed and which has no note.
 
 **Workarounds.** If you had to do something to get the app running that a clean checkout would
 not need (an undeclared dependency, a missing migration), that is a finding, and the workaround
@@ -121,11 +157,19 @@ ids and matrix rows.
 
 | Decision | When |
 |---|---|
-| `ready` | no blocker, no row not met or diverging |
-| `ready_with_fixes` | no open blocker; should-fix findings remain |
-| `request_changes` | a blocker, or a requirement the change exists for is not met |
+| `ready` | no blocker, no row not met or diverging — `blocked_by` rows included |
+| `ready_with_fixes` | no open blocker; every row not met either has an open finding the author can act on, or is `blocked_by` work outside this change |
+| `request_changes` | a blocker, or a requirement this change owns is not met with no finding to fix it |
 | `blocked` | it cannot work as it stands: it does not build, or a dependency is missing |
 | `cannot_verify` | the run could not reach the behaviour; say what would let it |
+
+**Rows waiting on other work.** When a requirement cannot be met until another ticket lands (the
+API a screen reads), the row is `not_met` (or `partial`, or `not_run`) with
+`blocked_by: "FUE-1970 (R5)"`. It still counts as not met, so the verdict cannot be `ready`. But
+it is not the author's to fix here, so on its own it does not make the verdict
+`request_changes`. Name those rows in `verdict.missing`, so the reader sees what the change
+cannot show yet. The linter enforces the line: `ready_with_fixes` with a row not met, that has
+no `blocked_by` and no open finding, fails.
 
 The **headline** is the answer in one sentence. The page opens with it.
 

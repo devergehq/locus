@@ -23,7 +23,7 @@ a value means, is `v2`, a new schema file beside this one, and a renderer that r
 | `schema` | `"evidence-run/v1"` |
 | `purpose` | the one question the page answers |
 | `run` | the latest run: target, repo, branch, head and base sha, PR, tickets, `env`, times, `artifact_url`, `generated_by` |
-| `run.env` | `stack`, `urls`, **`auth`** (`real_signin`, `bypass`, `token_injected`, `none`) and `auth_note`, `users` (role and login, never a password), `driver`, `data`, **`stubs`** |
+| `run.env` | `stack`, `urls`, **`auth`** (`real_signin`, `bypass`, `token_injected`, `none`) and `auth_note`, `users` (role and login, never a password), `driver`, `data`, **`stubs`** {id, what, why, **`origin`** (`run`, the default, or `change` when the change itself ships it, e.g. fixtures), flows} |
 | `runs[]` | every run, oldest first: `n`, `head_sha`, `date`, `scope` (`full` or `surgical`), `reason`, `changed_files`, `rerun.{matrix,flows}`, `verdict` |
 | `requirements[]` | `id`, `layer` (`original`, `ticket`, `work`), `source.{kind,title,ref,url}`, `text`, `priority` (only when the source has one), `traces_to[]`, `before` |
 | `trace_notes[]` | `kind` (`mistranslated`, `dropped`, `ticket_only`, `consistent`, `beyond_ticket`, `decided_otherwise`), `requirements[]`, `text` |
@@ -31,7 +31,7 @@ a value means, is `v2`, a new schema file beside this one, and a renderer that r
 | `plan` | `ran[]` {item, detail}, `not_run[]` {item, why} (required, may be empty), `workarounds[]` {what, why, evidence} |
 | `flows[]` | `id`, `label`, `title`, `actor`, `mode` (`ui`, `api`, `cli`, `data`), **`touches[]`**, `video` (an evidence id), `stubs[]`, `note`, `run` |
 | `evidence[]` | below |
-| `matrix[]` | `id`, `original[]`, `ticket[]`, `work`, `evidence[]`, `status`, `note`, `flows[]`, **`history[]`** {run, status, carried, note} |
+| `matrix[]` | `id`, `original[]`, `ticket[]`, `work`, `evidence[]`, `status`, `note`, **`blocked_by`** (what other work a row that is not met waits on), `flows[]`, **`history[]`** {run, status, carried, note} |
 | `findings[]` | `id`, `severity` (`blocker`, `should`, `nit`, `question`), `title`, `text`, `evidence[]`, `matrix[]`, `status` (`open`, `fixed`, `wont_fix`) |
 | `success[]` | `id`, `text`, `status`, `evidence[]` |
 | `verdict` | `decision` (`ready`, `ready_with_fixes`, `request_changes`, `blocked`, `cannot_verify`), `headline`, `summary`, `reasons[]`, `missing[]` {text, weight, evidence, matrix}, `split[]` |
@@ -45,7 +45,7 @@ and `observed` (what it showed). Then, by kind:
 
 | `kind` | Carries |
 |---|---|
-| `screenshot` | `file` (`shots/…png`), `thumb` (render makes it) |
+| `screenshot` | `file` (`shots/…png`), `thumb` (render makes it), `shot` (`full_page`, `viewport` when the app scrolls inside a container, `element` for a close-up) and, for a close-up, `target` |
 | `video` | `file` (`video/…webm`); the flow's `video` names it |
 | `http` | `http.{method, url, status, duration_ms, request.{headers, body}, response.{headers, body}}` |
 | `db` | `db.{engine, query, columns[], rows[][]}` and/or `db.before` / `db.after` as text |
@@ -55,11 +55,15 @@ and `observed` (what it showed). Then, by kind:
 | `note` | a step with nothing to capture: an observation only |
 
 `stubbed: true` plus `stub: "S1"` marks an item any part of which came from a stub. The page
-shows it on the item itself, in the lightbox and in the header's stub list.
+shows it on the item itself, in the lightbox and in the header's stub list; a stub whose
+`origin` is `change` shows as *Fixture data*.
 
 **Headers keep only what explains the call** — content type, location, retry-after, request id —
-and every credential header is `[REDACTED]`. Bodies over 20,000 characters are cut, and the
-note says how many were dropped.
+and every credential header is `[REDACTED]`. **Sign-in traffic is not captured at all.** In what
+is, a secret-named field in a JSON or form body, a secret in a URL's query, and an OAuth code
+beside its state are `[REDACTED]` at capture and again at render; a body kept as text is checked
+as if it were parsed. Bodies over 20,000 characters are cut, and the note says how many were
+dropped.
 
 ## The evidence directory
 
