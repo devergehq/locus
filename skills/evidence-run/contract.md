@@ -79,7 +79,8 @@ EV_DIR/
   site/                  the rendered page, its files, evidence.json and publish.json
 ```
 
-`site/evidence.json` is what other tools read: the same document, redacted, with thumbnails
+`site/evidence.json` is what other tools read (so any change to `evidence.json` is followed by
+`render.py page`, or readers keep the old copy): the same document, redacted, with thumbnails
 filled in. **The page renders from it and from nothing else.** `index.html` carries a copy
 inline so the page works offline and in a sandbox, and the footer links the file.
 
