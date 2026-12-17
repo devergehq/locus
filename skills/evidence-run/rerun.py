@@ -129,6 +129,9 @@ def cmd_plan(args) -> int:
     if args.json:
         print(json.dumps(plan, indent=2))
         return 0
+    print(f"=== THIS IS RUN {plan['next_run']} OF THIS EVIDENCE DIRECTORY ===")
+    print("    Number it by this directory, whatever a brief called it: capture with run="
+          f"{plan['next_run']}, and merge refuses any other number.")
     print(f"Run {plan['next_run']} at {head[:7]} (run {plan['previous_run']} was {plan['previous_head'][:7]}): "
           f"{len(files)} file(s) changed")
     print(f"Re-run {len(plan['rerun']['matrix'])} of {len(doc['matrix'])} rows, "
@@ -139,6 +142,8 @@ def cmd_plan(args) -> int:
         print(f"  flow {fid}: {plan['reasons'][fid]}")
     for fid in plan["unscoped_flows"]:
         print(f"  WARN flow {fid} has no `touches`, so every change re-runs it")
+    print("  Sign-in flows are not in this plan because they prove no row; drive them as needed for "
+          "signed-in state. That is not a widening.")
     print(f"New evidence starts at E-{plan['next_evidence_id']}. Drive with run={plan['next_run']}, "
           f"then `render.py assemble {ev_dir}`")
     return 0

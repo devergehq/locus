@@ -222,6 +222,10 @@ ok "carries the settled, untouched rows"           "$(plan "p['carry']")" "['M-1
 ok "continues evidence ids after run 1"            "$(plan "p['next_evidence_id']")" 33
 ok "writes runs/2/plan.json"                       "$([ -f "$ev2/runs/2/plan.json" ] && echo yes || echo no)" yes
 ok "and .next-evidence-id for the harness"         "$(cat "$ev2/.next-evidence-id")" 33
+python3 "$sk/rerun.py" plan "$ev2" --repo-dir "$repo" >"$work/out" 2>&1 || true
+ok "says loudly which run of the directory it is"  "$(says 'THIS IS RUN 2 OF THIS EVIDENCE DIRECTORY')" yes
+ok "and that sign-in flows are not a widening"     "$(says 'That is not a widening')" yes
+echo 33 > "$ev2/.next-evidence-id"
 
 echo "Re-run: merge"
 python3 - "$example" "$ev2" <<'EOF'
@@ -281,6 +285,17 @@ json.dump(d, open(p, "w"))
 EOF
 python3 "$sk/render.py" page "$ev" >/dev/null 2>&1 || true
 ok "but names the page a document already lives on" "$(python3 -c "import json;print(json.load(open('$ev/site/publish.json')).get('artifact_url'))")" "https://claude.ai/artifact/EXAMPLE"
+ok "in replace mode, so stale files are removed"   "$(python3 -c "import json;print(json.load(open('$ev/site/publish.json')).get('mode'))")" replace
+ev4="$work/ev4"; mkdir -p "$ev4/runs/1/fragments"
+cat > "$ev4/runs/1/fragments/f1-x.json" <<'EOF'
+{"flow": {"id": "f1-x", "title": "X", "mode": "ui", "run": 1, "touches": [], "video": "E-2"}, "evidence": [{"id": "E-1", "kind": "note", "flow": "f1-x", "step": 1, "run": 1, "caption": "Flow stopped"}, {"id": "E-2", "kind": "video", "flow": "f1-x", "run": 1, "caption": "Recording of X", "file": "video/f1-x.webm"}]}
+EOF
+cat > "$ev4/runs/1/fragments/f1-x.a2.json" <<'EOF'
+{"flow": {"id": "f1-x", "title": "X", "mode": "ui", "run": 1, "touches": [], "video": "E-4"}, "evidence": [{"id": "E-3", "kind": "note", "flow": "f1-x", "step": 1, "run": 1, "caption": "ok"}, {"id": "E-4", "kind": "video", "flow": "f1-x", "run": 1, "caption": "Recording of X (attempt 2)", "file": "video/f1-x-a2.webm"}]}
+EOF
+python3 "$sk/render.py" assemble "$ev4" >/dev/null 2>&1
+ok "a retried flow keeps both attempts' evidence"  "$(python3 -c "import json;d=json.load(open('$ev4/evidence.json'));print(len(d['evidence']), len(d['flows']))")" "4 1"
+ok "and the retry's video is the flow's"           "$(python3 -c "import json;d=json.load(open('$ev4/evidence.json'));print(d['flows'][0]['video'])")" E-4
 
 echo "The schema"
 ok "parses as JSON"                                "$(python3 -c "import json;json.load(open('$sk/schema/evidence-run.v1.schema.json'));print('yes')")" yes
@@ -342,6 +357,35 @@ EOF
   ok "skips Next's dev overlay as noise"             "$(h nextdev)" true
   ok "and Laravel Boost's browser logs"              "$(h boost)" true
   ok "but not the app's own calls"                   "$(h appget)" false
+  # Runs, retries and capture.json with API-mode flows: no browser needed.
+  cat > "$work/retry.mjs" <<'EOF'
+import fs from 'node:fs';
+const { openRun } = await import(process.argv[2]);
+const out = process.argv[3];
+const pass = async (retry) => {
+  const run = await openRun({ outDir: out, baseURL: 'http://127.0.0.1:9' });
+  const f = await run.flow({ id: 'f1-api', title: 'API', mode: 'api', stubs: ['S1'], retry });
+  await f.fail('the service did not answer');
+  await f.finish();
+  await run.close();
+};
+await pass(false);
+let refused = false;
+try { await pass(false); } catch (e) { refused = /retry: true/.test(e.message); }
+await pass(true);
+const cap = JSON.parse(fs.readFileSync(out + '/runs/1/capture.json', 'utf8'));
+const frags = fs.readdirSync(out + '/runs/1/fragments').sort().join(',');
+const a2 = JSON.parse(fs.readFileSync(out + '/runs/1/fragments/f1-api.a2.json', 'utf8'));
+console.log(`refused\t${refused}`);
+console.log(`frags\t${frags}`);
+console.log(`passes\t${cap.passes}`);
+console.log(`failnote\t${a2.evidence.find((e) => e.kind === 'note').caption}`);
+EOF
+  node "$work/retry.mjs" "$sk/harness/capture.mjs" "$work/ev5" >"$work/h" 2>&1 || true
+  ok "a flow driven twice without retry is refused"  "$(h refused)" true
+  ok "with retry, the attempt gets its own fragment" "$(h frags)" 'f1-api.a2.json,f1-api.json'
+  ok "and capture.json adds both closed passes"       "$(h passes)" 2
+  ok "f.fail() records why the flow stopped"         "$(h failnote)" 'Flow stopped (attempt 2)'
 else
   echo "  skip  node is not installed"
 fi

@@ -136,3 +136,14 @@ dev-tool paths are skipped, `runs/N/capture.json` puts both counts on the page, 
 be a function called after the wait, `stub` may be a list, `run.env.dependencies` records what
 was brought forward, and a new head is a re-run in the same directory. The environment panel's
 values now sit under their labels.
+
+**17 December 2026, third pass.** The first live surgical re-run (`rerun.py` plan, drive,
+assemble, merge, page) worked first time on real data, and found the edges of retrying: a
+re-driven flow overwrote its video, a second harness pass overwrote the first's counts, a failed
+flow left nothing saying it failed, a module path containing "Auth" taught the harness to
+exclude a dev server's whole host, and a brief's run number disagreed with the directory's.
+Now a retry needs `retry: true` and gets its own numbered files, `capture.json` sums every pass,
+`f.fail()` records why a flow stopped, only a page load or a POST teaches a host, `rerun.py plan`
+prints the run number loudly, sign-in flows are named as infrastructure rather than a widening,
+a flow's stubs reach its video, and a republish replaces the page's files rather than adding.
+

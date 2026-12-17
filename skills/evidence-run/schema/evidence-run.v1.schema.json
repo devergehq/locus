@@ -126,8 +126,10 @@
           "description": "What the harness left out, from runs/N/capture.json: sign-in requests (never captured) and the hosts they were on, and dev-tool requests skipped as noise.",
           "properties": {
             "excluded_sign_in": { "type": "integer", "minimum": 0 },
-            "excluded_hosts": { "type": "array", "items": { "type": "string" } },
-            "ignored_dev_tools": { "type": "integer", "minimum": 0 }
+            "excluded_hosts": { "type": "array", "items": { "type": "string" }, "description": "Every host a sign-in request was excluded on, the app's own included." },
+            "learned_hosts": { "type": "array", "items": { "type": "string" }, "description": "Hosts other than the app's that served a sign-in, and so were excluded whole for the rest of the run." },
+            "ignored_dev_tools": { "type": "integer", "minimum": 0 },
+            "passes": { "type": "integer", "minimum": 1, "description": "How many harness passes (openRun … close) the run took; the counts are their sum." }
           }
         },
         "dependencies": {

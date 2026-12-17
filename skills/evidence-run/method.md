@@ -198,7 +198,8 @@ python3 render.py page $EV                      # → $EV/site/ and site/publish
 
 Publish `site/` with the artifacts server's `publish_files`, using the files and title in
 `publish.json`. It starts private. Record the URL in `run.artifact_url`, and send it with the
-headline and the open findings.
+headline and the open findings. When `publish.json` names an `artifact_url`, republish there
+with its `mode` (`replace`), so files an earlier version had and this one does not are removed.
 
 **One page per evidence directory, one evidence directory per change.** Evidence ids are only
 stable inside one directory, so:
@@ -224,6 +225,17 @@ not driven again. Read the plan before you accept it: a change to shared code ma
 wider run than the globs say, and widening it is your call.
 
 Re-read the ticket too. A requirement added since run 1 gets a new row, and that row is re-run.
+
+**Sign-in flows are infrastructure.** A plan lists flows by the rows they prove, and a sign-in
+flow proves none, so it is never in the plan. Drive it whenever the planned flows need its
+state: that is not a widening, and `runs[].rerun.flows` may name it.
+
+**Number runs by the directory, not the brief.** `rerun.py plan` prints the number (`THIS IS
+RUN 2 …`) and `merge` refuses any other. A brief should say "the next run", never a number.
+
+**A flow that fails** gets `await f.fail('why')` before `finish()`: a note, and a screenshot of
+where it stopped. Drive it again in the same run with `retry: true`; the attempt's files are
+numbered and both attempts stay in the evidence, the retry's video becoming the flow's.
 
 Drive the planned flows with `run: N` (the harness continues evidence ids from
 `.next-evidence-id` and prefixes the files `rN-`), `render.py assemble $EV`, then fill

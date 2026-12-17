@@ -32,9 +32,15 @@
 //     Pass your own `exclude(req)` to change that.
 //   - Dev-tool traffic is not evidence and is skipped: Next's dev overlay, HMR, Vite, Laravel
 //     Boost's browser logs. `ignore(req)` replaces that list.
-//   - run.close() writes runs/N/capture.json: how many requests were excluded as sign-in and
-//     from which hosts, and how many were skipped as dev tools. `render.py assemble` puts it
-//     on the page, so the reader can see what was left out and why.
+//   - run.close() adds to runs/N/capture.json: how many requests were excluded as sign-in and
+//     on which hosts, which hosts were excluded whole after serving a sign-in, and how many
+//     were skipped as dev tools. Every openRun of the run adds to it, so a retry pass does not
+//     lose the first pass's counts. `render.py assemble` puts it on the page.
+//
+// A flow that fails: call `await f.fail('why')` before `finish()`. It records a note saying
+// the flow stopped and why, so the attempt is visible on the page. To drive it again in the
+// same run, pass `retry: true` to run.flow() with the same id: the attempt's files are
+// numbered (`f1-table-a2.webm`), and both attempts stay in the evidence.
 //   - What is captured is redacted at capture: credential headers, secret-named fields in a
 //     JSON or form body, secrets in a URL's query, an OAuth code beside its state, bearer
 //     tokens and JWTs in text. render.py and evidence_lint.py check again and refuse.
@@ -214,12 +220,19 @@ export async function openRun({
   const appHost = (() => { try { return new URL(baseURL).hostname; } catch { return ''; } })();
   const learned = new Set();
   const counts = { excluded_sign_in: 0, excluded_hosts: new Set(), ignored_dev_tools: 0 };
+  // Only a page load or a form/API post is a sign-in worth learning a host from. A script or a
+  // module whose path happens to say "auth" (Pages/Auth/Login.vue) is not.
+  const canLearn = (req) => {
+    const type = typeof req.resourceType === 'function' ? req.resourceType() : 'document';
+    if (!['document', 'xhr', 'fetch', 'other'].includes(type)) return false;
+    return (typeof req.isNavigationRequest === 'function' && req.isNavigationRequest()) || req.method() === 'POST';
+  };
   const isExcluded = (req) => {
     const url = req.url();
     let host = '';
     try { host = new URL(url).hostname; } catch { /* not a URL */ }
     const hit = exclude ? exclude(req) : isSignInTraffic(url, req.postData(), [...excludeHosts, ...learned]);
-    if (hit && host && host !== appHost && !exclude) learned.add(host);
+    if (hit && host && host !== appHost && !exclude && !learned.has(host) && canLearn(req)) learned.add(host);
     if (hit) { counts.excluded_sign_in += 1; if (host) counts.excluded_hosts.add(host); }
     return hit;
   };
@@ -246,12 +259,23 @@ export async function openRun({
   };
 
   const fragments = [];
+  const fragPath = (fid, attempt) => path.join(outDir, fragDir, attempt > 1 ? `${fid}.a${attempt}.json` : `${fid}.json`);
+  const attemptsSoFar = (fid) => {
+    let n = 0;
+    while (fs.existsSync(fragPath(fid, n + 1))) n += 1;
+    return n;
+  };
 
   async function flow({
     id, title, actor, mode = 'ui', touches = [], stubs = [], label, note,
-    viewport: flowViewport, storageState: flowState, contextOptions: flowContext = {},
+    viewport: flowViewport, storageState: flowState, contextOptions: flowContext = {}, retry = false,
   }) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`flow id ${id} must be kebab-case`);
+    // A flow driven twice in one run keeps its id (the plan names it) but not its files.
+    const before = attemptsSoFar(id);
+    if (before && !retry) throw new Error(`flow ${id} was already driven in run ${run}: pass retry: true to drive it again`);
+    const attempt = before + 1;
+    const fileId = attempt > 1 ? `${id}-a${attempt}` : id;
     const evidence = [];
     const flowDoc = { id, title, mode, run, touches, ...(label && { label }), ...(actor && { actor }), ...(stubs.length && { stubs }), ...(note && { note }) };
     let stepNo = 0;
@@ -338,7 +362,7 @@ export async function openRun({
         await settle();
         flushHttp(stepNo, Boolean(stub), stub);
         if (page) {
-          const file = `shots/${prefix}${id}-${pad(stepNo)}.png`;
+          const file = `shots/${prefix}${fileId}-${pad(stepNo)}.png`;
           let shot;
           if (target) {
             await locate(target).screenshot({ path: path.join(outDir, file) });
@@ -368,7 +392,7 @@ export async function openRun({
         observed = await observe(observed);
         closeups += 1;
         const step = Math.max(stepNo, 1);
-        const file = `shots/${prefix}${id}-${pad(step)}-c${closeups}.png`;
+        const file = `shots/${prefix}${fileId}-${pad(step)}-c${closeups}.png`;
         await locate(target).screenshot({ path: path.join(outDir, file) });
         const item = {
           id: newId(), kind: 'screenshot', flow: id, step, run, caption, file, shot: 'element',
@@ -404,6 +428,20 @@ export async function openRun({
         return { status: res.status, body: bodyFor(text), id: item.id };
       },
 
+      // The flow stopped before it was done: record why, as a note on the step it reached, and
+      // a screenshot of where it stopped when there is a page. Then call finish().
+      async fail(reason) {
+        await settle();
+        flushHttp(Math.max(stepNo, 1));
+        if (page) {
+          const file = `shots/${prefix}${fileId}-stopped.png`;
+          const shotOk = await page.screenshot({ path: path.join(outDir, file) }).then(() => true, () => false);
+          if (shotOk) evidence.push({ id: newId(), kind: 'screenshot', flow: id, step: Math.max(stepNo, 1), run, caption: 'Where the flow stopped', file, shot: 'viewport', observed: reason });
+        }
+        evidence.push({ id: newId(), kind: 'note', flow: id, step: Math.max(stepNo, 1), run, caption: `Flow stopped${attempt > 1 ? ` (attempt ${attempt})` : ''}`, observed: reason });
+        return evidence[evidence.length - 1].id;
+      },
+
       // Anything else worth keeping: a DB read, log lines, a CLI run. `kind` is db, log or cli
       // and `block` is that kind's block as the contract defines it. Redacted like a body.
       record(kind, caption, block, { observed, step, stub } = {}) {
@@ -422,16 +460,21 @@ export async function openRun({
           const video = page.video();
           await context.close();
           if (video) {
-            const file = `video/${prefix}${id}.webm`;
+            const file = `video/${prefix}${fileId}.webm`;
             await video.saveAs(path.join(outDir, file));
             await video.delete().catch(() => {});
             const vid = newId();
-            evidence.push({ id: vid, kind: 'video', flow: id, run, caption: `Recording of ${title}`, file });
+            evidence.push({
+              id: vid, kind: 'video', flow: id, run, file,
+              caption: `Recording of ${title}${attempt > 1 ? ` (attempt ${attempt})` : ''}`,
+              // A recording of a stubbed flow shows the stub, so it carries the flow's stubs.
+              ...(stubs.length && { stubbed: true, stub: stubs.length === 1 ? stubs[0] : stubs }),
+            });
             flowDoc.video = vid;
           }
         }
         const frag = { flow: flowDoc, evidence };
-        fs.writeFileSync(path.join(outDir, fragDir, `${id}.json`), JSON.stringify(frag, null, 2) + '\n');
+        fs.writeFileSync(fragPath(id, attempt), JSON.stringify(frag, null, 2) + '\n');
         fragments.push(frag);
         return frag;
       },
@@ -443,12 +486,18 @@ export async function openRun({
     async close() {
       if (browser) await browser.close();
       fs.writeFileSync(idFile, String(nextId));
+      // Add to what earlier passes of this run recorded, never replace it.
+      const capFile = path.join(outDir, 'runs', String(run), 'capture.json');
+      const prev = fs.existsSync(capFile) ? JSON.parse(fs.readFileSync(capFile, 'utf8')) : {};
+      const union = (a, b) => [...new Set([...(a || []), ...b])].sort();
       const capture = {
-        excluded_sign_in: counts.excluded_sign_in,
-        excluded_hosts: [...counts.excluded_hosts].sort(),
-        ignored_dev_tools: counts.ignored_dev_tools,
+        excluded_sign_in: (prev.excluded_sign_in || 0) + counts.excluded_sign_in,
+        excluded_hosts: union(prev.excluded_hosts, counts.excluded_hosts),
+        learned_hosts: union(prev.learned_hosts, learned),
+        ignored_dev_tools: (prev.ignored_dev_tools || 0) + counts.ignored_dev_tools,
+        passes: (prev.passes || 0) + 1,
       };
-      fs.writeFileSync(path.join(outDir, 'runs', String(run), 'capture.json'), JSON.stringify(capture, null, 2) + '\n');
+      fs.writeFileSync(capFile, JSON.stringify(capture, null, 2) + '\n');
       fragments.capture = capture;
       fs.rmSync(path.join(outDir, 'video/.tmp'), { recursive: true, force: true });
       return fragments;

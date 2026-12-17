@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -64,7 +65,12 @@ def assemble(ev_dir: Path, run: int | None) -> int:
     """
     run = run or latest_fragment_run(ev_dir)
     frag_dir = ev_dir / "runs" / str(run) / "fragments"
-    frags = sorted(frag_dir.glob("*.json")) if run else []
+    # A retried flow's attempts are f1.json, f1.a2.json, …: fold them in attempt order, so the
+    # last attempt's flow block (its video) is the one that stands.
+    def attempt_key(p: Path):
+        m = re.fullmatch(r"(.+?)(?:\.a(\d+))?\.json", p.name)
+        return (m.group(1), int(m.group(2) or 1)) if m else (p.name, 1)
+    frags = sorted(frag_dir.glob("*.json"), key=attempt_key) if run else []
     if not frags:
         print(f"render: no fragments in {frag_dir}", file=sys.stderr)
         return 2
@@ -210,6 +216,9 @@ def page(run_dir: Path, out: Path | None, template: Path, force: bool) -> int:
     # directory has no artifact_url, so it gets a new page and never renumbers an old one.
     if doc["run"].get("artifact_url"):
         manifest["artifact_url"] = doc["run"]["artifact_url"]
+        # `files` is the whole page. Republish in replace mode, so a file an earlier version
+        # had and this one does not is removed rather than left behind.
+        manifest["mode"] = "replace"
     (out / "publish.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"rendered {title!r} → {out}/index.html ({len(files)} files)")
     for w in rep.warnings:
