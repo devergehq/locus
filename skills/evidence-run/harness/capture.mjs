@@ -37,6 +37,10 @@
 //     were skipped as dev tools. Every openRun of the run adds to it, so a retry pass does not
 //     lose the first pass's counts. `render.py assemble` puts it on the page.
 //
+// Never call `f.page.close()` yourself: `finish()` closes the flow's context. Closing the
+// page first can leave Playwright's video encoder running, and the driver never exits (seen
+// on Playwright 1.57; a real renderer crash does not do this).
+//
 // A flow that fails: call `await f.fail('why')` before `finish()`. It records a note saying
 // the flow stopped and why, so the attempt is visible on the page. To drive it again in the
 // same run, pass `retry: true` to run.flow() with the same id: the attempt's files are
@@ -219,22 +223,30 @@ export async function openRun({
   // from then on: an identity provider's logs and pings are not the change's evidence.
   const appHost = (() => { try { return new URL(baseURL).hostname; } catch { return ''; } })();
   const learned = new Set();
-  const counts = { excluded_sign_in: 0, excluded_hosts: new Set(), ignored_dev_tools: 0 };
+  // Two different things are left out, and the page says which: sign-in requests (a login, a
+  // callback) and everything else from a host after it served a sign-in. An asset whose path
+  // merely says "auth" (a Vite module) is neither: it is excluded but not counted.
+  const counts = { excluded_sign_in: 0, excluded_hosts: new Set(), learned_host_requests: 0, ignored_dev_tools: 0 };
   // Only a page load or a form/API post is a sign-in worth learning a host from. A script or a
   // module whose path happens to say "auth" (Pages/Auth/Login.vue) is not.
-  const canLearn = (req) => {
+  const isCall = (req) => {
     const type = typeof req.resourceType === 'function' ? req.resourceType() : 'document';
-    if (!['document', 'xhr', 'fetch', 'other'].includes(type)) return false;
-    return (typeof req.isNavigationRequest === 'function' && req.isNavigationRequest()) || req.method() === 'POST';
+    return ['document', 'xhr', 'fetch', 'other'].includes(type) || req.method() === 'POST';
   };
+  const canLearn = (req) => isCall(req)
+    && ((typeof req.isNavigationRequest === 'function' && req.isNavigationRequest()) || req.method() === 'POST');
   const isExcluded = (req) => {
     const url = req.url();
     let host = '';
     try { host = new URL(url).hostname; } catch { /* not a URL */ }
-    const hit = exclude ? exclude(req) : isSignInTraffic(url, req.postData(), [...excludeHosts, ...learned]);
-    if (hit && host && host !== appHost && !exclude && !learned.has(host) && canLearn(req)) learned.add(host);
-    if (hit) { counts.excluded_sign_in += 1; if (host) counts.excluded_hosts.add(host); }
-    return hit;
+    const hit = exclude ? exclude(req) : isSignInTraffic(url, req.postData(), excludeHosts);
+    if (!hit) {
+      if (!exclude && learned.has(host)) { counts.learned_host_requests += 1; return true; }
+      return false;
+    }
+    if (host && host !== appHost && !exclude && canLearn(req)) learned.add(host);
+    if (isCall(req)) { counts.excluded_sign_in += 1; if (host) counts.excluded_hosts.add(host); }
+    return true;
   };
   if (!outDir) throw new Error('openRun: outDir is required');
   // One evidence directory per change, shared by every run: run N's files sit beside run 1's,
@@ -431,14 +443,17 @@ export async function openRun({
       // The flow stopped before it was done: record why, as a note on the step it reached, and
       // a screenshot of where it stopped when there is a page. Then call finish().
       async fail(reason) {
+        let shotOk = false;
         await settle();
         flushHttp(Math.max(stepNo, 1));
         if (page) {
           const file = `shots/${prefix}${fileId}-stopped.png`;
-          const shotOk = await page.screenshot({ path: path.join(outDir, file) }).then(() => true, () => false);
+          shotOk = await page.screenshot({ path: path.join(outDir, file) }).then(() => true, () => false);
           if (shotOk) evidence.push({ id: newId(), kind: 'screenshot', flow: id, step: Math.max(stepNo, 1), run, caption: 'Where the flow stopped', file, shot: 'viewport', observed: reason });
         }
-        evidence.push({ id: newId(), kind: 'note', flow: id, step: Math.max(stepNo, 1), run, caption: `Flow stopped${attempt > 1 ? ` (attempt ${attempt})` : ''}`, observed: reason });
+        // Say when there is no picture, so a missing screenshot is never mistaken for a lost one.
+        const why = page && !shotOk ? `${reason} (no screenshot: the page had crashed or closed; drive it again in a new context)` : reason;
+        evidence.push({ id: newId(), kind: 'note', flow: id, step: Math.max(stepNo, 1), run, caption: `Flow stopped${attempt > 1 ? ` (attempt ${attempt})` : ''}`, observed: why });
         return evidence[evidence.length - 1].id;
       },
 
@@ -457,11 +472,12 @@ export async function openRun({
         await settle();
         flushHttp(Math.max(stepNo, 1));
         if (context) {
+          // A crashed or closed page must not cost the flow its evidence: save what there is.
           const video = page.video();
-          await context.close();
-          if (video) {
-            const file = `video/${prefix}${fileId}.webm`;
-            await video.saveAs(path.join(outDir, file));
+          await context.close().catch(() => {});
+          const file = `video/${prefix}${fileId}.webm`;
+          const saved = video && await video.saveAs(path.join(outDir, file)).then(() => true, () => false);
+          if (saved) {
             await video.delete().catch(() => {});
             const vid = newId();
             evidence.push({
@@ -494,6 +510,7 @@ export async function openRun({
         excluded_sign_in: (prev.excluded_sign_in || 0) + counts.excluded_sign_in,
         excluded_hosts: union(prev.excluded_hosts, counts.excluded_hosts),
         learned_hosts: union(prev.learned_hosts, learned),
+        learned_host_requests: (prev.learned_host_requests || 0) + counts.learned_host_requests,
         ignored_dev_tools: (prev.ignored_dev_tools || 0) + counts.ignored_dev_tools,
         passes: (prev.passes || 0) + 1,
       };

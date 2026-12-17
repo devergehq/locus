@@ -115,6 +115,12 @@
               "id": { "type": "string", "pattern": "^S[0-9]+$" },
               "what": { "type": "string" },
               "why": { "type": "string" },
+              "run_notes": {
+                "type": "array",
+                "description": "What the stub was in a given run, when that changes (a seeded record's id). The page shows the latest.",
+                "items": { "type": "object", "additionalProperties": false, "required": ["run", "note"],
+                           "properties": { "run": { "type": "integer", "minimum": 1 }, "note": { "type": "string" } } }
+              },
               "origin": { "enum": ["run", "change"], "description": "Who made it unreal. `run` (the default): the run stubbed it to get past something it could not reach. `change`: the change itself ships it, e.g. a screen that reads fixtures until its API lands. Evidence of either is never proof that the real thing works." },
               "flows": { "type": "array", "items": { "type": "string" } }
             }
@@ -125,7 +131,8 @@
           "additionalProperties": false,
           "description": "What the harness left out, from runs/N/capture.json: sign-in requests (never captured) and the hosts they were on, and dev-tool requests skipped as noise.",
           "properties": {
-            "excluded_sign_in": { "type": "integer", "minimum": 0 },
+            "excluded_sign_in": { "type": "integer", "minimum": 0, "description": "Sign-in requests (page loads, calls and posts to sign-in paths) never captured. Assets whose path merely says auth are not counted." },
+            "learned_host_requests": { "type": "integer", "minimum": 0, "description": "Requests to a learned host after its sign-in, never captured." },
             "excluded_hosts": { "type": "array", "items": { "type": "string" }, "description": "Every host a sign-in request was excluded on, the app's own included." },
             "learned_hosts": { "type": "array", "items": { "type": "string" }, "description": "Hosts other than the app's that served a sign-in, and so were excluded whole for the rest of the run." },
             "ignored_dev_tools": { "type": "integer", "minimum": 0 },

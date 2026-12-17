@@ -225,6 +225,7 @@ ok "and .next-evidence-id for the harness"         "$(cat "$ev2/.next-evidence-i
 python3 "$sk/rerun.py" plan "$ev2" --repo-dir "$repo" >"$work/out" 2>&1 || true
 ok "says loudly which run of the directory it is"  "$(says 'THIS IS RUN 2 OF THIS EVIDENCE DIRECTORY')" yes
 ok "and that sign-in flows are not a widening"     "$(says 'That is not a widening')" yes
+ok "and reminds you of stubs that may differ"      "$(says 'add a run_notes entry')" yes
 echo 33 > "$ev2/.next-evidence-id"
 
 echo "Re-run: merge"
@@ -286,6 +287,8 @@ EOF
 python3 "$sk/render.py" page "$ev" >/dev/null 2>&1 || true
 ok "but names the page a document already lives on" "$(python3 -c "import json;print(json.load(open('$ev/site/publish.json')).get('artifact_url'))")" "https://claude.ai/artifact/EXAMPLE"
 ok "in replace mode, so stale files are removed"   "$(python3 -c "import json;print(json.load(open('$ev/site/publish.json')).get('mode'))")" replace
+n_pub=$(python3 -c "import json;print(len(json.load(open('$ev/site/publish.json'))['files']))")
+ok "and says how many files it will publish"       "$(python3 "$sk/render.py" page "$ev" 2>&1 | grep -c "($n_pub files to publish")" 1
 ev4="$work/ev4"; mkdir -p "$ev4/runs/1/fragments"
 cat > "$ev4/runs/1/fragments/f1-x.json" <<'EOF'
 {"flow": {"id": "f1-x", "title": "X", "mode": "ui", "run": 1, "touches": [], "video": "E-2"}, "evidence": [{"id": "E-1", "kind": "note", "flow": "f1-x", "step": 1, "run": 1, "caption": "Flow stopped"}, {"id": "E-2", "kind": "video", "flow": "f1-x", "run": 1, "caption": "Recording of X", "file": "video/f1-x.webm"}]}

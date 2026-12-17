@@ -228,13 +228,20 @@ Re-read the ticket too. A requirement added since run 1 gets a new row, and that
 
 **Sign-in flows are infrastructure.** A plan lists flows by the rows they prove, and a sign-in
 flow proves none, so it is never in the plan. Drive it whenever the planned flows need its
-state: that is not a widening, and `runs[].rerun.flows` may name it.
+state: that is not a widening, and `runs[].rerun.flows` may name it. Sign in once per browser
+session; when a crash or a new `openRun` pass ends that session, sign in again with
+`retry: true` on the sign-in flow. That is the only reason to sign in twice.
+
+**A stub that differs by run** (a seeded record with a new id each time) keeps one entry; add
+`run_notes: [{run: N, note}]` for what it was this run. The page shows the latest, and
+`rerun.py plan` reminds you.
 
 **Number runs by the directory, not the brief.** `rerun.py plan` prints the number (`THIS IS
 RUN 2 …`) and `merge` refuses any other. A brief should say "the next run", never a number.
 
 **A flow that fails** gets `await f.fail('why')` before `finish()`: a note, and a screenshot of
-where it stopped. Drive it again in the same run with `retry: true`; the attempt's files are
+where it stopped. When the page has crashed there is no screenshot, and the note says so. A
+crashed page needs a new context, which under `real_signin` means signing in again. Drive it again in the same run with `retry: true`; the attempt's files are
 numbered and both attempts stay in the evidence, the retry's video becoming the flow's.
 
 Drive the planned flows with `run: N` (the harness continues evidence ids from

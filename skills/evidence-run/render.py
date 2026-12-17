@@ -220,7 +220,8 @@ def page(run_dir: Path, out: Path | None, template: Path, force: bool) -> int:
         # had and this one does not is removed rather than left behind.
         manifest["mode"] = "replace"
     (out / "publish.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"rendered {title!r} → {out}/index.html ({len(files)} files)")
+    print(f"rendered {title!r} → {out}/index.html ({len(manifest['files'])} files to publish, "
+          f"index.html and evidence.json included)")
     for w in rep.warnings:
         print(f"WARN   {w}")
     return 0

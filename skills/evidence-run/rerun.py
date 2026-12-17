@@ -142,6 +142,10 @@ def cmd_plan(args) -> int:
         print(f"  flow {fid}: {plan['reasons'][fid]}")
     for fid in plan["unscoped_flows"]:
         print(f"  WARN flow {fid} has no `touches`, so every change re-runs it")
+    stubs = (doc["run"].get("env") or {}).get("stubs") or []
+    if stubs:
+        print(f"  Stubs carried from run {plan['previous_run']}: {', '.join(s['id'] for s in stubs)}. If one is different "
+              "this run (a new seeded record), add a run_notes entry for it in runs/N/rerun.json.")
     print("  Sign-in flows are not in this plan because they prove no row; drive them as needed for "
           "signed-in state. That is not a widening.")
     print(f"New evidence starts at E-{plan['next_evidence_id']}. Drive with run={plan['next_run']}, "

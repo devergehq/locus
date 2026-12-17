@@ -147,3 +147,10 @@ Now a retry needs `retry: true` and gets its own numbered files, `capture.json` 
 prints the run number loudly, sign-in flows are named as infrastructure rather than a widening,
 a flow's stubs reach its video, and a republish replaces the page's files rather than adding.
 
+**17 December 2026, convergence.** A fourth live run checked six behaviours on real data and all
+held, including a real page crash recovered with `f.fail()` and `retry: true`. Its last notes
+made the counts honest: sign-in requests are counted apart from a learned host's other traffic,
+an asset whose path says "auth" is no longer counted as a sign-in, a crash says why it has no
+screenshot, a crashed flow keeps its evidence, a stub that differs by run carries `run_notes`,
+and `render.py` reports the number of files it will publish.
+
