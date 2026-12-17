@@ -92,7 +92,8 @@ h1{font-size:clamp(17px,2vw,22px);font-weight:400;line-height:1.35;margin:0 0 14
 .authline .chip{background:#e8ebef;color:#4a5d70}
 @media(max-width:600px){.kpi.opt{display:none}}
 /* nav */
-nav.scroll{display:flex;gap:4px;padding:8px max(5vw,20px);background:var(--panel);border-bottom:1px solid var(--rule);white-space:nowrap;overflow-x:auto}
+nav.scroll{padding:8px max(5vw,20px);background:var(--panel);border-bottom:1px solid var(--rule)}
+.navin{display:flex;gap:4px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}.navin a:first-child{margin-left:-12px}.navin::-webkit-scrollbar{display:none}
 nav.scroll a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:99px;font-size:14px;flex:none}
 nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--panel2);outline:none}
 @media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
@@ -141,6 +142,7 @@ details.more>div{display:grid;gap:10px}
 .k-dropped{--c:var(--not)}.k-mistranslated{--c:var(--div)}.k-ticket_only{--c:var(--out)}.k-beyond_ticket{--c:var(--partial)}.k-consistent{--c:var(--met)}.k-decided_otherwise{--c:var(--div)}
 .note .ids{font:600 12px var(--mono);color:var(--title)}
 .note p{font-size:13px}
+.blk{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--ink);font-weight:600}
 /* matrix */
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .filters button{font-family:inherit;font-size:12px;font-weight:600;border:0;border-radius:99px;padding:7px 12px;background:var(--panel);color:var(--title);cursor:pointer;min-height:32px}
@@ -272,7 +274,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 </head>
 <body>
 <header><div class="w" id="hdr"><div class="top"><span class="brand">Evidence run</span></div><p class="decision">Loading the evidence…</p></div></header>
-<nav class="scroll" aria-label="Sections"><a href="#runs">Runs</a><a href="#requirements">Requirements</a><a href="#matrix">Matrix</a><a href="#evidence">Evidence</a><a href="#verdict">Findings and verdict</a><a href="#plan">Test plan</a><a href="#success">What success looks like</a></nav>
+<nav class="scroll" aria-label="Sections"><div class="w navin"><a href="#runs">Runs</a><a href="#requirements">Requirements</a><a href="#matrix">Matrix</a><a href="#evidence">Evidence</a><a href="#verdict">Findings and verdict</a><a href="#plan">Test plan</a><a href="#success">What success looks like</a></div></nav>
 <main>
 <section class="band" id="runs"><div class="w" id="runs-body"></div></section>
 <section class="band" id="requirements"><div class="w" id="req-body"></div></section>
@@ -392,14 +394,15 @@ const multi=runs.length>1;
 $('mx-body').innerHTML=head('Matrix','Every requirement, its proof, and what moved',`One row per requirement: original ↔ ticket ↔ evidence.${multi?' The dots are the runs: filled was driven in that run, hollow was carried.':''}`)+
 `<div class="filters" role="group" aria-label="Show rows"><button data-f="all" aria-pressed="true">All ${mx.length}</button>${multi?`<button data-f="moved" aria-pressed="false">Moved in run ${esc(cur)} · ${moved.length}</button>`:''}<button data-f="open" aria-pressed="false">Open · ${openRows}</button></div>
 <table class="mx"><thead><tr><th>Row</th><th>Original</th><th>Ticket</th><th>What the change does</th><th>Evidence</th>${multi?`<th>Run ${runs.map(r=>r.n).join(' → ')}</th>`:''}<th>Status</th></tr></thead><tbody>
-${mx.map(r=>`<tr id="${esc(r.id)}" class="${changed(r)?'mv':''}" data-open="${OPEN.includes(r.status)}" data-moved="${changed(r)}"><td class="id">${esc(r.id)}</td><td class="rq">${rid(r.original)}</td><td class="rq">${rid(r.ticket)}</td><td class="wk">${esc(r.work)}${r.note?`<small>${esc(r.note)}</small>`:''}</td><td class="evs">${evl(r.evidence)}</td>${multi?`<td class="hs">${dots(r)}</td>`:''}<td class="st">${pill(r.status)}</td></tr>`).join('')}
+${mx.map(r=>`<tr id="${esc(r.id)}" class="${changed(r)?'mv':''}" data-open="${OPEN.includes(r.status)}" data-moved="${changed(r)}"><td class="id">${esc(r.id)}</td><td class="rq">${rid(r.original)}</td><td class="rq">${rid(r.ticket)}</td><td class="wk">${esc(r.work)}${r.note?`<small>${esc(r.note)}</small>`:''}${r.blocked_by?`<small class="blk">Waits on ${esc(r.blocked_by)}</small>`:''}</td><td class="evs">${evl(r.evidence)}</td>${multi?`<td class="hs">${dots(r)}</td>`:''}<td class="st">${pill(r.status)}</td></tr>`).join('')}
 </tbody></table>`;
 document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));const f=b.dataset.f;document.querySelectorAll('.mx tbody tr').forEach(tr=>tr.hidden=f!=='all'&&tr.dataset[f]!=='true')});
 
 /* evidence */
 const shots=[];
 const STUB={};(env.stubs||[]).forEach(s=>STUB[s.id]=s);
-const stubTag=e=>e.stubbed?`<span class="stub">Stubbed${e.stub?' · '+esc(e.stub):''}</span>`:'';
+const stubTag=e=>e.stubbed?`<span class="stub">${STUB[e.stub]?.origin==='change'?'Fixture data':'Stubbed'}${e.stub?' · '+esc(e.stub):''}</span>`:'';
+const shotTag=e=>e.shot==='element'?' <span class="chip plain">close-up</span>':e.shot==='viewport'?' <span class="chip plain">visible area only</span>':'';
 const tile=e=>{shots.push(e);return `<button class="thumb" id="${esc(e.id)}" data-i="${shots.length-1}"><span class="im"><img loading="lazy" decoding="async" src="${esc(e.thumb||e.file)}" alt="${esc(e.caption)}">${stubTag(e)}</span><span class="cap"><span class="ev">${esc(e.id)}</span><span>${e.step?'Step '+esc(e.step)+' · ':''}${esc(e.caption)}</span></span></button>`};
 const pretty=v=>typeof v==='string'?v:JSON.stringify(v,null,2);
 const hdrs=h=>h?'\n'+Object.entries(h).map(([k,v])=>k+': '+v).join('\n'):'';
@@ -411,7 +414,7 @@ const body=e=>{
  if(e.kind==='file')return `<p><a href="${esc(e.file)}">${esc(e.file)}</a></p>`;
  return '';
 };
-const ihead=e=>{const code=e.kind==='http'?`<span class="code e${String(e.http.status)[0]}">${esc(e.http.status)}</span>`:`<span class="code">${esc(e.kind)}</span>`;const what=e.kind==='http'?`<span class="mono">${esc(e.http.method)} ${esc(String(e.http.url).replace(/^https?:\/\/[^/]+/,''))}</span>`:esc(e.caption);return `<span class="ev">${esc(e.id)}</span>${code}${what}${e.kind==='http'&&e.caption&&!/→/.test(e.caption)?` <span class="obs">${esc(e.caption)}</span>`:''}${e.observed&&e.kind!=='http'?` <span class="obs">${esc(e.observed)}</span>`:''}${e.stubbed?' '+stubTag(e):''}`};
+const ihead=e=>{const code=e.kind==='http'?`<span class="code e${String(e.http.status)[0]}">${esc(e.http.status)}</span>`:`<span class="code">${esc(e.kind)}</span>`;const what=e.kind==='http'?`<span class="mono">${esc(e.http.method)} ${esc(String(e.http.url).replace(/^https?:\/\/[^/]+/,''))}</span>`:esc(e.caption);return `<span class="ev">${esc(e.id)}</span>${code}${what}${e.kind==='http'&&e.caption&&!/→/.test(e.caption)?` <span class="obs">${esc(e.caption)}</span>`:''}${e.observed&&e.kind!=='http'?` <span class="obs">${esc(e.observed)}</span>`:''}${e.stubbed?' '+stubTag(e):''}${shotTag(e)}`};
 const item=e=>`<details class="item" id="${esc(e.id)}"><summary>${ihead(e)}</summary>${body(e)}</details>`;
 const vid=v=>`<div class="vid"><video id="${esc(v.id)}" controls preload="metadata" src="${esc(v.file)}"></video><p><span class="ev">${esc(v.id)}</span> ${esc(v.caption)}</p></div>`;
 const block=items=>{const vids=items.filter(e=>e.kind==='video'),pics=items.filter(e=>e.kind==='screenshot'),rest=items.filter(e=>e.kind!=='video'&&e.kind!=='screenshot');
@@ -449,7 +452,7 @@ ${(V.missing||[]).some(m=>m.evidence?.length)?`<p>A review cites these as <span 
 const P=D.plan||{};
 const ICON={ran:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',not:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 15.5 7-7"/></svg>'};
 const pcol=(cls,icon,t,items,a,b)=>`<div class="pcol ${cls}"><h3>${icon}${esc(t)}</h3>${items.length?items.map(r=>`<div class="pitem"><b>${esc(r[a])}</b><p>${esc(r[b])}</p>${r.evidence?.length?evl(r.evidence):''}</div>`).join(''):'<p class="empty">Nothing.</p>'}</div>`;
-const envRows=[['Stack',esc(env.stack)+((env.urls||[]).length?' · '+env.urls.map(u=>`<code>${esc(u)}</code>`).join(' '):'')],['Driver',esc(env.driver)],['Signed in',`${esc(AUTH[env.auth]||env.auth||'')}${env.auth_note?' · '+esc(env.auth_note):''}`],['Data',esc(env.data)],...(env.stubs||[]).map(s=>[`Stub ${s.id}`,`${esc(s.what)}${(s.flows||[]).length?' · '+s.flows.map(f=>esc(FLOW[f]?.label||f)).join(', '):''}`])].filter(([,v])=>v);
+const envRows=[['Stack',esc(env.stack)+((env.urls||[]).length?' · '+env.urls.map(u=>`<code>${esc(u)}</code>`).join(' '):'')],['Driver',esc(env.driver)],['Signed in',`${esc(AUTH[env.auth]||env.auth||'')}${env.auth_note?' · '+esc(env.auth_note):''}`],['Data',esc(env.data)],...(env.stubs||[]).map(s=>[`Stub ${s.id}${s.origin==='change'?' · ships with the change':''}`,`${esc(s.what)}${(s.flows||[]).length?' · '+s.flows.map(f=>esc(FLOW[f]?.label||f)).join(', '):''}`])].filter(([,v])=>v);
 $('plan-body').innerHTML=head('Test plan','What ran, what did not, and why')+`<div class="pcols">${pcol('ran',ICON.ran,'Ran',P.ran||[],'item','detail')}${pcol('',ICON.not,'Not run',P.not_run||[],'item','why')}${(P.workarounds||[]).length?pcol('',ICON.not,'Local workarounds',P.workarounds,'what','why'):''}</div>
 <div class="env">${envRows.map(([k,v])=>`<div><b>${esc(k)}</b><span>${v}</span></div>`).join('')}</div>`;
 
