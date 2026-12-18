@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__EVIDENCE_TITLE__</title>
+<meta name="claude:search" content="An evidence report for a code change: the app was driven end to end, every step screenshotted or captured, and each requirement traced from its original source through the ticket to what the change does. A matrix marks each one met, partial, not met, divergent or outside the ticket, and the page ends in a verdict with what is missing. Also called a QA evidence pack, UAT report or requirements traceability matrix.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!--
+  evidence-run template. ONE template for every run: everything is drawn from the JSON in
+  #evidence-data, which render.py inlines. Do not hand-edit a rendered page; change
+  evidence.json and render again.
+
+  The layout follows the Pencil design qa-skill-artifact.pen (16 December 2026): one frame per
+  section, desktop and 400px. Its motif is the Deverge mark's three lines: the three lanes of
+  the requirements trace (original, ticket, work), and one dot per run in the run strip and the
+  matrix — filled where the row was driven in that run, hollow where it was carried.
+  Deverge palette: navy #1E3D59, caption #48749E, orange #FA9819, blue tint #B6C9CF,
+  baby blue #C6EBF7, sky #DEEEFE, off-blue #E8EBEF. Type: Chiron GoRound TC, JetBrains Mono.
+-->
+<style>
+:root{color-scheme:light dark;
+--navy:#1e3d59;--cap:#48749e;--orange:#fa9819;--tint:#b6c9cf;--baby:#c6ebf7;--sky:#deeefe;--off:#e8ebef;--deep:#0f2133;
+--bg:light-dark(#ffffff,#0f2133);--panel:light-dark(#e8ebef,#16304a);--panel2:light-dark(#deeefe,#1b3a58);--card:light-dark(#ffffff,#12283d);
+--ink:light-dark(#14212e,#eef3f8);--mute:light-dark(#4a5d70,#a9bdd0);--rule:light-dark(#d3dae1,#28496a);
+--title:light-dark(#1e3d59,#c6ebf7);--link:light-dark(#2f5f8c,#9fd0ff);
+--chip:light-dark(#deeefe,#1b3a58);--chipink:light-dark(#1e3d59,#c6ebf7);
+--met:light-dark(#2f6f9f,#7cc0f2);--partial:light-dark(#b86a00,#fab45a);--not:light-dark(#b3261e,#ff8a7f);
+--div:light-dark(#5b3f8f,#c9b2ff);--out:light-dark(#5e6b78,#a7b4c1);--nr:light-dark(#77808a,#8d98a3);
+--warm:light-dark(#fff4e2,#3a2a12);--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Chiron GoRound TC","Nunito","Varela Round",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+code,pre,.mono{font-family:var(--mono)}code{font-size:.92em;overflow-wrap:anywhere}
+pre{font-size:12.5px;line-height:1.5;overflow-x:auto;margin:0}
+p{margin:0}
+.w{max-width:1152px;margin:0 auto}
+.band{padding:56px max(5vw,20px)}
+@media(max-width:700px){.band{padding:32px 20px}}
+section.band+section.band{border-top:1px solid var(--rule)}
+/* section heads: eyebrow, title, lede */
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--orange);margin:0 0 6px}
+h2{font-size:30px;font-weight:700;line-height:1.15;color:var(--title);margin:0 0 6px}
+@media(max-width:700px){h2{font-size:24px}}
+.lede{font-size:16px;color:var(--mute);max-width:80ch}
+.shead{margin-bottom:28px}
+h3{font-size:16px;font-weight:700;color:var(--title);margin:0}
+/* chips, pills, dots */
+.chip,.ev{display:inline-flex;align-items:center;font:600 12px/1 var(--mono);padding:4px 8px;border-radius:6px;background:var(--chip);color:var(--chipink);white-space:nowrap;text-decoration:none}
+a.ev:hover,a.ev:focus-visible{background:var(--navy);color:#fff}
+.chip.dark{background:var(--navy);color:#fff}.chip.plain{background:var(--panel);color:var(--mute)}.chip.white{background:var(--card)}
+.chip.orange{background:var(--orange);color:var(--navy)}
+.chips{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pill{--c:var(--nr);display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;border:1.5px solid var(--c);color:var(--c);font-size:12px;font-weight:600;white-space:nowrap;line-height:1.3}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+.dot{--c:var(--nr);display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c);border:2px solid var(--c);flex:none}
+.met{--c:var(--met)}.partial{--c:var(--partial)}.not_met{--c:var(--not)}.diverges{--c:var(--div)}.outside{--c:var(--out)}.not_run{--c:var(--nr)}
+.dot.carried{background:var(--card)}
+.dots{display:inline-flex;align-items:center;gap:4px}
+.dots .tie{width:10px;height:2px;background:var(--tint)}
+.moved{font-size:11px;font-weight:700;color:var(--met)}
+.stub{display:inline-flex;font-size:11px;font-weight:700;color:#fff;background:var(--partial);border-radius:6px;padding:3px 8px}
+/* header */
+header{background:var(--navy);color:#fff;padding:40px max(5vw,20px) 48px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:32px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px}
+.brand svg{width:28px;height:28px;border-radius:5px}
+.where{font:13px var(--mono);color:var(--tint)}
+.where a{color:var(--baby)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:48px;align-items:end}
+@media(max-width:900px){.hgrid{grid-template-columns:minmax(0,1fr);gap:20px}.top{margin-bottom:22px}}
+.ticket{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--baby);font-size:14px;margin-bottom:14px}
+.ticket a{color:var(--baby)}
+.decision{font-size:clamp(36px,5.2vw,56px);font-weight:700;line-height:1.05;color:var(--orange);margin:0 0 14px}
+.decision.ready{color:#9fd8ff}.decision.blocked,.decision.request_changes{color:#ffb4a8}
+h1{font-size:clamp(17px,2vw,22px);font-weight:400;line-height:1.35;margin:0 0 14px;max-width:46ch}
+.purpose{font-size:14px;color:var(--tint);max-width:70ch}
+.vc{background:#fff;color:#14212e;border-radius:14px;padding:24px;display:grid;gap:16px}
+.kpis{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.kpi b{display:block;font-size:28px;font-weight:700;line-height:1;color:var(--navy)}
+.kpi span{font-size:11px;color:#4a5d70}
+.kpi.hot b{color:#b3261e}
+.sbar{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}
+.sbar span{display:block;height:100%}
+.vc .legend{display:flex;flex-wrap:wrap;gap:8px}
+.vc .pill{color-scheme:light}
+.authline{display:flex;align-items:center;gap:8px;font-size:12px;color:#4a5d70;flex-wrap:wrap}
+.authline .chip{background:#e8ebef;color:#4a5d70}
+@media(max-width:600px){.kpi.opt{display:none}}
+/* nav */
+nav.scroll{padding:8px max(5vw,20px);background:var(--panel);border-bottom:1px solid var(--rule)}
+.navin{display:flex;gap:4px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}.navin a:first-child{margin-left:-12px}.navin::-webkit-scrollbar{display:none}
+nav.scroll a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:99px;font-size:14px;flex:none}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--panel2);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* runs */
+.strip{display:flex;align-items:center;gap:0}
+.rcard{flex:1 1 0;background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:22px;display:grid;gap:12px}
+.rcard.cur{background:var(--panel2);border:2px solid var(--met)}
+.rhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rhead b{font-size:18px;color:var(--title)}
+.rhead .sha{font:13px var(--mono);color:var(--mute)}
+.rdec{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700}
+.rdec::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--sw,var(--orange))}
+.rwhy{font-size:13px;color:var(--mute)}
+.rfacts{margin:0;padding:0;list-style:none;font-size:13px;display:grid;gap:4px}
+.rfacts li::before{content:"· "}
+.conn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 16px;font:600 12px var(--mono);color:var(--met);white-space:nowrap}
+.conn::before{content:"";width:60px;height:2px;background:var(--tint)}
+.key{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:12px;color:var(--mute)}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key .dot{width:12px;height:12px}
+@media(max-width:760px){.strip{flex-direction:column;align-items:stretch}.conn{align-items:flex-start;padding:8px 0 8px 22px}.conn::before{width:2px;height:28px}}
+/* requirements */
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+@media(max-width:900px){.lanes{grid-template-columns:minmax(0,1fr)}}
+.lane{background:var(--panel);border-radius:14px;padding:16px;display:grid;gap:10px}
+.lhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lhead small{font-size:12px;color:var(--mute)}
+.lmark{display:inline-grid;gap:2px;width:18px}
+.lmark i{display:block;height:3px;border-radius:2px;background:var(--tint)}
+.lmark i.on{background:var(--orange)}
+.req{background:var(--card);border-radius:10px;padding:12px;display:grid;gap:6px}
+.rqh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.prio{font-size:11px;font-weight:700;color:var(--cap)}
+.req p{font-size:13px}
+.req small{font-size:12px;color:var(--mute)}
+.chip.flag{background:light-dark(#f9e0de,#4a1d1a);color:var(--not)}
+details.more>summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--cap);list-style:none;padding:2px 0}
+details.more>summary::-webkit-details-marker{display:none}
+details.more[open]>summary{display:none}
+details.more>div{display:grid;gap:10px}
+.notes{display:grid;gap:10px;margin-top:28px}
+.note{display:grid;grid-template-columns:170px 150px minmax(0,1fr);gap:14px;align-items:center;border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+@media(max-width:760px){.note{grid-template-columns:minmax(0,1fr);gap:6px}}
+.kind{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--c)}
+.kind::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--c)}
+.k-dropped{--c:var(--not)}.k-mistranslated{--c:var(--div)}.k-ticket_only{--c:var(--out)}.k-beyond_ticket{--c:var(--partial)}.k-consistent{--c:var(--met)}.k-decided_otherwise{--c:var(--div)}
+.note .ids{font:600 12px var(--mono);color:var(--title)}
+.note p{font-size:13px}
+.blk{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--ink);font-weight:600}
+/* matrix */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.filters button{font-family:inherit;font-size:12px;font-weight:600;border:0;border-radius:99px;padding:7px 12px;background:var(--panel);color:var(--title);cursor:pointer;min-height:32px}
+.filters button[aria-pressed=true]{background:var(--navy);color:#fff}
+.mx{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden;font-size:13px}
+.mx th{background:var(--panel);color:var(--mute);font-size:12px;font-weight:700;text-align:left;padding:12px 16px}
+.mx td{padding:12px 16px;border-top:1px solid var(--rule);vertical-align:middle}
+.mx td.id{font:700 13px var(--mono);color:var(--title);white-space:nowrap}
+.mx td.rq{font:12px var(--mono);white-space:nowrap}
+.mx td.hs{white-space:nowrap}
+.mx tr.mv td{background:var(--panel2)}
+.mx tr.mv .ev{background:var(--card)}
+.mx tr[hidden]{display:none}
+.mx small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+@media(max-width:760px){.mx,.mx tbody{display:block;border:0}.mx thead{display:none}
+.mx tr{display:grid;grid-template-columns:auto 1fr auto;gap:8px 8px;border:1px solid var(--rule);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--card)}
+.mx tr.mv{border:2px solid var(--met);background:var(--panel2)}.mx tr.mv td{background:none}
+.mx td{display:block;border:0;padding:0}.mx td.id{grid-column:1}.mx td.rq{grid-column:2;color:var(--mute);align-self:center}.mx td.rq+td.rq{display:none}
+.mx td.st{grid-column:3;grid-row:1}.mx td.wk{grid-column:1/-1}.mx td.evs{grid-column:1/3}.mx td.hs{grid-column:3;justify-self:end}}
+/* evidence */
+.flow{margin-bottom:40px}
+.fhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.fhead h3{font-size:17px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+@media(max-width:600px){.thumbs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+.thumb{display:grid;gap:8px;background:none;border:0;padding:0;text-align:left;color:var(--ink);font:inherit;cursor:zoom-in}
+.thumb .im{position:relative;border:1px solid var(--rule);border-radius:10px;overflow:hidden;aspect-ratio:16/10;background:var(--off)}
+.thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.thumb .stub{position:absolute;top:8px;left:8px}
+.thumb .cap{display:flex;gap:6px;align-items:baseline;font-size:12px;line-height:1.35}
+.thumb .cap .ev{flex:none}
+.also,.ilist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px;align-items:start}
+.ilist{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+@media(max-width:600px){.also,.ilist{grid-template-columns:minmax(0,1fr)}}
+.vid{background:var(--panel);border-radius:10px;padding:12px;display:grid;gap:8px}
+.vid video{width:100%;border-radius:6px;background:#000;display:block}
+.vid p{font-size:13px;font-weight:700;color:var(--title)}
+.item{border-radius:10px;background:var(--deep);color:#eef3f8;padding:12px 14px}
+.item summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;min-height:28px}
+.item summary .ev{background:#1b3a58;color:var(--baby)}
+.item .code{font:700 11px var(--mono);padding:2px 6px;border-radius:4px;background:#1b3a58;color:#fff}
+.item .code.e4,.item .code.e5{background:#b3261e}
+.item .obs{color:var(--tint)}
+.item pre{background:#16304a;border-radius:6px;padding:8px 10px;margin-top:8px;max-height:360px;color:#dbe7f2}
+.item table{border-collapse:collapse;font:12px var(--mono);margin-top:8px}
+.item td,.item th{border-bottom:1px solid #28496a;padding:4px 8px;text-align:left}
+.item p{margin-top:8px;font-size:13px}
+.item a{color:var(--baby)}
+.stubnote{background:var(--warm);border-radius:10px;padding:14px;display:grid;gap:6px;font-size:13px}
+.stubnote b{color:var(--partial);font-size:12px}
+details.older{margin-top:16px;border:1px solid var(--rule);border-radius:10px}
+details.older>summary{cursor:pointer;padding:12px 14px;font-size:13px;font-weight:600;color:var(--cap);display:flex;gap:10px;flex-wrap:wrap}
+details.older>summary small{font-weight:400;color:var(--mute)}
+details.older>div{padding:0 14px 14px}
+/* findings and verdict */
+.fv{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+@media(max-width:900px){.fv{grid-template-columns:minmax(0,1fr)}}
+.finds{display:grid;gap:12px}
+.find{border:1.5px solid var(--partial);border-radius:12px;padding:16px;display:grid;gap:8px;background:var(--card)}
+.find.blocker{border-color:var(--not)}.find.nit,.find.question{border-color:var(--rule)}
+.find.closed{border:1px solid var(--rule);background:var(--panel)}
+.find.closed h4{color:var(--mute)}
+.fh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sev{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--partial)}
+.sev::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--orange)}
+.sev.blocker{color:var(--not)}.sev.blocker::before{background:var(--not)}
+.sev.nit,.sev.question{color:var(--out)}.sev.nit::before,.sev.question::before{background:var(--out)}
+.state{font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:var(--warm);color:var(--partial)}
+.state.fixed{background:var(--met);color:#fff}.state.wont_fix{background:var(--panel);color:var(--mute)}
+.find h4{margin:0;font-size:16px;font-weight:700}
+.find p{font-size:13px;color:var(--mute)}
+.cites{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.find.closed .ev,.find.closed .chip{background:var(--card)}
+.vcard{background:var(--navy);color:#fff;border-radius:14px;padding:20px;display:grid;gap:14px}
+.vcard .eyebrow{margin:0}
+.vcard .vd{font-size:24px;font-weight:700}
+.vcard p,.vcard li{font-size:13px;color:var(--baby)}
+.vcard ol{margin:0;padding-left:18px;display:grid;gap:4px}
+.vcard h4{margin:0;font-size:13px}
+.miss{background:#16304a;border-radius:10px;padding:12px;display:grid;gap:4px}
+.miss .mh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px}
+.miss .mh b{color:var(--orange)}.miss .mh span{color:var(--tint);font-family:var(--mono)}
+.miss p{color:#fff}
+.vcard .ev,.vcard .chip{background:#16304a;color:var(--baby)}
+/* plan */
+.pcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.pcol{border-radius:14px;padding:18px;background:var(--panel)}
+.pcol.ran{background:var(--panel2)}
+.pcol h3{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.pcol h3 svg{width:18px;height:18px}
+.pitem{border-top:1px solid var(--rule);padding:10px 0;display:grid;gap:3px}
+.pitem b{font-size:14px}
+.pitem p{font-size:13px;color:var(--mute)}
+.env{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start;gap:12px 28px;border:1px solid var(--rule);border-radius:12px;padding:16px;margin-top:20px}
+.env div{display:grid;gap:2px;font-size:13px;align-content:start;min-width:0;overflow-wrap:anywhere}
+.env b{font-size:11px;color:var(--mute)}
+/* success */
+.succ{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.gl{border:2px solid var(--c);border-radius:14px;padding:18px;display:grid;gap:10px;align-content:start;background:var(--card)}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gh b{font:700 14px var(--mono);color:var(--title)}
+.gl p{font-size:15px;line-height:1.45}
+footer{padding:28px max(5vw,20px) 60px;color:var(--mute);font-size:13px;border-top:1px solid var(--rule)}
+.empty{color:var(--mute);font-style:italic}
+.flash{animation:flash 1.6s ease-out}
+@keyframes flash{from{box-shadow:0 0 0 4px var(--orange)}to{box-shadow:0 0 0 4px transparent}}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+/* lightbox */
+#lb{position:fixed;inset:0;background:#0b1826f5;display:none;flex-direction:column;gap:14px;padding:20px 32px;z-index:20;color:#fff}
+#lb.on{display:flex}
+#lb .lbar,#lb .lfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#lb .lwhere{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#lb .lwhere b{font-size:16px}#lb .lwhere small{font-size:13px;color:var(--tint)}
+#lb .ctl{display:flex;gap:8px}
+#lb button{font-family:inherit;display:inline-grid;place-items:center;width:40px;height:40px;border:0;border-radius:8px;background:#1b3a58;color:#fff;cursor:pointer}
+#lb button svg{width:18px;height:18px}
+#lb .lmid{flex:1;display:flex;align-items:center;gap:16px;min-height:0}
+#lb .lmid>button{border-radius:50%;width:44px;height:44px;flex:none}
+#stage{flex:1;height:100%;overflow:auto;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+#stage.z{cursor:zoom-out;display:block}
+#stage img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+#stage.z img{max-width:none;max-height:none;width:calc(100% * var(--z,2))}
+#lb .obs{font-size:14px}
+#lb .citedby{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tint);flex-wrap:wrap}
+#lb .citedby .ev{background:#1b3a58;color:var(--baby)}
+@media(max-width:700px){#lb{padding:16px 14px}#lb .lmid>button,#lb .zoom{display:none}#lb .lbar{flex-wrap:nowrap}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="w" id="hdr"><div class="top"><span class="brand">Evidence run</span></div><p class="decision">Loading the evidence…</p></div></header>
+<nav class="scroll" aria-label="Sections"><div class="w navin"><a href="#runs">Runs</a><a href="#requirements">Requirements</a><a href="#matrix">Matrix</a><a href="#evidence">Evidence</a><a href="#verdict">Findings and verdict</a><a href="#plan">Test plan</a><a href="#success">What success looks like</a></div></nav>
+<main>
+<section class="band" id="runs"><div class="w" id="runs-body"></div></section>
+<section class="band" id="requirements"><div class="w" id="req-body"></div></section>
+<section class="band" id="matrix"><div class="w" id="mx-body"></div></section>
+<section class="band" id="evidence"><div class="w" id="ev-body"></div></section>
+<section class="band" id="verdict"><div class="w" id="verdict-body"></div></section>
+<section class="band" id="plan"><div class="w" id="plan-body"></div></section>
+<section class="band" id="success"><div class="w" id="succ-body"></div></section>
+</main>
+<footer id="foot"></footer>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Evidence viewer">
+<div class="lbar"><div class="lwhere" id="lwhere"></div><div class="ctl"><button class="zoom" id="zo" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button><button class="zoom" id="zi" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></button><button class="zoom" id="zf" aria-label="Fit to the window"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button id="lx" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>
+<div class="lmid"><button id="lp" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button><div id="stage"><img id="limg" alt=""></div><button id="ln" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></button></div>
+<div class="lfoot"><p class="obs" id="lobs"></p><div class="citedby" id="lcited"></div></div>
+</div>
+<script type="application/json" id="evidence-data">/*__EVIDENCE_JSON__*/</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+let D;
+try{D=JSON.parse($('evidence-data').textContent)}catch(e){D=null}
+const MARK='<svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><linearGradient id="mk" gradientUnits="userSpaceOnUse" x1="250" y1="0" x2="780" y2="0"><stop offset="0" stop-color="#FFC35A"/><stop offset="1" stop-color="#F2702A"/></linearGradient></defs><rect width="1024" height="1024" fill="#1E3D59"/><g stroke="url(#mk)" stroke-width="60" stroke-linecap="round"><line x1="257" y1="362" x2="727" y2="362" transform="rotate(-20 257 362)"/><line x1="257" y1="512" x2="727" y2="512"/><line x1="257" y1="662" x2="727" y2="662" transform="rotate(20 257 662)"/></g></svg>';
+if(!D||!D.run){$('hdr').innerHTML=`<div class="top"><span class="brand">${MARK}Evidence run</span></div><p class="decision">No evidence data in this page</p><h1>Render it with render.py page EV_DIR.</h1>`}
+else{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LABEL={met:'Met',partial:'Partial',not_met:'Not met',diverges:'Diverges',outside:'Outside the ticket',not_run:'Not run'};
+const OPEN=['partial','not_met','diverges','not_run'];
+const SEV={blocker:'Blocker',should:'Should',nit:'Nit',question:'Question'};
+const DEC={ready:'Ready',ready_with_fixes:'Ready with fixes',request_changes:'Request changes',blocked:'Blocked',cannot_verify:'Cannot verify'};
+const DCOL={ready:'var(--met)',ready_with_fixes:'var(--orange)',request_changes:'var(--not)',blocked:'var(--not)',cannot_verify:'var(--nr)'};
+const AUTH={real_signin:'Real sign-in',bypass:'Auth bypass',token_injected:'Token injected',none:'No sign-in'};
+const NOTE={mistranslated:'Mistranslated',dropped:'Dropped',ticket_only:'Ticket only',consistent:'Consistent',beyond_ticket:'Beyond the ticket',decided_otherwise:'Decided otherwise'};
+const NOTE_ORDER=['dropped','mistranslated','decided_otherwise','ticket_only','beyond_ticket','consistent'];
+const COL={met:'var(--met)',partial:'var(--partial)',not_met:'var(--not)',diverges:'var(--div)',outside:'var(--out)',not_run:'var(--nr)'};
+const WORDS=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'];
+const word=n=>WORDS[n]||String(n);
+const pill=s=>`<span class="pill ${esc(s)}">${esc(LABEL[s]||s)}</span>`;
+const run=D.run,env=run.env||{},runs=D.runs||[],cur=runs.length?runs[runs.length-1].n:1;
+const ev=D.evidence||[],mx=D.matrix||[],flows=D.flows||[],finds=D.findings||[];
+const EV={};ev.forEach(e=>EV[e.id]=e);
+const REQ={};(D.requirements||[]).forEach(r=>REQ[r.id]=r);
+const FLOW={};flows.forEach(f=>FLOW[f.id]=f);
+const evl=ids=>(ids||[]).length?`<span class="chips">${ids.map(i=>`<a class="ev" href="#${esc(i)}" data-ev="${esc(i)}">${esc(i)}</a>`).join('')}</span>`:'';
+const rid=ids=>(ids||[]).map(i=>`<span title="${esc(REQ[i]?.text||'')}">${esc(i)}</span>`).join(' ')||'—';
+const xref=(id,cls='')=>`<a class="chip ${cls}" href="#${esc(id)}" data-ev="${esc(id)}">${esc(id)}</a>`;
+const date=(s,time)=>{if(!s)return'';const d=new Date(s);return isNaN(d)?esc(s):esc(d.toLocaleString(undefined,time?{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:{day:'numeric',month:'short',year:'numeric'}))};
+const short=s=>esc(String(s||'').slice(0,7));
+const counts={};mx.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
+const openRows=mx.filter(r=>OPEN.includes(r.status)).length;
+const openFinds=finds.filter(f=>(f.status||'open')==='open');
+const blockers=openFinds.filter(f=>f.severity==='blocker').length;
+const last=h=>(h||[])[h.length-1];
+const changed=r=>{const h=r.history||[];return h.length>1&&!last(h).carried&&last(h).status!==h[h.length-2].status};
+const moved=mx.filter(changed);
+const head=(eyebrow,title,lede)=>`<div class="shead"><p class="eyebrow">${esc(eyebrow)}</p><h2>${esc(title)}</h2>${lede?`<p class="lede">${esc(lede)}</p>`:''}</div>`;
+/* What cites an evidence id: the lightbox's "Cited by" and nothing else reads this. */
+const CITED={};const cite=(id,by)=>(CITED[id]=CITED[id]||[]).includes(by)||CITED[id].push(by);
+mx.forEach(r=>(r.evidence||[]).forEach(e=>cite(e,r.id)));finds.forEach(f=>(f.evidence||[]).forEach(e=>cite(e,f.id)));(D.success||[]).forEach(s=>(s.evidence||[]).forEach(e=>cite(e,s.id)));(D.acceptance||[]).forEach(a=>(a.evidence||[]).forEach(e=>cite(e,a.id)));
+
+/* header */
+const V=D.verdict||{};
+const target=run.pr?`<a href="${esc(run.pr.url||'#')}">PR #${esc(run.pr.number)}</a> · `:(run.target==='worktree'?'working tree · ':'');
+const tickets=(run.tickets||[]);
+const kpis=[[mx.length,'rows traced'],[counts.met||0,'met'],[openRows,'rows open'],[openFinds.length,'findings open'],[ev.length,'evidence items','opt']];
+if(blockers)kpis.splice(3,0,[blockers,'blockers open','hot']);
+$('hdr').innerHTML=`<div class="top"><span class="brand">${MARK}Evidence run</span><span class="where">${target}${esc(run.repo)}${run.branch?' · '+esc(run.branch):''} @ ${short(run.head_sha)} · ${date(run.finished_at||run.started_at,true)}</span></div>
+<div class="hgrid"><div>
+${tickets.length?`<p class="ticket">${tickets.map(t=>`${t.url?`<a class="chip orange" href="${esc(t.url)}">${esc(t.key)}</a>`:`<span class="chip orange">${esc(t.key)}</span>`} ${esc(t.title||'')}`).join(' ')}</p>`:''}
+<p class="decision ${esc(V.decision)}">${esc(DEC[V.decision]||V.decision)}</p>
+<h1>${esc(V.headline)}</h1>
+${D.purpose?`<p class="purpose">${esc(D.purpose)}</p>`:''}
+</div>
+<div class="vc">
+<div class="kpis">${kpis.map(([v,l,c])=>`<div class="kpi ${c||''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+<div class="sbar" role="img" aria-label="Matrix rows by status">${Object.keys(LABEL).filter(k=>counts[k]).map(k=>`<span style="flex:${counts[k]};background:${COL[k]}" title="${LABEL[k]}: ${counts[k]}"></span>`).join('')}</div>
+<div class="legend">${Object.keys(LABEL).filter(k=>counts[k]).map(k=>`<span class="pill ${k}">${LABEL[k]} ${counts[k]}</span>`).join('')}</div>
+<p class="authline">Signed in: <span class="chip">${esc(AUTH[env.auth]||env.auth||'not stated')}</span>${(env.users||[]).length?' '+env.users.map(u=>esc(u.role)+(u.login?` (${esc(u.login)})`:'')).join(' · '):''}</p>
+</div></div>`;
+
+/* runs */
+const carriedNow=mx.filter(r=>last(r.history)?.carried).length;
+const latest=runs[runs.length-1]||{};
+const runFacts=(r,i)=>{const items=ev.filter(e=>(e.run||1)===r.n);const fl=[...new Set(items.map(e=>e.flow))].length;const ids=items.map(e=>+e.id.slice(2)).sort((a,b)=>a-b);
+ const atRun=mx.map(m=>(m.history||[]).find(h=>h.run===r.n)).filter(Boolean);const c={};atRun.forEach(h=>c[h.status]=(c[h.status]||0)+1);
+ const out=[`${fl} flow${fl===1?'':'s'} ${i?'re-driven':'driven'} · ${items.length} ${i?'new ':''}evidence items${ids.length?` (E-${ids[0]} to E-${ids[ids.length-1]})`:''}`];
+ out.push(r.scope==='full'?`${atRun.length} rows: ${Object.keys(LABEL).filter(k=>c[k]).map(k=>c[k]+' '+LABEL[k].toLowerCase()).join(', ')}`:`${(r.rerun?.matrix||[]).length} rows re-run, ${atRun.filter(h=>h.carried).length} carried`);
+ if(r.changed_files?.length)out.push(`${r.changed_files.length} file${r.changed_files.length===1?'':'s'} changed: ${r.changed_files.slice(0,3).join(', ')}${r.changed_files.length>3?'…':''}`);
+ return out};
+const rcard=(r,i)=>`<div class="rcard ${r.n===cur?'cur':''}"><div class="rhead"><span class="dot ${esc(r.n===cur?(V.decision==='ready'||V.decision==='ready_with_fixes'?'met':'not_met'):(r.verdict==='ready'||r.verdict==='ready_with_fixes'?'met':'not_met'))}"></span><b>Run ${esc(r.n)}</b><span class="chip white">${esc(r.scope==='full'?'Full':'Surgical')}</span><span class="sha">@ ${short(r.head_sha)}</span></div>
+${r.verdict?`<p class="rdec" style="--sw:${DCOL[r.verdict]||'var(--orange)'}">${esc(DEC[r.verdict]||r.verdict)}</p>`:''}${r.reason?`<p class="rwhy">${esc(r.reason)}${r.date?' · '+date(r.date):''}</p>`:''}<ul class="rfacts">${runFacts(r,i).map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`;
+const conn=(r)=>{const mv=mx.filter(m=>{const h=m.history||[];const a=h.find(x=>x.run===r.n-1),b=h.find(x=>x.run===r.n);return a&&b&&!b.carried&&a.status!==b.status});return `<div class="conn" aria-label="What moved">${mv.length?mv.map(m=>{const h=m.history;const a=h.find(x=>x.run===r.n-1),b=h.find(x=>x.run===r.n);return `<span>${esc(m.id)}  ${esc(LABEL[a.status])} → ${esc(LABEL[b.status])}</span>`}).join(''):'<span>no row moved</span>'}</div>`};
+const rerunFlows=(latest.rerun?.flows||[]).map(f=>FLOW[f]?.label||f);
+const lede=runs.length>1?`Run ${latest.n} drove ${rerunFlows.join(' and ')||'nothing'} again at ${short(latest.head_sha)}${latest.reason?': '+latest.reason:''}. ${carriedNow} row${carriedNow===1?' was':'s were'} carried, settled and untouched by the change.`:'One full run: every flow driven, every row judged.';
+$('runs-body').innerHTML=head('Runs',runs.length>1?`${word(runs.length)} runs. The last re-ran only what could have moved.`:'One run, everything driven',lede)+
+`<div class="strip">${runs.map((r,i)=>(i?conn(r):'')+rcard(r,i)).join('')}</div>${runs.length>1?`<p class="key"><span><span class="dot met"></span>driven in that run</span><span><span class="dot met carried"></span>carried: settled and untouched</span></p>`:''}`;
+
+/* requirements: three lanes, the mark's three lines */
+const byLayer=l=>(D.requirements||[]).filter(r=>r.layer===l);
+const lmark=a=>`<span class="lmark" aria-hidden="true">${[0,1,2].map(i=>`<i class="${i===a?'on':''}"></i>`).join('')}</span>`;
+const flagged=new Set((D.trace_notes||[]).filter(t=>t.kind==='dropped').flatMap(t=>t.requirements||[]));
+const srcs=rs=>[...new Set(rs.map(r=>r.source?.title||r.source?.kind).filter(Boolean))].join(' · ');
+const reqCard=r=>`<div class="req" id="req-${esc(r.id)}"><div class="rqh"><span class="chip ${flagged.has(r.id)?'flag':''}">${esc(r.id)}</span>${r.priority?`<span class="prio">${esc(r.priority)}</span>`:''}${r.source?.ref&&r.layer==='original'?`<small>${r.source.url?`<a href="${esc(r.source.url)}">${esc(r.source.ref)}</a>`:esc(r.source.ref)}</small>`:''}</div><p>${esc(r.text)}</p>${r.traces_to?.length?`<small>traces to ${rid(r.traces_to)}</small>`:''}${r.before?`<small>Before: ${esc(r.before)}</small>`:''}</div>`;
+const acCard=a=>`<div class="req" id="${esc(a.id)}"><div class="rqh"><span class="chip">${esc(a.id)}</span>${pill(a.status)}${evl(a.evidence)}</div><p>${esc(a.text)}</p>${a.note?`<small>${esc(a.note)}</small>`:''}${a.source?`<small>${esc(a.source)}</small>`:''}</div>`;
+const fold=(cards)=>cards.length>3?cards.slice(0,3).join('')+`<details class="more" open><summary>+ ${cards.length-3} more</summary><div>${cards.slice(3).join('')}</div></details>`:cards.join('');
+const orig=byLayer('original'),tick=byLayer('ticket'),work=byLayer('work'),acs=D.acceptance||[];
+const workCards=[...acs.map(acCard),...work.map(reqCard)];
+const lanes=[['Original',srcs(orig)||'no source recorded',orig.map(reqCard)],['Ticket',tickets.map(t=>t.key).join(' · ')||'no ticket',tick.map(reqCard)],['The work',`${run.branch?'branch':'change'} @ ${short(run.head_sha)}`,workCards]];
+const notes=[...(D.trace_notes||[])].sort((a,b)=>NOTE_ORDER.indexOf(a.kind)-NOTE_ORDER.indexOf(b.kind));
+$('req-body').innerHTML=head('Requirements','What was meant, what was asked, what was built','Three layers, traced by id. The notes say where the ticket lost or changed the spec, and where the change went beyond it.')+
+`<div class="lanes">${lanes.map(([t,s,cards],a)=>`<div class="lane"><div class="lhead">${lmark(a)}<h3>${t}</h3><small>${esc(s)}</small></div>${cards.length?fold(cards):'<p class="empty">None recorded.</p>'}</div>`).join('')}</div>
+<div class="notes"><h3>Trace notes</h3>${notes.length?notes.map(t=>`<div class="note"><span class="kind k-${esc(t.kind)}">${esc(NOTE[t.kind]||t.kind)}</span><span class="ids">${(t.requirements||[]).map(esc).join(' · ')}</span><p>${esc(t.text)}</p>${evl(t.evidence)}</div>`).join(''):'<p class="empty">No drift recorded.</p>'}</div>`;
+if(matchMedia('(max-width:760px)').matches)document.querySelectorAll('details.more').forEach(d=>d.open=false);
+
+/* matrix */
+const dots=r=>`<span class="dots">${(r.history||[]).map((h,i)=>`${i?'<span class="tie"></span>':''}<span class="dot ${esc(h.status)} ${h.carried?'carried':''}" title="Run ${esc(h.run)}: ${esc(LABEL[h.status]||h.status)}${h.carried?', carried':''}"></span>`).join('')}</span>${changed(r)?' <span class="moved">moved</span>':''}`;
+const multi=runs.length>1;
+$('mx-body').innerHTML=head('Matrix','Every requirement, its proof, and what moved',`One row per requirement: original ↔ ticket ↔ evidence.${multi?' The dots are the runs: filled was driven in that run, hollow was carried.':''}`)+
+`<div class="filters" role="group" aria-label="Show rows"><button data-f="all" aria-pressed="true">All ${mx.length}</button>${multi?`<button data-f="moved" aria-pressed="false">Moved in run ${esc(cur)} · ${moved.length}</button>`:''}<button data-f="open" aria-pressed="false">Open · ${openRows}</button></div>
+<table class="mx"><thead><tr><th>Row</th><th>Original</th><th>Ticket</th><th>What the change does</th><th>Evidence</th>${multi?`<th>Run ${runs.map(r=>r.n).join(' → ')}</th>`:''}<th>Status</th></tr></thead><tbody>
+${mx.map(r=>`<tr id="${esc(r.id)}" class="${changed(r)?'mv':''}" data-open="${OPEN.includes(r.status)}" data-moved="${changed(r)}"><td class="id">${esc(r.id)}</td><td class="rq">${rid(r.original)}</td><td class="rq">${rid(r.ticket)}</td><td class="wk">${esc(r.work)}${r.note?`<small>${esc(r.note)}</small>`:''}${r.blocked_by?`<small class="blk">Waits on ${esc(r.blocked_by)}</small>`:''}</td><td class="evs">${evl(r.evidence)}</td>${multi?`<td class="hs">${dots(r)}</td>`:''}<td class="st">${pill(r.status)}</td></tr>`).join('')}
+</tbody></table>`;
+document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));const f=b.dataset.f;document.querySelectorAll('.mx tbody tr').forEach(tr=>tr.hidden=f!=='all'&&tr.dataset[f]!=='true')});
+
+/* evidence */
+const shots=[];
+const STUB={};(env.stubs||[]).forEach(s=>STUB[s.id]=s);
+const stubIds=e=>Array.isArray(e.stub)?e.stub:(e.stub?[e.stub]:[]);
+const stubTag=e=>e.stubbed?stubIds(e).map(id=>`<span class="stub">${STUB[id]?.origin==='change'?'Fixture data':'Stubbed'} · ${esc(id)}</span>`).join(' ')||'<span class="stub">Stubbed</span>':'';
+const shotTag=e=>e.shot==='element'?' <span class="chip plain">close-up</span>':e.shot==='viewport'?' <span class="chip plain">visible area only</span>':'';
+const tile=e=>{shots.push(e);return `<button class="thumb" id="${esc(e.id)}" data-i="${shots.length-1}"><span class="im"><img loading="lazy" decoding="async" src="${esc(e.thumb||e.file)}" alt="${esc(e.caption)}">${stubTag(e)}</span><span class="cap"><span class="ev">${esc(e.id)}</span><span>${e.step?'Step '+esc(e.step)+' · ':''}${esc(e.caption)}</span></span></button>`};
+const pretty=v=>typeof v==='string'?v:JSON.stringify(v,null,2);
+const hdrs=h=>h?'\n'+Object.entries(h).map(([k,v])=>k+': '+v).join('\n'):'';
+const body=e=>{
+ if(e.kind==='http'){const h=e.http;return `<pre>${esc(h.method)} ${esc(h.url)}${esc(hdrs(h.request?.headers))}${h.request?.body!==undefined?'\n\n'+esc(pretty(h.request.body)):''}</pre><pre>HTTP ${esc(h.status)}${h.duration_ms!=null?' · '+esc(Math.round(h.duration_ms))+' ms':''}${esc(hdrs(h.response?.headers))}${h.response?.body!==undefined?'\n\n'+esc(pretty(h.response.body)):''}</pre>`}
+ if(e.kind==='db'){const d=e.db;let t='';if(d.columns&&d.rows)t=`<div style="overflow-x:auto"><table><thead><tr>${d.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;return `${d.query?`<pre>${esc(d.query)}</pre>`:''}${t}${d.before?`<p>Before</p><pre>${esc(d.before)}</pre>`:''}${d.after?`<p>After</p><pre>${esc(d.after)}</pre>`:''}`}
+ if(e.kind==='log')return `<pre>${esc(e.log.source?e.log.source+'\n':'')}${esc((e.log.lines||[]).join('\n'))}</pre>`;
+ if(e.kind==='cli'){const c=e.cli;return `<pre>$ ${esc(c.command)}${c.exit_code!=null?'\n# exit '+esc(c.exit_code):''}${c.stdout?'\n'+esc(c.stdout):''}${c.stderr?'\n'+esc(c.stderr):''}</pre>`}
+ if(e.kind==='file')return `<p><a href="${esc(e.file)}">${esc(e.file)}</a></p>`;
+ return '';
+};
+const ihead=e=>{const code=e.kind==='http'?`<span class="code e${String(e.http.status)[0]}">${esc(e.http.status)}</span>`:`<span class="code">${esc(e.kind)}</span>`;const what=e.kind==='http'?`<span class="mono">${esc(e.http.method)} ${esc(String(e.http.url).replace(/^https?:\/\/[^/]+/,''))}</span>`:esc(e.caption);return `<span class="ev">${esc(e.id)}</span>${code}${what}${e.kind==='http'&&e.caption&&!/→/.test(e.caption)?` <span class="obs">${esc(e.caption)}</span>`:''}${e.observed&&e.kind!=='http'?` <span class="obs">${esc(e.observed)}</span>`:''}${e.stubbed?' '+stubTag(e):''}${shotTag(e)}`};
+const item=e=>`<details class="item" id="${esc(e.id)}"><summary>${ihead(e)}</summary>${body(e)}</details>`;
+const vid=v=>`<div class="vid"><video id="${esc(v.id)}" controls preload="metadata" src="${esc(v.file)}"></video><p><span class="ev">${esc(v.id)}</span> ${esc(v.caption)}</p></div>`;
+const block=items=>{const vids=items.filter(e=>e.kind==='video'),pics=items.filter(e=>e.kind==='screenshot'),rest=items.filter(e=>e.kind!=='video'&&e.kind!=='screenshot');
+ return `${pics.length?`<div class="thumbs">${pics.map(tile).join('')}</div>`:''}${vids.length?`<div class="also">${vids.map(vid).join('')}</div>`:''}${rest.length?`<div class="ilist">${rest.map(item).join('')}</div>`:''}`};
+const span=items=>{const n=items.map(e=>+e.id.slice(2)).sort((a,b)=>a-b);return n.length?`E-${n[0]} to E-${n[n.length-1]}`:''};
+/* A flow driven in several runs shows its latest run first; earlier runs stay, folded, so every E-id a review cited still opens. */
+const flowHtml=(f,items)=>{
+ const latestRun=Math.max(1,...items.map(e=>e.run||1));
+ const now=items.filter(e=>(e.run||1)===latestRun);
+ const older=[...new Set(items.map(e=>e.run||1))].filter(r=>r!==latestRun).sort((a,b)=>b-a);
+ const rr=runs.find(r=>r.n===latestRun);
+ const cited=new Set(finds.flatMap(x=>x.evidence||[]));
+ return `<div class="flow" id="flow-${esc(f.id)}"><div class="fhead">${f.label?`<span class="chip dark">${esc(f.label)}</span>`:''}<h3>${esc(f.title)}</h3>${multi?`<span class="chip">run ${esc(latestRun)}${rr?' · '+short(rr.head_sha):''}</span>`:''}<span class="chip plain">${esc(f.mode||'')}${f.actor?' · '+esc(f.actor):''}</span>${(f.touches||[]).length?`<span class="chip plain">touches ${esc(f.touches.join(', '))}</span>`:''}</div>
+ ${f.note?`<p class="lede" style="margin:-6px 0 14px;font-size:14px">${esc(f.note)}</p>`:''}
+ ${block(now)}
+ ${(f.stubs||[]).filter(s=>STUB[s]).map(s=>`<div class="stubnote" style="margin-top:12px"><b>${esc(s)} · stub</b><span><b style="color:inherit;font-size:13px">${esc(STUB[s].what)}.</b> ${esc(STUB[s].why)}</span></div>`).join('')}
+ ${older.map(r=>{const it=items.filter(e=>(e.run||1)===r);const key=it.find(e=>cited.has(e.id));const ro=runs.find(x=>x.n===r);return `<details class="older"><summary>▸ Run ${esc(r)}${ro?' at '+short(ro.head_sha):''} · ${it.length} items (${span(it)})${key?`<small>includes ${esc(key.id)}: ${esc(key.caption)}</small>`:''}</summary><div>${block(it)}</div></details>`}).join('')}</div>`};
+const loose=ev.filter(e=>!e.flow||!FLOW[e.flow]);
+const flowOrder=[...flows].sort((a,b)=>Math.max(0,...ev.filter(e=>e.flow===b.id).map(e=>e.run||1))-Math.max(0,...ev.filter(e=>e.flow===a.id).map(e=>e.run||1)));
+$('ev-body').innerHTML=head('Evidence','What the run saw, flow by flow',`${multi?'Newest run first. ':''}Every item has an id that a review can cite; select a screenshot to open it full size, and add #E-3 to the address to open E-3.`)+
+flowOrder.map(f=>flowHtml(f,ev.filter(e=>e.flow===f.id))).join('')+(loose.length?flowHtml({id:'other',title:'Other evidence',mode:''},loose):'');
+
+/* findings and verdict */
+const fixed=finds.filter(f=>f.status==='fixed').length;
+const fstate={open:'Open',fixed:`Fixed${multi?' in run '+cur:''}`,wont_fix:"Won't fix"};
+const findOrder=[...finds].sort((a,b)=>((a.status||'open')!=='open')-((b.status||'open')!=='open'));
+const ftitle=finds.length?`${word(openFinds.length)} open${fixed?`, ${word(fixed).toLowerCase()} fixed`:''}. Each cites its proof.`:'No findings';
+$('verdict-body').innerHTML=head('Findings · verdict',ftitle)+`<div class="fv"><div class="finds">${findOrder.length?findOrder.map(f=>{const st=f.status||'open';return `<div class="find ${esc(f.severity)} ${st!=='open'?'closed':''}" id="${esc(f.id)}"><div class="fh"><span class="chip ${st==='open'?'dark':'white'}">${esc(f.id)}</span><span class="sev ${esc(f.severity)}">${esc(SEV[f.severity]||f.severity)}</span><span class="state ${esc(st)}">${esc(fstate[st]||st)}</span></div><h4>${esc(f.title)}</h4>${f.text?`<p>${esc(f.text)}</p>`:''}<div class="cites">${(f.evidence||[]).length?'Proof '+evl(f.evidence):''}${(f.matrix||[]).length?' · row '+f.matrix.map(m=>xref(m,'plain')).join(' '):''}</div></div>`}).join(''):'<p class="empty">No findings.</p>'}</div>
+<aside class="vcard"><p class="eyebrow">Verdict</p><p class="vd">${esc(DEC[V.decision]||V.decision)}</p>${V.summary?`<p>${esc(V.summary)}</p>`:''}${(V.reasons||[]).length?`<ol>${V.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ol>`:''}
+${(V.split||[]).length?`<h4>Suggested split</h4><ol>${V.split.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}
+<h4>What is missing</h4>${(V.missing||[]).length?V.missing.map(m=>`<div class="miss"><p class="mh"><b>${esc(String(m.weight||'').replace(/^./,c=>c.toUpperCase()))}</b><span>${[...(m.evidence||[]),...(m.matrix||[])].map(esc).join(' · ')||'not run'}</span></p><p>${esc(m.text)}</p></div>`).join(''):'<p>Nothing missing.</p>'}
+${(V.missing||[]).some(m=>m.evidence?.length)?`<p>A review cites these as <span class="chip">see ${esc(V.missing.find(m=>m.evidence?.length).evidence[0])}</span></p>`:''}</aside></div>`;
+
+/* plan */
+const P=D.plan||{};
+const ICON={ran:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',not:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 15.5 7-7"/></svg>'};
+const pcol=(cls,icon,t,items,a,b)=>`<div class="pcol ${cls}"><h3>${icon}${esc(t)}</h3>${items.length?items.map(r=>`<div class="pitem"><b>${esc(r[a])}</b><p>${esc(r[b])}</p>${r.evidence?.length?evl(r.evidence):''}</div>`).join(''):'<p class="empty">Nothing.</p>'}</div>`;
+const envRows=[['Stack',esc(env.stack)+((env.urls||[]).length?' · '+env.urls.map(u=>`<code>${esc(u)}</code>`).join(' '):'')],['Driver',esc(env.driver)],['Signed in',`${esc(AUTH[env.auth]||env.auth||'')}${env.auth_note?' · '+esc(env.auth_note):''}`],['Data',esc(env.data)],...(env.dependencies||[]).map(d=>[`Runs against`,`${esc(d.name)}${d.ref?' <code>'+esc(d.ref)+'</code>':''}${d.brought_forward?' · <b>brought forward for this run</b>':''}${d.note?' · '+esc(d.note):''}`]),
+...(env.capture?[[`Left out`,(()=>{const c=env.capture,learned=c.learned_hosts||[],own=(c.excluded_hosts||[]).filter(h=>!learned.includes(h));return `${esc(c.excluded_sign_in||0)} sign-in request(s), never captured${own.length?' (on '+own.map(esc).join(', ')+')':''}${learned.length?` · ${c.learned_host_requests!=null?esc(c.learned_host_requests)+' more request(s): ':''}everything from `+learned.map(esc).join(', ')+' after its sign-in':''} · ${esc(c.ignored_dev_tools||0)} dev-tool request(s) skipped as noise${c.passes>1?' · over '+esc(c.passes)+' passes':''}`})()]]:[]),
+...(env.stubs||[]).map(s=>{const rn=(s.run_notes||[]).slice().sort((a,b)=>a.run-b.run).pop();return [`Stub ${s.id}${s.origin==='change'?' · ships with the change':''}`,`${esc(s.what)}${rn?` · <b>run ${esc(rn.run)}:</b> ${esc(rn.note)}`:''}${(s.flows||[]).length?' · '+s.flows.map(f=>esc(FLOW[f]?.label||f)).join(', '):''}`]})].filter(([,v])=>v);
+$('plan-body').innerHTML=head('Test plan','What ran, what did not, and why')+`<div class="pcols">${pcol('ran',ICON.ran,'Ran',P.ran||[],'item','detail')}${pcol('',ICON.not,'Not run',P.not_run||[],'item','why')}${(P.workarounds||[]).length?pcol('',ICON.not,'Local workarounds',P.workarounds,'what','why'):''}</div>
+<div class="env">${envRows.map(([k,v])=>`<div><b>${esc(k)}</b><span>${v}</span></div>`).join('')}</div>`;
+
+/* success */
+const S=D.success||[];
+$('succ-body').innerHTML=head('What success looks like',S.length?`${word(S.length)} line${S.length===1?'':'s'} that say it is done`:'Not stated','Written before the run, judged after it.')+(S.length?`<div class="succ">${S.map(s=>`<div class="gl ${esc(s.status)}" id="${esc(s.id)}" style="--c:${COL[s.status]||'var(--rule)'}"><div class="gh"><b>${esc(s.id)}</b>${s.status?pill(s.status):''}</div><p>${esc(s.text)}</p>${evl(s.evidence)}</div>`).join('')}</div>`:'');
+
+$('foot').innerHTML=`Generated by the evidence-run skill${run.generated_by?.version?' v'+esc(run.generated_by.version):''} from <a href="evidence.json">evidence.json</a> (${esc(D.schema)}). ${run.finished_at?'Finished '+date(run.finished_at,true)+'. ':''}Nothing in this run was pushed, commented, approved or merged; data is local seed or fixture data.`;
+
+/* lightbox */
+const lb=$('lb'),img=$('limg'),stage=$('stage');
+let at=0,z=1,lastFocus=null;
+const zoom=v=>{z=Math.max(1,Math.min(4,v));stage.classList.toggle('z',z>1);stage.style.setProperty('--z',z)};
+const show=i=>{at=(i+shots.length)%shots.length;const s=shots[at];img.src=s.file;img.alt=s.caption;
+ const steps=shots.filter(x=>x.flow===s.flow&&x.run===s.run).length;const f=FLOW[s.flow];
+ $('lwhere').innerHTML=`<span class="chip orange">${esc(s.id)}</span><b>${esc(s.caption)}</b><small>${f?esc(f.label||f.title)+' · ':''}${s.step?`step ${esc(s.step)} of ${steps} · `:''}run ${esc(s.run||1)}${s.stubbed?' · stubbed':''}</small>`;
+ $('lobs').textContent=s.observed?'Observed: '+s.observed:'';
+ $('lcited').innerHTML=(CITED[s.id]||[]).length?'Cited by '+CITED[s.id].map(c=>`<a class="ev" href="#${esc(c)}" data-ev="${esc(c)}">${esc(c)}</a>`).join(''):'';
+ zoom(1);stage.scrollTo(0,0)};
+const open=i=>{show(i);lb.classList.add('on');$('lx').focus()};
+const close=()=>{lb.classList.remove('on');img.removeAttribute('src');lastFocus?.focus()};
+const goto=id=>{const el=document.getElementById(id);if(!el)return;const e=EV[id];if(e&&e.kind==='screenshot'){const fo=el.closest('details.older');if(fo)fo.open=true;lastFocus=el;open(+el.dataset.i);return}
+ if(lb.classList.contains('on'))close();
+ document.querySelectorAll('.filters button[data-f=all]').forEach(b=>b.click());
+ const fold=el.closest('details.older,details.more');if(fold)fold.open=true;if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView({block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')};
+document.addEventListener('click',e=>{const t=e.target.closest('.thumb');if(t){lastFocus=t;open(+t.dataset.i);return}const a=e.target.closest('a[data-ev]');if(a){e.preventDefault();history.replaceState(null,'','#'+a.dataset.ev);goto(a.dataset.ev)}});
+$('lx').onclick=close;$('lp').onclick=()=>show(at-1);$('ln').onclick=()=>show(at+1);
+$('zi').onclick=()=>zoom(z+.5);$('zo').onclick=()=>zoom(z-.5);$('zf').onclick=()=>zoom(1);
+img.addEventListener('click',()=>zoom(z>1?1:2));
+let sx=null;stage.addEventListener('touchstart',e=>{sx=e.touches.length===1&&z===1?e.touches[0].clientX:null},{passive:true});stage.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>50)show(at+(dx<0?1:-1));sx=null});
+document.addEventListener('keydown',e=>{if(!lb.classList.contains('on'))return;if(e.key==='Escape')close();else if(e.key==='ArrowRight')show(at+1);else if(e.key==='ArrowLeft')show(at-1);else if(e.key==='+'||e.key==='=')zoom(z+.5);else if(e.key==='-')zoom(z-.5)});
+const fromHash=()=>{const h=decodeURIComponent(location.hash.slice(1));if(/^(E-\d+|M-\d+|F\d+|G-\d+|AC-\d+)$/.test(h))goto(h)};
+window.addEventListener('hashchange',fromHash);fromHash();
+}
+}
+</script>
+</body>
+</html>

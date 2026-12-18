@@ -13,6 +13,30 @@ refuses to build when they disagree.
 
 ### Added
 
+- **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
+  for FUE-2009" drives the change end to end, and traces every requirement through the original
+  source, the ticket and the work. It publishes one page with a verdict, and the page is
+  rendered from a versioned JSON contract (`evidence-run/v1`, with a JSON Schema). It covers:
+  - **Modes:** UI through headless Playwright, API as request and response with the rows and
+    logs it wrote, and CLI and data jobs as input, command and output.
+  - **Tools:** a capture harness, `render.py`, `evidence_lint.py` (references, traceability,
+    verdict consistency, and secrets: an unredacted bearer token fails it), and `rerun.py`.
+  - **Secrets never reach the evidence.** The harness does not capture sign-in traffic, and
+    redacts credential headers, secret fields in JSON and form bodies, URL secrets and OAuth
+    codes in the rest. The linter and renderer check again, inside bodies kept as text too.
+    Found by the first live run, on a real sign-in.
+  - **Fixtures are declared, not counted.** A stub with `origin: "change"` marks fixtures the
+    change ships; a requirement met on stubbed evidence alone must say why. A row waiting on
+    another ticket carries `blocked_by`, and the decision rules say how it bears on the verdict.
+  - **The harness:** close-ups, `waitFor` before a capture, an honest `shot` scope for apps that
+    scroll inside a container, a viewport and sign-in state per flow, sign-in once in memory,
+    and `launchOptions` / `contextOptions` for local certificates and browsers.
+  - **Re-runs after fixes are surgical.** Only the open rows and the flows the new commits
+    touched run again, and the page shows run 1 → run 2.
+  - **One Deverge-branded template for every run.** Its layout follows the Pencil design
+    `qa-skill-artifact.pen`, at desktop and 400px. The three lines of the Deverge mark become the
+    three requirement lanes, and one dot per run, hollow where a row was carried, runs from the
+    run strip into the matrix.
 - **`goal-forge` ships with the plugin.** It turns prose, notes, a ticket or a long
   conversation into a `/goal` stop-condition that Claude Code's evaluator can rule on, plus
   the briefing to send before it. It also diagnoses a goal that spun, hit the block cap, or
@@ -27,6 +51,16 @@ refuses to build when they disagree.
   - **Locus PRD:** a goal for work with a Locus PRD points at the PRD rather than writing a
     `GOAL-BRIEF.md` into the repo.
   - **Re-checking after an upgrade** now means re-reading the docs.
+
+### Changed
+
+- **review-craft has an evidence layer.** When a change can be exercised, a review carries an
+  evidence run after the understanding and before the lenses (`understand.md`, "Then exercise
+  it"). Its unmet rows become candidate findings, and a finding cites its proof as `E-14`,
+  linked (`house-style.md`, "Cite the evidence by id"). `review_lint.py --evidence` fails a
+  review that cites an id the run does not hold. The dispatcher's review worker runs it at step 8.
+  A finding whose proof is a screenshot carries the image into the review under its prose,
+  because the evidence page is private to the reviewer.
 
 ## [0.5.27] — 2026-11-30
 

@@ -508,5 +508,32 @@ import json
 threads = json.load(open('$work/fix/comments.json'))
 print(len(set([(t['path'], t['line']) for t in threads])), 'key for', len(threads), 'threads')")" "1 key for 2 threads"
 
+echo "Evidence ids the review cites (evidence-run)"
+cat > "$work/cited.md" <<'EOF2'
+**1 Should · 1 open.** Deleting the last Draft answers 503 and rolls back.
+
+**Method** · read the diff · evidence run · request changes · 8 of 17 rows met · **0 suppressed** · **1 area not reviewed** — Suppressed: none.
+
+### Problem fit
+Right shape.
+
+### Should · F1 · deleting the last Draft answers 503
+
+**in diff** · `Open — needs a decision`
+
+Portal 404s the transition route, so the delete rolls back ([E-14](https://claude.ai/artifact/x#E-14)). E-15 shows the log line.
+EOF2
+printf '{"schema":"evidence-run/v1","evidence":[{"id":"E-14"},{"id":"E-15"}]}' > "$work/ev.json"
+printf '{"schema":"evidence-run/v1","evidence":[{"id":"E-14"}]}' > "$work/ev-short.json"
+fixture "[$(review 5 principal "$work/cited.md")]" '[]'
+ok "without --evidence no evidence check runs"  "$( run >/dev/null; ran evidence.resolves)" no
+run --evidence "$work/ev.json" >/dev/null
+ok "every cited id in the run resolves"         "$(rule evidence.resolves)" no
+ok "an id cited without its link warns"         "$(rule evidence.linked)" yes
+ok "and it is a WARN, not a FAIL"               "$(grep -c '^FAIL  evidence.linked' "$work/out" || true)" 0
+ok "an id the run does not hold fails"          "$(run --evidence "$work/ev-short.json")" 1
+ok "and names the id"                           "$(says 'unknown: E-15')" yes
+ok "an unreadable evidence file exits 2"        "$(run --evidence "$work/missing.json")" 2
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

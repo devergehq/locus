@@ -342,6 +342,56 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
             "skills/drafting-desk/SKILL.md".into(),
             include_str!("../../../skills/drafting-desk/SKILL.md"),
         ),
+        // Evidence run - agentic QA: drive the change, trace its requirements, render one
+        // page from one versioned JSON contract.
+        (
+            "skills/evidence-run/SKILL.md".into(),
+            include_str!("../../../skills/evidence-run/SKILL.md"),
+        ),
+        (
+            "skills/evidence-run/method.md".into(),
+            include_str!("../../../skills/evidence-run/method.md"),
+        ),
+        (
+            "skills/evidence-run/contract.md".into(),
+            include_str!("../../../skills/evidence-run/contract.md"),
+        ),
+        (
+            "skills/evidence-run/schema/evidence-run.v1.schema.json".into(),
+            include_str!("../../../skills/evidence-run/schema/evidence-run.v1.schema.json"),
+        ),
+        (
+            "skills/evidence-run/evidence_common.py".into(),
+            include_str!("../../../skills/evidence-run/evidence_common.py"),
+        ),
+        (
+            "skills/evidence-run/evidence_lint.py".into(),
+            include_str!("../../../skills/evidence-run/evidence_lint.py"),
+        ),
+        (
+            "skills/evidence-run/render.py".into(),
+            include_str!("../../../skills/evidence-run/render.py"),
+        ),
+        (
+            "skills/evidence-run/rerun.py".into(),
+            include_str!("../../../skills/evidence-run/rerun.py"),
+        ),
+        (
+            "skills/evidence-run/harness/capture.mjs".into(),
+            include_str!("../../../skills/evidence-run/harness/capture.mjs"),
+        ),
+        (
+            "skills/evidence-run/template/index.html".into(),
+            include_str!("../../../skills/evidence-run/template/index.html"),
+        ),
+        (
+            "skills/evidence-run/examples/synthetic.evidence.json".into(),
+            include_str!("../../../skills/evidence-run/examples/synthetic.evidence.json"),
+        ),
+        (
+            "skills/evidence-run/examples/synthetic.run-1.evidence.json".into(),
+            include_str!("../../../skills/evidence-run/examples/synthetic.run-1.evidence.json"),
+        ),
         // Goal forge - distils prose into a `/goal` stop-condition that Claude
         // Code's evaluator can rule on from the transcript alone.
         (
@@ -585,7 +635,11 @@ mod drift_tests {
                     // the dispatcher skill reads `config.example.json` from its
                     // own directory, so an unbundled one means `init` cannot
                     // run — and the narrower filter would have passed.
-                    .is_some_and(|x| matches!(x, "md" | "py" | "sh" | "json"))
+                    //
+                    // `html` and `mjs` joined for evidence-run: render.py reads its page
+                    // template from its own directory, and the agent copies the Playwright
+                    // harness out of it, so neither may be missing from an install.
+                    .is_some_and(|x| matches!(x, "md" | "py" | "sh" | "json" | "html" | "mjs"))
                 {
                     let rel = path
                         .strip_prefix(&root)

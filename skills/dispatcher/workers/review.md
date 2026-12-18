@@ -90,6 +90,13 @@ are written to, the blind pass's brief, and a worked example. Read it before you
 8. **Run things instead of reading about them:** the tests the change touches (the repo's
    CLAUDE.md says how), static analysis and the formatter on the changed files. Write a
    throwaway test (not committed) when you suspect a hole.
+   **And exercise the change itself** when it can be: invoke the `evidence-run` skill against the
+   PR's head (`understand.md`, "Then exercise it", says when to reuse, re-run or start a run).
+   It drives the app from a scratch directory, never pushes or comments, and publishes a private
+   page. Its unmet and diverging rows are candidate findings for step 10; cite its items by id
+   in the draft, and run `review_lint.py --evidence` at step 13. If a permission rule stops a
+   step of the run (a credential, another session's database), stop and tell your principal;
+   never route around it.
 9. **Get a second lens on the code, blind.** Dispatch an independent reviewer (see "Independent
    help") with different traits. Give it the ticket and the diff, but not your findings. Merge its
    findings with yours, and mark where you disagree rather than smoothing it over. This is a second
