@@ -103,8 +103,12 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    **Hand the run to Review Desk** once its page is rendered and linted, so the review shows it
    in Overview, Understanding and Findings, and its screenshots reach the posted review:
    `review-desk evidence put --review <id> --file $EV/site/evidence.json` (the rendered
-   `site/` copy: redacted, with thumbnails). It is refused when the run's head is not the round's
-   head, so put a re-run after every push you re-review. Then each finding that rests on the
+   `site/` copy: redacted, with thumbnails; `--artifact` and `--dir` default to the run's
+   `run.artifact_url` and the file's folder). It is refused when the run's head is not the round's
+   head, so put a re-run after every push you re-review. **Probe first:** `review-desk evidence
+   put --help`. A `review-desk` that is not on PATH, or one with no `evidence` command (older than
+   DEV-1549), is not a reason to stop the review: say so loudly in your report, cite the run's ids
+   and page in the draft text as before, and carry on. Then each finding that rests on the
    run cites its items: `finding add --evidence E-12` (repeatable), and a finding that restates
    one of the run's own findings says so in its claim (`run F-3`). Screenshots are committed to
    the repository's `pr-assets` branch only when your principal signs off; you never push them.
