@@ -214,6 +214,19 @@ async function withExpanded(page, selector, fn) {
   }
 }
 
+// Thrown when a UI flow cannot get a browser. `noDriver: true` lets a driver catch it and move
+// the flow's rows to plan.not_run with `why` = the message, instead of trying again.
+export class NoDriver extends Error {
+  constructor(what, cause) {
+    super(`No browser to drive: ${what}. Ask the human once whether to install one into the `
+      + 'scratch directory (npm i playwright && npx playwright install chromium); never globally, never in '
+      + 'the repository. If they decline, or it fails, do not retry: list this flow\'s rows under '
+      + `plan.not_run with this reason, and run the API, CLI and data flows. (${cause?.message?.split('\n')[0] ?? ''})`);
+    this.name = 'NoDriver';
+    this.noDriver = true;
+  }
+}
+
 export async function openRun({
   outDir,
   baseURL,
@@ -221,6 +234,7 @@ export async function openRun({
   run = 1,
   startId,
   headless = true,
+  video = true,
   storageState,
   launchOptions = {},
   contextOptions = {},
@@ -272,10 +286,21 @@ export async function openRun({
   const newId = () => `E-${nextId++}`;
 
   let browser;
+  // No browser is not a bug to work around. Say plainly what is missing and what to do, once,
+  // so the run records it instead of retrying: API, CLI and data flows still run without one.
   const ensureBrowser = async () => {
     if (!browser) {
-      const { chromium } = await import('playwright');
-      browser = await chromium.launch({ headless, ...launchOptions });
+      let chromium;
+      try {
+        ({ chromium } = await import('playwright'));
+      } catch (e) {
+        throw new NoDriver('the playwright package is not installed in the scratch directory', e);
+      }
+      try {
+        browser = await chromium.launch({ headless, ...launchOptions });
+      } catch (e) {
+        throw new NoDriver('Playwright could not start a browser (none installed, or blocked)', e);
+      }
     }
     return browser;
   };
@@ -314,7 +339,7 @@ export async function openRun({
       context = await b.newContext({
         baseURL, viewport: vp, storageState: flowState ?? storageState,
         ...contextOptions, ...flowContext,
-        recordVideo: { dir: path.join(outDir, 'video/.tmp'), size: vp },
+        ...(video && { recordVideo: { dir: path.join(outDir, 'video/.tmp'), size: vp } }),
       });
       page = await context.newPage();
       const capture = async (res) => {

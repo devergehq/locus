@@ -76,8 +76,11 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    whether it is correct. A patch on a symptom, a schema that will need changing again, or a
    workaround for something fixable upstream is a finding, and it belongs in **Problem fit** at the
    top, not as a nit at the bottom.
-6. **Check it, then show your principal, short.** Write the understanding out as the brief
-   document and run `python3 ~/.locus/skills/review-craft/brief_lint.py brief.json`; it must pass
+6. **Check it, then show your principal, short.** Your principal is whoever dispatched you: the
+   Dispatcher, or, when there is none, the session your prompt's `reply_to` names. The linters
+   below live under `LOCUS_SKILLS=${LOCUS_SKILLS:-${CLAUDE_PLUGIN_ROOT:-$HOME/.locus}/skills}`;
+   a brief that hands you a preview copy sets it. Write the understanding out as the brief
+   document and run `python3 $LOCUS_SKILLS/review-craft/brief_lint.py brief.json`; it must pass
    before you show anything. **It needs no Review Desk** — with Review Desk absent, write the
    document anyway and lint it, because it is the only mechanical check the understanding gets and
    it costs one file. Then: the headline, the flows, the numbered problems with their
@@ -94,16 +97,34 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    PR's head (`understand.md`, "Then exercise it", says when to reuse, re-run or start a run).
    It drives the app from a scratch directory, never pushes or comments, and publishes a private
    page. Its unmet and diverging rows are candidate findings for step 10; cite its items by id
-   in the draft, and run `review_lint.py --evidence` at step 13. If a permission rule stops a
-   step of the run (a credential, another session's database), stop and tell your principal;
-   never route around it.
+   in the draft, and run `review_lint.py --evidence` at step 13.
+   **Two kinds of obstacle, two answers.** A permission rule that stops a step (a credential,
+   another session's database, a production host) means stop and tell your principal; never route
+   around it. A tool that is missing or refused (no browser, an install declined, no recording)
+   is not a stop: the run records those rows under `plan.not_run` with the reason, runs what it
+   can, and you carry the gap into **Not verified**. Never retry around it.
+   **Hand the run to Review Desk** once its page is rendered and linted, so the review shows it
+   in Overview, Understanding and Findings, and its screenshots reach the posted review:
+   `review-desk evidence put --review <id> --file $EV/site/evidence.json` (the rendered
+   `site/` copy: redacted, with thumbnails; `--artifact` and `--dir` default to the run's
+   `run.artifact_url` and the file's folder). It is refused when the run's head is not the round's
+   head, so put a re-run after every push you re-review. **Probe first:** `review-desk evidence
+   put --help`. A `review-desk` that is not on PATH, or one with no `evidence` command (older than
+   DEV-1549), is not a reason to stop the review: say so loudly in your report, cite the run's ids
+   and page in the draft text as before, and carry on. Then each finding that rests on the
+   run cites its items: `finding add --evidence E-12` (repeatable), and a finding that restates
+   one of the run's own findings says so in its claim (`run F-3`). Screenshots are committed to
+   the repository's `pr-assets` branch only when your principal signs off; you never push them.
+   Where a repository files them by ticket (`pr-assets/<ticket>/`) rather than `pr-<n>/`, say so
+   to your principal if `review-desk repo pr-assets --repo <owner/repo>` does not already show
+   it: setting it is theirs.
 9. **Get a second lens on the code, blind.** Dispatch an independent reviewer (see "Independent
    help") with different traits. Give it the ticket and the diff, but not your findings. Merge its
    findings with yours, and mark where you disagree rather than smoothing it over. This is a second
    session and a different job from step 3's: that one never sees the diff, this one starts from it.
 10. **Only then** — not before, so it doesn't anchor you — run through the `review-craft` skill's
     lenses and add anything they surface.
-11. **Lint the description you were given.** `python3 ~/.locus/skills/review-craft/pr_lint.py
+11. **Lint the description you were given.** `python3 $LOCUS_SKILLS/review-craft/pr_lint.py
     --repo OWNER/REPO --pr <n>`. A description wildly over its budget for the diff is a
     `correction`-tagged finding, not a nit: where the repo squash-merges with `PR_BODY` it becomes
     a permanent commit message, and the supporting detail belongs in a `## Working notes` comment instead. Say
@@ -407,7 +428,9 @@ on every review.
   Only the first refusal is reported, so this is not a thing you fix once. A problem step 5
   reveals takes the next free number.
 
-**Write 2 is linted before it is sent.** `python3 ~/.locus/skills/review-craft/brief_lint.py
+**Every write is linted before it is sent, write 1 included**, so a fault does not wait a write
+to surface. `brief put` also needs `chosen` on every option: `true` on the one taken, `false` on
+the rest. **Write 2 is linted before it is sent.** `python3 $LOCUS_SKILLS/review-craft/brief_lint.py
 brief.json` on the document you are about to send, and fix what it names: it is this brief's
 only mechanical check on the understanding, it reads a file rather than the store, and
 `review-craft`'s rule is that a brief is not finished until it passes. `--review <id>` lints the
@@ -1137,7 +1160,7 @@ draft approved, and never because a ticket was asked for.
      principal's to choose, as `decompose.md` says of sub-issues.
    - A line naming where it came from: the pull request, the review's dashboard link, and
      `Created by agent:<KEY>/review`.
-   - `python3 ~/.locus/skills/issue-craft/issue_lint.py --key <NEW-ID>` on the **saved** issue,
+   - `python3 $LOCUS_SKILLS/issue-craft/issue_lint.py --key <NEW-ID>` on the **saved** issue,
      then fix what it names. An unpaired fold swallows the rest of a ticket and the write still
      returns success. The path is written out for the reason the brief's linter has its written
      out: your working directory is the repository under review, and a bare filename exits 2

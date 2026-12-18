@@ -204,6 +204,7 @@ requirements layer, after the understanding is shown and before the lenses:
 | one at an older head | `rerun.py plan`, then the surgical re-run it names |
 | none | a full evidence run against the head |
 | a change nothing can exercise (docs, a type-only refactor, CI config) | none, and say so in **Not verified** |
+| a change that can be exercised, but not here (no browser, an install declined, no fixture account) | run what can run; every row it could not reach goes under **Not verified** with the reason, and the review says what a re-run needs. Never retry around a refusal |
 
 What it gives the review:
 

@@ -13,6 +13,16 @@ refuses to build when they disagree.
 
 ### Added
 
+- **A review hands its evidence run to Review Desk** (DEV-1556). The dispatcher's review worker
+  puts the rendered run into Review Desk (`review-desk evidence put`) and each finding cites its
+  items (`finding add --evidence E-12`, and `run F-3` when it restates one of the run's own), so
+  Overview, Understanding, Findings and the posted review show the proof. Screenshots reach the
+  `pr-assets` branch only at the principal's sign-off.
+- **An evidence run never forces its way to a tool.** Nothing is installed globally, into the
+  repository, or without asking once. A missing or refused browser, recording or fixture account
+  is recorded under `plan.not_run` with the reason, the rest of the run carries on, and the review
+  lists the gap under Not verified for a re-run. The harness throws `NoDriver` with that advice
+  instead of Playwright's raw error, and `openRun({ video: false })` runs without recordings.
 - **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
   for FUE-2009" drives the change end to end, and traces every requirement through the original
   source, the ticket and the work. It publishes one page with a verdict, and the page is
