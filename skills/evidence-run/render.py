@@ -93,7 +93,7 @@ def assemble(ev_dir: Path, run: int | None) -> int:
     cap_file = ev_dir / "runs" / str(run) / "capture.json"
     if cap_file.exists():
         doc.setdefault("run", {}).setdefault("env", {})["capture"] = json.loads(cap_file.read_text(encoding="utf-8"))
-    doc = ec.redact(doc)
+    doc = ec.strip_home(ec.redact(doc))
     ec.dump(doc, target)
     print(f"assembled run {run}: {len(frags)} fragment(s), {added} new evidence item(s) → {target}")
     if run == 1:
@@ -173,7 +173,7 @@ def page(run_dir: Path, out: Path | None, template: Path, force: bool) -> int:
         shutil.rmtree(out)
     out.mkdir(parents=True)
 
-    doc = ec.redact(doc)
+    doc = ec.strip_home(ec.redact(doc))
     files: list[str] = []
     for e in doc["evidence"]:
         f = e.get("file")

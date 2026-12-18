@@ -99,7 +99,17 @@ export function isDevToolTraffic(url) {
 const formKey = (k) => k.replace(/\]$/, '').split(/[[\].]/).pop() || k;
 
 // Redact every credential in a string: JSON held as text, form pairs, a URL's query, tokens.
+// A stack trace or an error page names the machine's home directory, and so the person's
+// username. It is no secret, but it is personal and nothing in a review needs it: `~/` keeps
+// the path readable. Mirrors evidence_common.HOME_PATH.
+export const HOME_PATH = /(?:\/Users|\/home)\/[^/\s"'\\]+(?=\/)|[A-Za-z]:\\{1,2}Users\\{1,2}[^\\\s"']+(?=\\)/g;
+export const stripHome = (text) => (typeof text === 'string' ? text.replace(HOME_PATH, '~') : text);
+
 export function redactText(text) {
+  return stripHome(redactSecretsInText(text));
+}
+
+function redactSecretsInText(text) {
   if (typeof text !== 'string' || text === '') return text;
   const t = text.trim();
   if ((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[') && t.endsWith(']'))) {

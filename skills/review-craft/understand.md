@@ -211,7 +211,9 @@ What it gives the review:
   that is `dropped` or `mistranslated`, is a candidate. The Google question still decides
   whether it becomes one: name the action the author takes, or suppress it with the reason.
 - **Proof, by id.** A finding cites the evidence that shows it — "returns 503 when Portal 404s:
-  see E-14" — linked to `#E-14` on the published page, which opens that item. A Blocker the app
+  see E-14" — linked to `#E-14` on the published page, which opens that item. When it restates
+  one of the run's own findings, it names that too (`run F-3`), so the finding traces to the
+  run's matrix rows, criteria and drift by id rather than by which ids happen to overlap. A Blocker the app
   can show is shown.
 - **The requirements trace**, which the Understand step does not do: where the ticket dropped or
   mistranslated an original requirement, and where the change goes beyond the ticket.

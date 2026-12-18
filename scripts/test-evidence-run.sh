@@ -447,5 +447,7 @@ json.dump(d, open(dst + "/evidence.json", "w"))
 EOF
 python3 "$sk/render.py" page "$ev6" >/dev/null 2>&1 || true
 ok "a close-up gets no blurry thumbnail"           "$(python3 -c "import json;d=json.load(open('$ev6/site/evidence.json'));i=open('$ev6/shot-id').read();print(bool(next(e for e in d['evidence'] if e['id']==i).get('thumb')))")" False
+ok "a home directory becomes ~ in Python"           "$(python3 -c "import sys;sys.path.insert(0,'$sk');import evidence_common as ec;print(ec.strip_home({'t':['at /Users/someone/app/x.php:3 and /home/ci/w']}))")" "{'t': ['at ~/app/x.php:3 and ~/w']}"
+ok "and in the harness, secrets still redacted"    "$(cd "$sk/harness" && node -e "import('./capture.mjs').then(m=>console.log(m.redactText('{\"file\":\"/Users/someone/a.php\",\"password\":\"x\"}')))")" '{"file":"~/a.php","password":"[REDACTED]"}'
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

@@ -253,6 +253,20 @@ def find_secrets(node, path: str = "$") -> list[tuple[str, str]]:
     return hits
 
 
+# A home directory in a stack trace names the person's username: personal, never needed.
+# Mirrors capture.mjs's HOME_PATH.
+HOME_PATH = re.compile(r"""(?:/Users|/home)/[^/\s"'\\]+(?=/)|[A-Za-z]:\\{1,2}Users\\{1,2}[^\\\s"']+(?=\\)""")
+
+
+def strip_home(node):
+    """A copy of `node` with every home directory in its strings written as `~`."""
+    if isinstance(node, dict):
+        return {k: strip_home(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [strip_home(v) for v in node]
+    return HOME_PATH.sub("~", node) if isinstance(node, str) else node
+
+
 def redact(node):
     """A copy of `node` with every credential `find_secrets` would report replaced.
 
