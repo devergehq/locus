@@ -94,9 +94,23 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    PR's head (`understand.md`, "Then exercise it", says when to reuse, re-run or start a run).
    It drives the app from a scratch directory, never pushes or comments, and publishes a private
    page. Its unmet and diverging rows are candidate findings for step 10; cite its items by id
-   in the draft, and run `review_lint.py --evidence` at step 13. If a permission rule stops a
-   step of the run (a credential, another session's database), stop and tell your principal;
-   never route around it.
+   in the draft, and run `review_lint.py --evidence` at step 13.
+   **Two kinds of obstacle, two answers.** A permission rule that stops a step (a credential,
+   another session's database, a production host) means stop and tell your principal; never route
+   around it. A tool that is missing or refused (no browser, an install declined, no recording)
+   is not a stop: the run records those rows under `plan.not_run` with the reason, runs what it
+   can, and you carry the gap into **Not verified**. Never retry around it.
+   **Hand the run to Review Desk** once its page is rendered and linted, so the review shows it
+   in Overview, Understanding and Findings, and its screenshots reach the posted review:
+   `review-desk evidence put --review <id> --file $EV/site/evidence.json` (the rendered
+   `site/` copy: redacted, with thumbnails). It is refused when the run's head is not the round's
+   head, so put a re-run after every push you re-review. Then each finding that rests on the
+   run cites its items: `finding add --evidence E-12` (repeatable), and a finding that restates
+   one of the run's own findings says so in its claim (`run F-3`). Screenshots are committed to
+   the repository's `pr-assets` branch only when your principal signs off; you never push them.
+   Where a repository files them by ticket (`pr-assets/<ticket>/`) rather than `pr-<n>/`, say so
+   to your principal if `review-desk repo pr-assets --repo <owner/repo>` does not already show
+   it: setting it is theirs.
 9. **Get a second lens on the code, blind.** Dispatch an independent reviewer (see "Independent
    help") with different traits. Give it the ticket and the diff, but not your findings. Merge its
    findings with yours, and mark where you disagree rather than smoothing it over. This is a second

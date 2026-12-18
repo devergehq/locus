@@ -58,6 +58,38 @@ every change looks the same and Review Desk, a review and a person can all read 
    the change itself ships are a stub with `origin: "change"`; **fixture data never proves the
    data**.
 7. **A claim without evidence is not met.** The linter fails a `met` row that cites nothing.
+8. **Never force your way to a tool.** Nothing is installed globally or into the repository, and
+   nothing is installed without asking. When something the run needs is missing or refused,
+   record it and carry on with what still works (next section). A missing tool is a gap in the
+   evidence, not an error to retry.
+
+## What a run needs, and when it is not there
+
+Claude drives the change; the project needs no test framework of its own. What Claude needs
+depends on the mode:
+
+| Mode | Needs | When it is missing or refused |
+|---|---|---|
+| any | `python3` (standard library only) to assemble, lint and render | No page. Write what you exercised into the review's **Not verified** instead and stop the run there |
+| UI | a browser to drive: Playwright in the scratch directory, or a browser tool this session already has (the Chrome extension, the built-in browser) | Run the API, CLI and data flows. Every UI row goes to `plan.not_run` with the reason, and stays `not_run`, never `met` |
+| UI, recordings | Playwright's video encoder | `openRun({ video: false })`: screenshots only, and `plan.not_run` says there are no recordings |
+| API | `curl`, `fetch`, or the harness's `mode: "api"` (no browser) | Nearly always there |
+| CLI, data | the project's own commands and a database client | Rows that need them go to `plan.not_run` |
+| sign-in | a fixture account the human has allowed (rule 4) | UI rows behind sign-in go to `plan.not_run`. Never type a real person's credentials |
+
+**Check before you install, and ask once.** Look first: is Playwright already in the scratch
+directory, and is a browser in its cache? If not, ask the human once whether to install it into
+the scratch directory (`npm i playwright && npx playwright install chromium`, about 150 MB). A
+browser tool this session already has is a fair substitute for screenshots, though not for the
+harness's recorded requests; say which driver you used in `run.env.driver`.
+
+**One attempt, then record it.** When an install is declined, fails (offline, a proxy, a
+permission prompt refused) or a browser will not start, the harness throws `NoDriver` with the
+reason. Do not retry, do not look for another way to install, do not change the user's machine.
+Put the affected rows under `plan.not_run` with that reason and carry on; the verdict can never
+be `ready` with a requirement nobody exercised. The run, the review and Review Desk all show the
+gap under **Not verified**, so whoever has the tool can re-run it: `rerun.py plan` picks up every
+`not_run` row.
 
 ## What is here
 
