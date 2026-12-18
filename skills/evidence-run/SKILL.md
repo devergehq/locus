@@ -122,6 +122,8 @@ EV=~/.locus/data/evidence/<owner>-<repo>/<KEY>      # one directory per change, 
 cp $SK/harness/capture.mjs $SCRATCH/ && chmod u+w $SCRATCH/capture.mjs && (cd $SCRATCH && npm i playwright)
 node $SCRATCH/drive.mjs $EV 1             # your driver, using capture.mjs
 python3 $SK/render.py assemble $EV        # → $EV/evidence.json; now write the trace
+#   a source.kind is spec, architecture, fr, story, ac, decision, design, linear, pr, code or other;
+#   a met row resting only on stubbed evidence needs a note saying why the stub proves it
 python3 $SK/evidence_lint.py $EV/evidence.json
 python3 $SK/render.py page $EV            # → $EV/site/ + publish.json → publish_files
 

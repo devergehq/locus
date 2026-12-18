@@ -76,8 +76,11 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    whether it is correct. A patch on a symptom, a schema that will need changing again, or a
    workaround for something fixable upstream is a finding, and it belongs in **Problem fit** at the
    top, not as a nit at the bottom.
-6. **Check it, then show your principal, short.** Write the understanding out as the brief
-   document and run `python3 ~/.locus/skills/review-craft/brief_lint.py brief.json`; it must pass
+6. **Check it, then show your principal, short.** Your principal is whoever dispatched you: the
+   Dispatcher, or, when there is none, the session your prompt's `reply_to` names. The linters
+   below live under `LOCUS_SKILLS=${LOCUS_SKILLS:-${CLAUDE_PLUGIN_ROOT:-$HOME/.locus}/skills}`;
+   a brief that hands you a preview copy sets it. Write the understanding out as the brief
+   document and run `python3 $LOCUS_SKILLS/review-craft/brief_lint.py brief.json`; it must pass
    before you show anything. **It needs no Review Desk** — with Review Desk absent, write the
    document anyway and lint it, because it is the only mechanical check the understanding gets and
    it costs one file. Then: the headline, the flows, the numbered problems with their
@@ -121,7 +124,7 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    session and a different job from step 3's: that one never sees the diff, this one starts from it.
 10. **Only then** — not before, so it doesn't anchor you — run through the `review-craft` skill's
     lenses and add anything they surface.
-11. **Lint the description you were given.** `python3 ~/.locus/skills/review-craft/pr_lint.py
+11. **Lint the description you were given.** `python3 $LOCUS_SKILLS/review-craft/pr_lint.py
     --repo OWNER/REPO --pr <n>`. A description wildly over its budget for the diff is a
     `correction`-tagged finding, not a nit: where the repo squash-merges with `PR_BODY` it becomes
     a permanent commit message, and the supporting detail belongs in a `## Working notes` comment instead. Say
@@ -425,7 +428,9 @@ on every review.
   Only the first refusal is reported, so this is not a thing you fix once. A problem step 5
   reveals takes the next free number.
 
-**Write 2 is linted before it is sent.** `python3 ~/.locus/skills/review-craft/brief_lint.py
+**Every write is linted before it is sent, write 1 included**, so a fault does not wait a write
+to surface. `brief put` also needs `chosen` on every option: `true` on the one taken, `false` on
+the rest. **Write 2 is linted before it is sent.** `python3 $LOCUS_SKILLS/review-craft/brief_lint.py
 brief.json` on the document you are about to send, and fix what it names: it is this brief's
 only mechanical check on the understanding, it reads a file rather than the store, and
 `review-craft`'s rule is that a brief is not finished until it passes. `--review <id>` lints the
@@ -1155,7 +1160,7 @@ draft approved, and never because a ticket was asked for.
      principal's to choose, as `decompose.md` says of sub-issues.
    - A line naming where it came from: the pull request, the review's dashboard link, and
      `Created by agent:<KEY>/review`.
-   - `python3 ~/.locus/skills/issue-craft/issue_lint.py --key <NEW-ID>` on the **saved** issue,
+   - `python3 $LOCUS_SKILLS/issue-craft/issue_lint.py --key <NEW-ID>` on the **saved** issue,
      then fix what it names. An unpaired fold swallows the rest of a ticket and the write still
      returns success. The path is written out for the reason the brief's linter has its written
      out: your working directory is the repository under review, and a bare filename exits 2
