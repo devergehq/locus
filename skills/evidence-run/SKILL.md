@@ -77,6 +77,13 @@ depends on the mode:
 | CLI, data | the project's own commands and a database client | Rows that need them go to `plan.not_run` |
 | sign-in | a fixture account the human has allowed (rule 4) | UI rows behind sign-in go to `plan.not_run`. Never type a real person's credentials |
 
+**The app's own dependencies are not a tool.** Installing what the project under review declares
+in its own lockfile, into its own workspace, the way its README or session setup says (`npm ci`,
+`composer install`, `bundle install`), is setting the app up, and needs no asking. Record it
+under `plan.workarounds` when the environment should have done it. Rule 8 is about what the
+*run* brings: a browser, a recorder, anything outside the project's lockfile. Never borrow
+another workspace's installed packages.
+
 **Check before you install, and ask once.** Look first: is Playwright already in the scratch
 directory, and is a browser in its cache? If not, ask the human once whether to install it into
 the scratch directory (`npm i playwright && npx playwright install chromium`, about 150 MB). A
