@@ -29,6 +29,10 @@ one instance installed. `doctor` prints both roots.
   review-posted KEY --approved-at N --body-file P
                                          Read-only: is the principal's approved review already
                                          on that pull request? What makes posting once safe.
+  land plan|check|where OWNER/REPO       Do the open pull requests work together? `plan` trial-merges
+                                         them in order and names each clash; `check` runs the tests
+                                         on the combined tree. Lives in land.py, which also runs
+                                         on its own. Never pushes, merges or labels.
   status                                 Ledger vs allele, as a table.
   doctor                                 Check env, auth, labels, paths.
 
@@ -436,10 +440,82 @@ def gh(*args: str):
 
 
 def allele_state(cfg: dict) -> tuple[dict, set]:
-    state = json.loads(Path(cfg["allele"]["state_file"]).expanduser().read_text())
-    live = {s["id"]: s for s in state.get("sessions", [])}
-    archived = {s["id"] for s in state.get("archived_sessions", [])}
-    return live, archived
+    """Allele's sessions by id, and the ids it has archived. Raises when neither can be read.
+
+    Allele is asked first, over its control socket, because where it saves its sessions has moved
+    once already (DEV-1632): they went from one `state.json` to a file per workspace under
+    `state/`, the old file stayed behind holding none, and this went on reading it. No sessions
+    and no error, so `session_blocked` and `session_suspended` never fired.
+
+    The files still matter for three things:
+
+      * no socket, or an Allele too old to list its sessions: the files decide, as they always did.
+      * the archived ids, which the socket does not list.
+      * a workspace whose window is closed. Allele lists no session of it, though they are all
+        still there and come back with the window. Nothing in it is running, so whatever status
+        was saved, it is suspended. Read as gone, it would be reported lost and replaced.
+
+    A workspace is taken as closed when Allele lists none of its sessions. In one it does list
+    from, a session that is missing is really gone and only the file is behind.
+    """
+    listed = allele_listed(cfg)
+    folders, archived, unread = [], set(), []
+    old = Path(cfg["allele"]["state_file"]).expanduser()
+    workspaces = sorted((old.parent / "state").glob("*.json"))
+    for path in [old, *workspaces]:
+        try:
+            state = json.loads(path.read_text())
+            sessions = {s["id"]: s for s in state["sessions"]}
+            archived |= {s["id"] for s in state.get("archived_sessions") or []}
+        except FileNotFoundError:
+            if path == old and not workspaces:
+                unread.append(f"{path}: not there")
+            continue
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            unread.append(f"{path}: {type(exc).__name__}: {exc}")
+            continue
+        # Once there are workspace files the old one is a leftover, and what it holds is history.
+        if path != old or not workspaces:
+            folders.append((path, sessions))
+    if listed is None:
+        if unread:
+            # One missing workspace is enough: its sessions would read as lost.
+            raise RuntimeError("Allele's control socket did not list its sessions, and its saved "
+                               "state could not be read: " + "; ".join(unread))
+        return {sid: s for _, sessions in folders for sid, s in sessions.items()}, archived
+    live = {}
+    for path, sessions in folders:
+        if path != old and not sessions.keys() & listed.keys():
+            live.update({sid: {**s, "last_known_status": "Suspended"}
+                         for sid, s in sessions.items()})
+    return {**live, **listed}, archived
+
+
+def allele_listed(cfg: dict) -> dict | None:
+    """Every session Allele lists right now, in the shape its state files use. None if it cannot
+    say: no socket, no answer, or an Allele that does not know the question."""
+    try:
+        answer = allele_ask(cfg, {"op": "sessions_list"})
+        if answer.get("result") != "sessions":
+            return None
+        return {s["session_id"]: {
+            "id": s["session_id"], "label": s.get("name"),
+            # `awaiting_input` on the socket is `AwaitingInput` in the files.
+            "last_known_status": "".join(w.capitalize() for w in s["state"].split("_")),
+            "origin": {"kind": "dispatched" if s.get("dispatched") else "human"},
+        } for s in answer["sessions"]}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def allele_ask(cfg: dict, request: dict, timeout: float = 2.0):
+    """One question to Allele's control socket, and its answer. Raises OSError or ValueError."""
+    import socket as _socket
+    with _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM) as conn:
+        conn.settimeout(timeout)
+        conn.connect(str(allele_socket(cfg)))
+        conn.sendall((json.dumps(request) + "\n").encode())
+        return json.loads(conn.makefile("r").readline())
 
 
 def allele_socket(cfg: dict) -> Path:
@@ -474,18 +550,10 @@ def allele_session_status(cfg: dict, session_id: str, timeout: float = 2.0) -> t
     Allele answers an unknown id with `bad_request` and "no session with id …" today, and a
     `session_not_found` code is to come; both read as gone.
     """
-    import socket as _socket
-    path = allele_socket(cfg)
     try:
-        with _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM) as conn:
-            conn.settimeout(timeout)
-            conn.connect(str(path))
-            conn.sendall((json.dumps({"op": "sessions_status", "session_id": session_id})
-                          + "\n").encode())
-            line = conn.makefile("r").readline()
-        answer = json.loads(line)
+        answer = allele_ask(cfg, {"op": "sessions_status", "session_id": session_id}, timeout)
     except (OSError, ValueError) as exc:
-        return "unreachable", f"Allele's socket at {path} did not answer: {exc}"
+        return "unreachable", f"Allele's socket at {allele_socket(cfg)} did not answer: {exc}"
     if answer.get("result") == "status":
         state = str((answer.get("session") or {}).get("state") or "unknown")
         return ("gone" if state in ("suspended", "done") else "there"), state
@@ -1906,9 +1974,10 @@ class Poller:
         # `harvest` is LAST, and deliberately. It is the only section that makes a call off this
         # machine to anything but an API — it asks GitHub about every review a repository has
         # posted — so a slow one delays nothing but the heartbeat, and every event a human might
-        # act on has already been emitted by the time it starts.
+        # act on has already been emitted by the time it starts. (`land` now follows it, for the
+        # same reason: its first run on a repository clones it.)
         for section in (self.linear_triggers, self.review_requests, self.review_desk,
-                        self.liveness, self.harvest):
+                        self.liveness, self.harvest, self.land):
             try:
                 section(cfg, ledger, backlog)
             except Exception as exc:  # one failing source must never kill the poller
@@ -4833,7 +4902,7 @@ class Poller:
             # recoverable direction: the next tick tries again.
             if self.due("review_desk|liveness", every):
                 emit("review_desk_unavailable", state="unknown_liveness", mode=rd["mode"],
-                     detail=f"allele's state file could not be read, so whether a session is "
+                     detail=f"allele's session state could not be read, so whether a session is "
                             f"still working a review is unknown and nothing was dispatched: "
                             f"{str(exc)[:200]}")
             return
@@ -5137,6 +5206,27 @@ class Poller:
                     f"item stays on Review Desk's list for a version that knows it. `repo` and "
                     f"`review_desk_id` are one example of where it was seen, not the extent of "
                     f"it — this is said once per kind, not once per repository.")
+
+    def land(self, cfg: dict, ledger: dict, backlog: bool) -> None:
+        """Say which ready pull requests clash with each other, in the repositories named in
+        `land.repos`. Absent means none, so no existing instance starts cloning anything.
+
+        One GitHub query per repository when nothing moved. Each clash is told once per pair of
+        head commits, and `seen` is kept in poll state so a restart does not repeat it.
+        """
+        repos = (cfg.get("land") or {}).get("repos") or []
+        if not repos:
+            return
+        import land as land_program
+        held = self.state.setdefault("land", {})
+        for repo in repos:
+            # Per repository, so one that cannot be read does not hide a clash in the next.
+            try:
+                for event in land_program.broken_events(repo, str(instance()),
+                                                        held.setdefault(repo, {})):
+                    emit("land_broken", **event)
+            except Exception as exc:
+                self.error(f"land {repo}", exc)
 
     def harvest(self, cfg: dict, ledger: dict, backlog: bool) -> None:
         """Read posted reviews' outcomes back from GitHub, one repository a tick.
@@ -5442,6 +5532,11 @@ def cmd_poll(args) -> None:
         if args.once:
             return
         time.sleep(load_config()["limits"]["poll_interval_secs"])
+
+
+def cmd_land(args) -> None:
+    import land as land_program  # here, so an install missing the file loses only this command
+    sys.exit(land_program.main(args.rest, instance=args.root_instance, prog="dispatcher.py land"))
 
 
 # --------------------------------------------------------------------------- watch
@@ -6456,7 +6551,7 @@ def allele_dispatched(live: dict) -> int:
     """Sessions allele counts against its own cap.
 
     The discriminator is `origin.kind == "dispatched"`, verified against a live
-    ~/.allele/state.json — an earlier proposal for this line read a boolean `origin.dispatched`
+    state file, and carried over from the socket's `dispatched` by `allele_listed` — an earlier proposal for this line read a boolean `origin.dispatched`
     that does not exist, and would have printed 0 forever.
 
     No state filter, deliberately: allele's `live_dispatched_count` filters on
@@ -7686,6 +7781,11 @@ def main() -> None:
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_review_posted)
 
+    p = sub.add_parser("land", add_help=False,
+                       help="do the open pull requests work together? plan | check | where")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p.set_defaults(fn=cmd_land)
+
     p = sub.add_parser("status", parents=[common])
     p.add_argument("--all", action="store_true")
     p.set_defaults(fn=cmd_status)
@@ -7700,7 +7800,8 @@ def main() -> None:
     # so exiting here would make it useless in exactly that case. It used to be handled with a
     # `try` around this line that printed two checks and stopped; `doctor` now carries on with
     # every check that needs neither the instance nor the config (DEV-979).
-    if args.cmd not in ("init", "doctor"):
+    # `land` finds its own too: it must work for a repository no instance serves.
+    if args.cmd not in ("init", "doctor", "land"):
         global _instance
         _instance = resolve_instance(getattr(args, "instance", None) or args.root_instance)
     args.fn(args)

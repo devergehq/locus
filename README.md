@@ -22,7 +22,7 @@ What you get from it:
 1. **The Algorithm** — a 7-phase decomposition (OBSERVE → THINK → PLAN → BUILD → EXECUTE →
    VERIFY → LEARN) with verifiable criteria, loaded on demand as the `locus-algorithm` skill.
 2. **Skills** — research, council, red-team, first-principles, review-craft,
-   drafting-desk, goal-forge and more, loaded on demand.
+   drafting-desk, goal-forge, floor and more, loaded on demand.
 3. **Agents** — trait-composed roles (expertise × stance × approach), not fixed personas.
 4. **Persistent memory** — PRDs, checkpoints and learnings in `~/.locus/data/`.
 
@@ -497,11 +497,14 @@ After `locus init`:
 ├── skills/             # Skill definitions (SKILL.md per skill)
 │   ├── council/
 │   ├── creative/
-│   ├── dispatcher/     # + dispatcher.py, config.example.json, workers/
+│   ├── dispatcher/     # + dispatcher.py, land.py, config.example.json, workers/
 │   ├── drafting-desk/  # design session before code; drives the drafting-desk CLI
 │   ├── first-principles/
+│   ├── floor/          # the message board agents share; needs the floor binary
+│   ├── floor-moderator/ # watches it and reports to you
 │   ├── goal-forge/     # turns prose into a /goal condition the evaluator can rule on
 │   ├── iterative-depth/
+│   ├── measure/        # tokens, waiting and rework per merged PR
 │   ├── red-team/
 │   ├── research/
 │   ├── review-craft/   # + review_lint.py, lenses, house style, example

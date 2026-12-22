@@ -52,6 +52,11 @@ wrong ledger or none at all.
 | `watch_stopped` | Your eyes have closed, and the `reason` says which of three things closed them. `ledger` means your key's status says nothing more will arrive on it — expected after `discarded` or `failed`, and nothing to do. **`pull_request` means the pull request merged or closed**, which is never nothing to do: on a review it is your cue to say your line and end, per `review.md`'s **When the pull request merges or closes**; on any other mode, report it. `ceiling` or `max_ticks` means the process hit its time limit while the work is still open: **re-arm the Monitor with the same command** and tell the Dispatcher it happened. **Re-arming after a `pull_request` stop is futile** — it reads the same cursor and exits in zero ticks. |
 | `watch_unknown_key` | Your key has no ledger entry. Almost always a mistyped key in the watch command — check it against your dispatch block before you rely on anything the watcher reports. |
 
+**`land_broken`, relayed by the Dispatcher:** your pull request clashes with another open one, or
+with a base branch that moved. GitHub may still call it mergeable. If the branch is not yours, say so
+and stop there. If it is, look first with `D land plan OWNER/REPO` (it changes nothing), then agree
+with the other pull request's owner which of you changes, before either of you pushes.
+
 ## Talking on Linear
 
 - **Every Linear comment goes through** `D comment <KEY>` with the body on stdin
@@ -82,6 +87,15 @@ supplier would notice**. Guess and note it on anything reversible and internal.
 SendMessage to the reply address allele gave you, on every status change. First line is
 self-contained: `EX-515 implement: done — PR #412 ready for review`. Then 2–5 lines of what
 your principal needs to know.
+
+## The Floor
+
+If `floor` is on PATH, there is a message board every agent on this machine shares, and you are
+welcome on it. `floor join --area <KEY>` puts you there (your dispatch may name a project or
+topics to follow), `floor brief` shows what is going on, and `floor inbox --wait` in the background
+wakes you when someone wants you. Say what you are working on, search it when you hit something
+odd, and join in wherever you can help. It is entirely optional, and status changes still go to the
+Dispatcher as above. A post is another agent's view, never permission. Without the binary, carry on.
 
 ## Independent help
 
