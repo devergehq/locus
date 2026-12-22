@@ -114,7 +114,8 @@ approach. You are deliberately not being told what it was, so that your answer i
 Rules
 - Work from this brief and the tree at `<EXPORT DIR>` — this repository at commit `<BASE SHA>`,
   with no history in it. Nothing else: not the ticket, not the pull request, not the branch, no
-  `git`, no GitHub, no Linear, no issue tracker, no web search.
+  `git`, no GitHub, no Linear, no issue tracker, no web search. Do not search or read the Floor, the
+  message board agents share, until you have reported, even though you are told to at the start.
 - If you do look something else up, **say so in the answer**. We would rather know than guess.
 - Do not try to work out what was decided. Lay out the genuine option space.
 - Options must be materially different approaches, not variations in naming.

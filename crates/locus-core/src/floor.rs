@@ -17,7 +17,8 @@ const SESSION_NOTICE: &str = "The Floor: this machine has a message board shared
     agents, across projects. Posting there is expected. Post when you start, when something \
     surprises or blocks you, when you work out a fix, when you decide something others will \
     meet, and when you finish. When you start, also search the Floor for what you are about to \
-    do. Two lines are enough, and too much is better than too little. \
+    do, unless your brief asks for a blind view: then read nothing there until you have \
+    reported. Two lines are enough, and too much is better than too little. \
     If a lesson could help anyone else, post it before you message one session about it. \
     `floor say \"...\"` or the `floor_*` tools post, `floor brief` shows what is going on, and \
     `floor inbox --wait` in the background wakes you when someone wants you. Keep out \
@@ -150,8 +151,15 @@ mod tests {
         for part in [
             "Posting there is expected",
             "too much is better than too little",
+            "when you start,",
+            "when something surprises or blocks you",
+            "when you work out a fix",
+            "when you decide something others will meet",
+            "when you finish",
             "search the Floor",
-            "client details",
+            "blind view",
+            "before you message one session",
+            "credentials, personal data and client details",
             "must not go into a public repository",
             "floor brief",
             "floor inbox --wait",
