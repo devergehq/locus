@@ -33,6 +33,9 @@ one instance installed. `doctor` prints both roots.
                                          them in order and names each clash; `check` runs the tests
                                          on the combined tree. Lives in land.py, which also runs
                                          on its own. Never pushes, merges or labels.
+  ci-green OWNER/REPO#N                  Read-only: did the checks named in config.json's
+                                         `ci.required_checks` run and pass on that pull request?
+                                         Says ok, FAILING, MISSING or NOT SET; exits 0 only on ok.
   status                                 Ledger vs allele, as a table.
   doctor                                 Check env, auth, labels, paths.
 
@@ -5534,6 +5537,87 @@ def cmd_poll(args) -> None:
         time.sleep(load_config()["limits"]["poll_interval_secs"])
 
 
+def required_checks(cfg: dict, repo: str) -> list[str]:
+    """The check names `ci.required_checks` holds for one repository. Raises when it has none.
+
+    There is deliberately no default. The names differ per repository and are private, and a gate
+    that made some up would answer about checks nobody runs. An empty or malformed list raises as
+    well: "nothing was required, so nothing failed" must never read as a pass.
+    """
+    block = cfg.get("ci")
+    repos = block.get("required_checks") if isinstance(block, dict) else None
+    found = [v for k, v in repos.items() if k.lower() == repo.lower()] \
+        if isinstance(repos, dict) else []
+    where = f"ci.required_checks in {instance() / 'config.json'}"
+    if not found or found == [[]]:
+        raise ValueError(f"no required check names for {repo} — add them to {where}")
+    names = found[0]
+    if len(found) > 1:
+        raise ValueError(f"{repo} is listed more than once, in different case, under {where}")
+    if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
+        raise ValueError(f"the entry for {repo} is not a list of check names — fix {where}")
+    return list(dict.fromkeys(n.strip() for n in names))
+
+
+def pr_checks(repo: str, number: str) -> list[dict]:
+    """Every check on a pull request. `gh` exits 1 when there are none, which is an answer here."""
+    result = subprocess.run(["gh", "pr", "checks", number, "--repo", repo, "--json", "name,state"],
+                            capture_output=True, text=True, timeout=60)
+    if result.returncode == 1 and "no checks reported" in result.stderr:
+        return []
+    if result.returncode not in (0, 8):  # 8 is "some are still pending"
+        raise RuntimeError(f"gh pr checks: {result.stderr.strip()[:300]}")
+    return json.loads(result.stdout)
+
+
+def ci_verdict(names: list[str], checks: list[dict]) -> tuple[bool, str]:
+    """Judge each name by itself. Counting matches instead lets shards stand in for a missing job."""
+    states: dict[str, list[str]] = {}
+    for check in checks:
+        states.setdefault(check["name"], []).append(check["state"])
+    missing = [n for n in names if n not in states]
+    failing = [f"{n}={s}" for n in names for s in states.get(n, []) if s != "SUCCESS"]
+    if missing:
+        also = f"; FAILING: {', '.join(failing)}" if failing else ""
+        return False, (f"MISSING: only {len(names) - len(missing)} of {len(names)} required checks "
+                       f"exist, no {', '.join(missing)}{also}")
+    if failing:
+        return False, f"FAILING: {', '.join(failing)}"
+    return True, f"ok: {len(names)} of {len(names)} required checks passed"
+
+
+def no_repeats(pairs: list[tuple]) -> dict:
+    """Refuse a key written twice. JSON keeps the last one in silence, so the checks listed under
+    the first would be dropped and the shorter list could pass."""
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        keys = [k for k, _ in pairs]
+        raise ValueError(f"{next(k for k in keys if keys.count(k) > 1)!r} is written twice")
+    return found
+
+
+def cmd_ci_green(args) -> None:
+    match = re.fullmatch(r"([\w.-]+/[\w.-]+)#(\d+)", args.pr)
+    if not match:
+        raise SystemExit(f"'{args.pr}' is not OWNER/REPO#N")
+    repo, number = match.groups()
+    try:
+        cfg = json.loads((instance() / "config.json").read_text(), object_pairs_hook=no_repeats)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"UNKNOWN: {instance() / 'config.json'} could not be read: {exc}")
+    try:
+        names = required_checks(cfg if isinstance(cfg, dict) else {}, repo)
+    except ValueError as exc:
+        raise SystemExit(f"NOT SET: {exc}. This is not a pass: nothing was checked.")
+    try:
+        ok, verdict = ci_verdict(names, pr_checks(repo, number))
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError,
+            subprocess.SubprocessError) as exc:
+        raise SystemExit(f"UNKNOWN: the checks on {args.pr} could not be read: {exc}")
+    print(verdict)
+    sys.exit(0 if ok else 1)
+
+
 def cmd_land(args) -> None:
     import land as land_program  # here, so an install missing the file loses only this command
     sys.exit(land_program.main(args.rest, instance=args.root_instance, prog="dispatcher.py land"))
@@ -7785,6 +7869,11 @@ def main() -> None:
                        help="do the open pull requests work together? plan | check | where")
     p.add_argument("rest", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmd_land)
+
+    p = sub.add_parser("ci-green", parents=[common],
+                       help="did the checks named in ci.required_checks run and pass? read-only")
+    p.add_argument("pr", help="OWNER/REPO#N")
+    p.set_defaults(fn=cmd_ci_green)
 
     p = sub.add_parser("status", parents=[common])
     p.add_argument("--all", action="store_true")
