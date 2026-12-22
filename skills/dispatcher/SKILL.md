@@ -166,6 +166,9 @@ does not subdivide per mode, per ticket or per dispatch — and a brief whose li
      set nobody has decided on is the intended behaviour; before DEV-794 this was keyed on the
      state file instead, which made it fire once per instance ever and never again.
 5. Tell your principal, in three lines: what's running, what's queued, and what you're watching.
+6. If `../measure/measure.py` exists beside this skill, run `python3` on it with `collect`: it saves token
+   counts and pull request links before old transcripts expire. Report a failure in one line; it
+   never blocks your start.
 
 ## Capacity
 
