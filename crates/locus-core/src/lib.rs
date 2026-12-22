@@ -41,6 +41,7 @@ pub mod config;
 pub mod delegation;
 pub mod error;
 pub mod events;
+pub mod floor;
 pub mod memory;
 pub mod platform;
 pub mod skill;

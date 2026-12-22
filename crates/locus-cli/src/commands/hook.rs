@@ -111,6 +111,28 @@ fn dispatcher_context(event_name: &str) -> serde_json::Value {
 }
 
 fn handle_session_start(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusError> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    match session_start_output(
+        event,
+        data_dir,
+        &locus_core::vehicles::VehicleAvailability::probe,
+        &path,
+    ) {
+        Some(out) => write_stdout_json(&out),
+        None => Ok(()),
+    }
+}
+
+/// What SessionStart says, or `None` when it has nothing to say.
+///
+/// The probe and `PATH` are arguments so a test can state a machine and assert
+/// the words, without a live socket or a changed environment.
+fn session_start_output(
+    event: &serde_json::Value,
+    data_dir: &Path,
+    probe: &dyn Fn() -> locus_core::vehicles::VehicleAvailability,
+    path: &std::ffi::OsStr,
+) -> Option<serde_json::Value> {
     let mut context = String::new();
     let mut system_message: Option<String> = None;
 
@@ -125,8 +147,14 @@ fn handle_session_start(event: &serde_json::Value, data_dir: &Path) -> Result<()
     // because "you cannot delegate" is worth knowing even where nothing is
     // stopping you.
     if claim_session_notice(data_dir, event) {
-        let availability = locus_core::vehicles::VehicleAvailability::probe();
+        let availability = probe();
         context.push_str(&availability.session_notice());
+        // Silent without the binary. Most installs will not have it, and its
+        // absence is neither a fault nor a degradation.
+        if let Some(notice) = locus_core::floor::session_notice(path) {
+            context.push_str("\n\n");
+            context.push_str(notice);
+        }
         if !availability.has_sanctioned_vehicle() {
             system_message = Some(
                 "Locus: no delegation vehicle is reachable — native subagents are \
@@ -150,7 +178,7 @@ fn handle_session_start(event: &serde_json::Value, data_dir: &Path) -> Result<()
     }
 
     if context.is_empty() {
-        return Ok(());
+        return None;
     }
 
     let mut out = serde_json::json!({
@@ -162,7 +190,7 @@ fn handle_session_start(event: &serde_json::Value, data_dir: &Path) -> Result<()
     if let Some(message) = system_message {
         out["systemMessage"] = serde_json::Value::String(message);
     }
-    write_stdout_json(&out)
+    Some(out)
 }
 
 /// True the first time this session asks for the availability notice.
@@ -1916,6 +1944,80 @@ mod tests {
         let event = serde_json::json!({});
         assert!(claim_session_notice(tmp.path(), &event));
         assert!(claim_session_notice(tmp.path(), &event));
+    }
+
+    // -------------------------------------------------- the Floor --
+
+    fn session_start_text(data_dir: &Path, event: &serde_json::Value, path: &Path) -> String {
+        session_start_output(
+            event,
+            data_dir,
+            &|| availability(true, true),
+            path.as_os_str(),
+        )
+        .map(|out| {
+            out["hookSpecificOutput"]["additionalContext"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .unwrap_or_default()
+    }
+
+    #[cfg(unix)]
+    fn install_fake_floor(dir: &Path, script: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        let bin = dir.join("floor");
+        std::fs::write(&bin, script).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn session_start_mentions_the_floor_after_the_delegation_notice() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = tempfile::tempdir().unwrap();
+        install_fake_floor(bin.path(), "#!/bin/sh\n");
+        let event = serde_json::json!({"session_id": "s1", "source": "startup"});
+
+        let text = session_start_text(tmp.path(), &event, bin.path());
+        let delegation = text.find("Locus delegation").unwrap();
+        let floor = text.find("The Floor").expect("the Floor notice is missing");
+        assert!(delegation < floor);
+
+        // Once per session, and again after compaction has erased it.
+        assert_eq!(session_start_text(tmp.path(), &event, bin.path()), "");
+        let compact = serde_json::json!({"session_id": "s1", "source": "compact"});
+        assert!(session_start_text(tmp.path(), &compact, bin.path()).contains("The Floor"));
+    }
+
+    #[test]
+    fn session_start_is_silent_about_the_floor_without_the_binary() {
+        let tmp = tempfile::tempdir().unwrap();
+        let empty = tempfile::tempdir().unwrap();
+        let event = serde_json::json!({"session_id": "s1", "source": "startup"});
+
+        let text = session_start_text(tmp.path(), &event, empty.path());
+        assert!(text.contains("Locus delegation"));
+        assert!(!text.to_lowercase().contains("floor"), "{text}");
+    }
+
+    /// The notice is decided by looking at `PATH`. A `floor` that hangs or
+    /// crashes cannot delay or fail the hook, because the hook never runs it.
+    #[cfg(unix)]
+    #[test]
+    fn session_start_never_runs_the_floor_binary() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = tempfile::tempdir().unwrap();
+        let ran = bin.path().join("ran");
+        install_fake_floor(
+            bin.path(),
+            &format!("#!/bin/sh\ntouch '{}'\nexit 1\n", ran.display()),
+        );
+        let event = serde_json::json!({"session_id": "s1", "source": "startup"});
+
+        assert!(session_start_text(tmp.path(), &event, bin.path()).contains("The Floor"));
+        assert!(!ran.exists(), "the hook ran the floor binary");
     }
 
     #[test]

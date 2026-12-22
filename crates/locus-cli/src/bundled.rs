@@ -402,6 +402,16 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
             "skills/goal-forge/SKILL.md".into(),
             include_str!("../../../skills/goal-forge/SKILL.md"),
         ),
+        // The Floor - the message board agents share, and the role that watches
+        // it for the user. Both say so and stop where `floor` is not installed.
+        (
+            "skills/floor/SKILL.md".into(),
+            include_str!("../../../skills/floor/SKILL.md"),
+        ),
+        (
+            "skills/floor-moderator/SKILL.md".into(),
+            include_str!("../../../skills/floor-moderator/SKILL.md"),
+        ),
         // Agents — traits data + archetype files
         (
             "agents/traits.yaml".into(),

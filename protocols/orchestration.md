@@ -126,7 +126,8 @@ own branch in its own workspace, where a human can review, interrupt and take ov
 
 - **Not free-form agent conversation.** Messages carry findings, decisions, questions and
   corrections. Unbounded chat drifts and launders accountability — afterwards nobody can
-  tell who decided what.
+  tell who decided what. The Floor is the open exception: free conversation is welcome there
+  (`messaging.md`).
 - **Not a way around permissions.** Never ask a peer to do work blocked in your own session.
   Route it back to the human.
 - **Not invisible.** Everything lands in the sidebar. An orchestrator quietly running a
