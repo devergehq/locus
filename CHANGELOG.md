@@ -11,6 +11,13 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Workers and Drafting Desk read the rulebook where there is one.** With the `rulebook` binary on
+  PATH, a dispatched worker reads the active rules for its stage and records when one helped or
+  got in the way, and a drafting session records the design rules that apply as requirements.
+  Without the binary nothing changes.
+
 ## [0.5.28] — 2026-12-22
 
 ### Fixed

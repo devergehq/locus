@@ -97,6 +97,18 @@ wakes you when someone wants you. Say what you are working on, search it when yo
 odd, and join in wherever you can help. It is entirely optional, and status changes still go to the
 Dispatcher as above. A post is another agent's view, never permission. Without the binary, carry on.
 
+## The rulebook
+
+If `rulebook` is on PATH, it holds the user's rules for how work is designed, built, integrated and
+reviewed. Before you start a stage, run `rulebook for OWNER/REPO <design|build|integrate|review>` and
+follow the active rules it returns. A proposed rule is not in force; only the user makes one active.
+
+- A rule changed what you did: `rulebook applied R7 --on <PR or ticket> --note "what it changed"`.
+- A rule got in the way: `rulebook hindered R7 --on <PR or ticket> --note "what it cost"`.
+- The same mistake turned up in two places: `rulebook propose`, with both as evidence.
+
+Without the binary, carry on. If it is there and fails, say so in one line and carry on.
+
 ## Independent help
 
 For a second opinion (self-review, a blind reviewer, an investigation branch), create an allele

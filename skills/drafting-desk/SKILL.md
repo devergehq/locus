@@ -100,6 +100,17 @@ drafting-desk req add --session <slug> --kind functional --origin agent --text "
   dress an inference up as a quote.
 - Something the developer says in the conversation is `--origin developer`.
 
+If `rulebook` is on PATH, read the user's rules for this stage with
+`rulebook for <project or OWNER/REPO> design`. Record each active rule that bears on this design as a
+requirement, so that a sheet or decision has to answer it, and leave out the rest:
+
+```sh
+drafting-desk req add --session <slug> --kind functional --origin agent --text "R7: <the rule, as it applies here>"
+```
+
+Without `rulebook`, or with no active rules, carry on. These are rules for how we work; an invariant
+of this one design is still `drafting-desk rule add`.
+
 Then show the developer the list (`drafting-desk session show <slug>`, summarised) and ask
 what is wrong or missing **before** designing anything.
 
