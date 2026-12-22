@@ -436,10 +436,82 @@ def gh(*args: str):
 
 
 def allele_state(cfg: dict) -> tuple[dict, set]:
-    state = json.loads(Path(cfg["allele"]["state_file"]).expanduser().read_text())
-    live = {s["id"]: s for s in state.get("sessions", [])}
-    archived = {s["id"] for s in state.get("archived_sessions", [])}
-    return live, archived
+    """Allele's sessions by id, and the ids it has archived. Raises when neither can be read.
+
+    Allele is asked first, over its control socket, because where it saves its sessions has moved
+    once already (DEV-1632): they went from one `state.json` to a file per workspace under
+    `state/`, the old file stayed behind holding none, and this went on reading it. No sessions
+    and no error, so `session_blocked` and `session_suspended` never fired.
+
+    The files still matter for three things:
+
+      * no socket, or an Allele too old to list its sessions: the files decide, as they always did.
+      * the archived ids, which the socket does not list.
+      * a workspace whose window is closed. Allele lists no session of it, though they are all
+        still there and come back with the window. Nothing in it is running, so whatever status
+        was saved, it is suspended. Read as gone, it would be reported lost and replaced.
+
+    A workspace is taken as closed when Allele lists none of its sessions. In one it does list
+    from, a session that is missing is really gone and only the file is behind.
+    """
+    listed = allele_listed(cfg)
+    folders, archived, unread = [], set(), []
+    old = Path(cfg["allele"]["state_file"]).expanduser()
+    workspaces = sorted((old.parent / "state").glob("*.json"))
+    for path in [old, *workspaces]:
+        try:
+            state = json.loads(path.read_text())
+            sessions = {s["id"]: s for s in state["sessions"]}
+            archived |= {s["id"] for s in state.get("archived_sessions") or []}
+        except FileNotFoundError:
+            if path == old and not workspaces:
+                unread.append(f"{path}: not there")
+            continue
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            unread.append(f"{path}: {type(exc).__name__}: {exc}")
+            continue
+        # Once there are workspace files the old one is a leftover, and what it holds is history.
+        if path != old or not workspaces:
+            folders.append((path, sessions))
+    if listed is None:
+        if unread:
+            # One missing workspace is enough: its sessions would read as lost.
+            raise RuntimeError("Allele's control socket did not list its sessions, and its saved "
+                               "state could not be read: " + "; ".join(unread))
+        return {sid: s for _, sessions in folders for sid, s in sessions.items()}, archived
+    live = {}
+    for path, sessions in folders:
+        if path != old and not sessions.keys() & listed.keys():
+            live.update({sid: {**s, "last_known_status": "Suspended"}
+                         for sid, s in sessions.items()})
+    return {**live, **listed}, archived
+
+
+def allele_listed(cfg: dict) -> dict | None:
+    """Every session Allele lists right now, in the shape its state files use. None if it cannot
+    say: no socket, no answer, or an Allele that does not know the question."""
+    try:
+        answer = allele_ask(cfg, {"op": "sessions_list"})
+        if answer.get("result") != "sessions":
+            return None
+        return {s["session_id"]: {
+            "id": s["session_id"], "label": s.get("name"),
+            # `awaiting_input` on the socket is `AwaitingInput` in the files.
+            "last_known_status": "".join(w.capitalize() for w in s["state"].split("_")),
+            "origin": {"kind": "dispatched" if s.get("dispatched") else "human"},
+        } for s in answer["sessions"]}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def allele_ask(cfg: dict, request: dict, timeout: float = 2.0):
+    """One question to Allele's control socket, and its answer. Raises OSError or ValueError."""
+    import socket as _socket
+    with _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM) as conn:
+        conn.settimeout(timeout)
+        conn.connect(str(allele_socket(cfg)))
+        conn.sendall((json.dumps(request) + "\n").encode())
+        return json.loads(conn.makefile("r").readline())
 
 
 def allele_socket(cfg: dict) -> Path:
@@ -474,18 +546,10 @@ def allele_session_status(cfg: dict, session_id: str, timeout: float = 2.0) -> t
     Allele answers an unknown id with `bad_request` and "no session with id …" today, and a
     `session_not_found` code is to come; both read as gone.
     """
-    import socket as _socket
-    path = allele_socket(cfg)
     try:
-        with _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM) as conn:
-            conn.settimeout(timeout)
-            conn.connect(str(path))
-            conn.sendall((json.dumps({"op": "sessions_status", "session_id": session_id})
-                          + "\n").encode())
-            line = conn.makefile("r").readline()
-        answer = json.loads(line)
+        answer = allele_ask(cfg, {"op": "sessions_status", "session_id": session_id}, timeout)
     except (OSError, ValueError) as exc:
-        return "unreachable", f"Allele's socket at {path} did not answer: {exc}"
+        return "unreachable", f"Allele's socket at {allele_socket(cfg)} did not answer: {exc}"
     if answer.get("result") == "status":
         state = str((answer.get("session") or {}).get("state") or "unknown")
         return ("gone" if state in ("suspended", "done") else "there"), state
@@ -4833,7 +4897,7 @@ class Poller:
             # recoverable direction: the next tick tries again.
             if self.due("review_desk|liveness", every):
                 emit("review_desk_unavailable", state="unknown_liveness", mode=rd["mode"],
-                     detail=f"allele's state file could not be read, so whether a session is "
+                     detail=f"allele's session state could not be read, so whether a session is "
                             f"still working a review is unknown and nothing was dispatched: "
                             f"{str(exc)[:200]}")
             return
@@ -6456,7 +6520,7 @@ def allele_dispatched(live: dict) -> int:
     """Sessions allele counts against its own cap.
 
     The discriminator is `origin.kind == "dispatched"`, verified against a live
-    ~/.allele/state.json — an earlier proposal for this line read a boolean `origin.dispatched`
+    state file, and carried over from the socket's `dispatched` by `allele_listed` — an earlier proposal for this line read a boolean `origin.dispatched`
     that does not exist, and would have printed 0 forever.
 
     No state filter, deliberately: allele's `live_dispatched_count` filters on

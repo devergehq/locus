@@ -36,6 +36,8 @@
     "ignore_bots": true
   },
 
+  "_comment_state_file": "`state_file` names Allele's folder as much as a file: `control.sock` and `state/<workspace>.json` are looked for beside it. The socket is asked first, then the workspace files, and `state.json` itself only decides for an Allele that has no workspace files. Leave it as it is.",
+
   "allele": {
     "state_file": "~/.allele/state.json",
     "default_project": "your-project",

@@ -39,7 +39,7 @@ nothing else, read these — each one links to the section that proves it.
 4. **`linear_get_issue` returns half the relation graph.** Use `linear_list_relations`. (§3b)
 5. **Read every child whole.** Not "Scope, Acceptance criteria, Pointers" — the guard on the
    money-touching change is a hand-written `## Prerequisites` box. (§2)
-6. **`D status` and `~/.allele/state.json` lag — unboundedly.** Two readings hours apart on one
+6. **Allele's state files lag — unboundedly**, and `D status` falls back to them without saying so. Two readings hours apart on one
    machine on 2026-09-13 gave 22 and 40 minutes, against a 300s poll
    interval. Use the `allele_sessions_*` MCP tools for anything about liveness. (§0, §5)
 7. **Check whether *you* are a duplicate before checking the children.** (§0)
@@ -108,13 +108,14 @@ might not be `json.dumps(indent=2)`. If it returns nothing, read every file in
 `runtime/ledger/` and say so.
 
 **Use the `allele_sessions_*` MCP tools, not `D status`, and the difference is not stylistic.**
-`dispatcher.py`'s `allele_state()` reads `~/.allele/state.json`, and that file **lags**:
+`dispatcher.py` asks Allele's control socket first, but where the socket does not answer it falls
+back to the state files Allele saves, and `D status` does not say which it used. Those files **lag**:
 on 2026-09-13 it was measured at **22 minutes** stale — four sessions created in that window
 were absent from it entirely, though `allele_sessions_list` returned all four — and at **40
 minutes** in a separate reading hours later on the same machine.
 
 **Treat the lag as unbounded.** Two readings that far apart on one day, with no known cause, are
-not a constant you can design a timeout against — and a document that says "state.json can be 22
+not a constant you can design a timeout against — and a document that says "the file can be 22
 minutes stale" invites the next reader to wait 25 minutes and call it safe. There is no waiting
 period that makes this file trustworthy. Ask allele. Anything you conclude
 about liveness from `D status` is a conclusion about a snapshot, and a fresh child is exactly
@@ -905,8 +906,8 @@ there is no `deciding`.)
 There is a race that puts a trigger label back on a child without anybody choosing to, and it
 fires routinely rather than rarely.
 
-`dispatcher.py`'s poller checks liveness against the same lagging `~/.allele/state.json`. Its
-`liveness()` does `session = live.get(sid)` and, when that is `None`, emits **`session_lost`**
+When Allele's control socket does not answer, `dispatcher.py`'s poller checks liveness against the
+same lagging state files. Its `liveness()` does `session = live.get(sid)` and, when that is `None`, emits **`session_lost`**
 — and a child you dispatched seconds ago, whose `session_id` is already in the ledger with
 status `active`, is `None` in a file that has not been written yet. `SKILL.md`'s handler for
 `session_lost` on a Linear ticket is *put the trigger label back and re-queue*. The poller then

@@ -11,6 +11,15 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Dispatcher reports blocked and suspended workers again (DEV-1632).** Allele moved its
+  sessions from one `state.json` to a file per workspace, and the poller went on reading the old
+  file, so `session_blocked` and `session_suspended` never fired and nothing said why. It now asks
+  Allele's control socket first and falls back to the workspace files, or to `state.json` for an
+  older Allele. A session in a closed workspace window is reported as suspended, not lost. When no
+  session state can be read, the poller emits an `error` instead of staying quiet.
+
 ### Added
 
 - **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
