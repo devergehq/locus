@@ -1181,7 +1181,7 @@ exits 0 only on `ok`:
 | It says | It means | Do |
 |---|---|---|
 | `ok` | every required check ran and succeeded | carry on |
-| `FAILING` | a required check exists and has not succeeded; each is shown with its state | `SKIPPED` is usually a draft. `QUEUED`, `PENDING` or `IN_PROGRESS` is not finished: wait and run it again. Anything else is the child's to fix |
+| `FAILING` | a required check exists and has not succeeded; each is shown with its state | `SKIPPED` is a draft, or a ready PR whose changed files made CI leave the job out. On a ready PR, find that rule in the workflow and report the skip and its reason; it is still not `ok`, and whether it is acceptable is your principal's call. `QUEUED`, `PENDING` or `IN_PROGRESS` is not finished: wait and run it again. Anything else is the child's to fix |
 | `MISSING` | a required check was never created | find out why, below |
 | `NOT SET` | nobody has said which checks matter in this repository | **stop.** Tell the Dispatcher, and ask for the names. Do not close, do not say "green", and do not pick names yourself, from this document or from what `gh` lists |
 | `UNKNOWN` | GitHub could not be read | run it again; if it goes on, report it |
