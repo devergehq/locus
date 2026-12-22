@@ -29,6 +29,10 @@ one instance installed. `doctor` prints both roots.
   review-posted KEY --approved-at N --body-file P
                                          Read-only: is the principal's approved review already
                                          on that pull request? What makes posting once safe.
+  land plan|check|where OWNER/REPO       Do the open pull requests work together? `plan` trial-merges
+                                         them in order and names each clash; `check` runs the tests
+                                         on the combined tree. Lives in land.py, which also runs
+                                         on its own. Never pushes, merges or labels.
   status                                 Ledger vs allele, as a table.
   doctor                                 Check env, auth, labels, paths.
 
@@ -1970,9 +1974,10 @@ class Poller:
         # `harvest` is LAST, and deliberately. It is the only section that makes a call off this
         # machine to anything but an API — it asks GitHub about every review a repository has
         # posted — so a slow one delays nothing but the heartbeat, and every event a human might
-        # act on has already been emitted by the time it starts.
+        # act on has already been emitted by the time it starts. (`land` now follows it, for the
+        # same reason: its first run on a repository clones it.)
         for section in (self.linear_triggers, self.review_requests, self.review_desk,
-                        self.liveness, self.harvest):
+                        self.liveness, self.harvest, self.land):
             try:
                 section(cfg, ledger, backlog)
             except Exception as exc:  # one failing source must never kill the poller
@@ -5202,6 +5207,27 @@ class Poller:
                     f"`review_desk_id` are one example of where it was seen, not the extent of "
                     f"it — this is said once per kind, not once per repository.")
 
+    def land(self, cfg: dict, ledger: dict, backlog: bool) -> None:
+        """Say which ready pull requests clash with each other, in the repositories named in
+        `land.repos`. Absent means none, so no existing instance starts cloning anything.
+
+        One GitHub query per repository when nothing moved. Each clash is told once per pair of
+        head commits, and `seen` is kept in poll state so a restart does not repeat it.
+        """
+        repos = (cfg.get("land") or {}).get("repos") or []
+        if not repos:
+            return
+        import land as land_program
+        held = self.state.setdefault("land", {})
+        for repo in repos:
+            # Per repository, so one that cannot be read does not hide a clash in the next.
+            try:
+                for event in land_program.broken_events(repo, str(instance()),
+                                                        held.setdefault(repo, {})):
+                    emit("land_broken", **event)
+            except Exception as exc:
+                self.error(f"land {repo}", exc)
+
     def harvest(self, cfg: dict, ledger: dict, backlog: bool) -> None:
         """Read posted reviews' outcomes back from GitHub, one repository a tick.
 
@@ -5506,6 +5532,11 @@ def cmd_poll(args) -> None:
         if args.once:
             return
         time.sleep(load_config()["limits"]["poll_interval_secs"])
+
+
+def cmd_land(args) -> None:
+    import land as land_program  # here, so an install missing the file loses only this command
+    sys.exit(land_program.main(args.rest, instance=args.root_instance, prog="dispatcher.py land"))
 
 
 # --------------------------------------------------------------------------- watch
@@ -7750,6 +7781,11 @@ def main() -> None:
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_review_posted)
 
+    p = sub.add_parser("land", add_help=False,
+                       help="do the open pull requests work together? plan | check | where")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p.set_defaults(fn=cmd_land)
+
     p = sub.add_parser("status", parents=[common])
     p.add_argument("--all", action="store_true")
     p.set_defaults(fn=cmd_status)
@@ -7764,7 +7800,8 @@ def main() -> None:
     # so exiting here would make it useless in exactly that case. It used to be handled with a
     # `try` around this line that printed two checks and stopped; `doctor` now carries on with
     # every check that needs neither the instance nor the config (DEV-979).
-    if args.cmd not in ("init", "doctor"):
+    # `land` finds its own too: it must work for a repository no instance serves.
+    if args.cmd not in ("init", "doctor", "land"):
         global _instance
         _instance = resolve_instance(getattr(args, "instance", None) or args.root_instance)
     args.fn(args)
