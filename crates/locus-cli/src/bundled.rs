@@ -237,6 +237,10 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
             include_str!("../../../skills/dispatcher/dispatcher.py"),
         ),
         (
+            "skills/dispatcher/land.py".into(),
+            include_str!("../../../skills/dispatcher/land.py"),
+        ),
+        (
             "skills/dispatcher/config.example.json".into(),
             include_str!("../../../skills/dispatcher/config.example.json"),
         ),

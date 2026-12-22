@@ -497,7 +497,7 @@ After `locus init`:
 ├── skills/             # Skill definitions (SKILL.md per skill)
 │   ├── council/
 │   ├── creative/
-│   ├── dispatcher/     # + dispatcher.py, config.example.json, workers/
+│   ├── dispatcher/     # + dispatcher.py, land.py, config.example.json, workers/
 │   ├── drafting-desk/  # design session before code; drives the drafting-desk CLI
 │   ├── first-principles/
 │   ├── goal-forge/     # turns prose into a /goal condition the evaluator can rule on

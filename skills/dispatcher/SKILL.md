@@ -519,7 +519,23 @@ a worker posts when Review Desk reports the draft approved, and not when anybody
 | `review_desk_unavailable` | Review Desk could not be used, and `state` says how. `absent` (only under `mode: on`) is an install that is not there; `broken` is one that is there and failing; `refused` is one that understood a request and said no — a review request it would not record, where `repo` and `number` name **one example** rather than the extent of it (`"example": true` says so, and one cause refuses a whole repository's worth); `unknown_liveness` means allele's state file could not be read, so nothing was dispatched rather than risk two sessions on one review. `call` says which Review Desk command failed, when it was one command rather than the install: a Review Desk can fail a write while answering a read, so **a hung install may say one line per call** — that is two facts, not one repeated. Tell your principal once per line, naming `detail`, the `repo` and the `call`, and carry on — **reviews still run the way they did before Review Desk existed.** On a `refused`, what is lost is the record of those requests on the Reviews list, not the reviewing: they are still dispatched and still reviewed, and the poller tries again every tick. |
 | `harvest_failed` | The harvest could not run, and `state` says how — `absent` (only under `mode: on`), `broken`, or `refused` by Review Desk itself. Tell your principal once, naming `detail` and the `repo`. **What is lost is only the recording of what became of findings on reviews already posted**; dispatching, reviewing and posting are all untouched. It retries on the next interval by itself. |
 | `harvest_recorded` | A harvest put something new in the record about a posted review — replies, resolved threads, or lines changed since it was posted. **Nothing to dispatch.** Report it if your principal is waiting on that review; otherwise it is one line in the log. |
+| `land_broken` | **Two ready pull requests clash, or one clashes with the base branch**, though GitHub may call each mergeable. `pr` is the one that has to change, `clashes_with` is what it clashes with (empty means the base branch), `files` are the conflicting files. `owner` and `other_owners` are the likely sessions. If `owner.sure` and its `state` shows it is open: SendMessage it the clash, the files and `base_sha`, and ask it to agree the fix with the other owner. **`sure: false` may be a reviewer, so ask that session whether the branch is theirs before you give it work.** No session: tell your principal. Do not merge, push or label anything yourself. It comes once per pair of head commits, so it will not be repeated. |
 | `error` | A single one is fine. The same error across several ticks, or any auth error: report it. |
+
+## Do the open pull requests work together?
+
+GitHub checks each pull request alone. `land` tries them together, and only reads GitHub: it never
+pushes, merges, labels or comments.
+
+- `D land plan OWNER/REPO` orders the ready pull requests, blockers first and then oldest,
+  trial-merges them in that order and prints each clash. It takes seconds and runs no code. Run it
+  before your principal merges several. `--drafts` looks further ahead.
+- `D land check OWNER/REPO` runs the repository's tests on the combined tree and finds the first
+  pull request that breaks them. **It runs unmerged code on this machine**, so run it when your
+  principal asks. It never runs a fork's code, and a bot's only with `--include-bots`. The command
+  comes from `--cmd` or `land.checks`.
+- `land.repos` in `config.json` lists where the poller looks by itself. It is empty until your
+  principal fills it in.
 
 ## Messages from workers
 

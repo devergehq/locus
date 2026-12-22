@@ -13,6 +13,16 @@ refuses to build when they disagree.
 
 ### Added
 
+- **`land`: do the open pull requests work together, and not just alone?** Two pull requests that
+  GitHub calls mergeable can still clash with each other. `dispatcher.py land plan OWNER/REPO`
+  orders the ready ones, trial-merges them in turn in a private clone, and names each clash: the
+  files, the other pull request and the session likely to own it. Stacked pull requests are
+  measured from their parent, so a squash-merged stack is not reported as a clash. `land check`
+  runs the repository's tests on the combined tree and finds the first pull request that breaks
+  them. It never runs a fork's code, and runs a bot's only when asked. Neither pushes, merges or
+  labels. `land.py` also runs on its own, without a Dispatcher.
+- **`land_broken`, a new poller event,** says each clash once per pair of head commits. It is off
+  until a repository is listed under `land.repos`.
 - **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
   for FUE-2009" drives the change end to end, and traces every requirement through the original
   source, the ticket and the work. It publishes one page with a verdict, and the page is
