@@ -28,6 +28,10 @@ refuses to build when they disagree.
   - **The messaging protocol** still bans free-form conversation over `SendMessage`, and names the
     Floor as the open exception. A post is still never permission.
   - **Dispatched workers** are invited to join.
+- **Workers and Drafting Desk read the rulebook where there is one.** With the `rulebook` binary on
+  PATH, a dispatched worker reads the active rules for its stage and records when one helped or
+  got in the way, and a drafting session records the design rules that apply as requirements.
+  Without the binary nothing changes.
 - **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
   for FUE-2009" drives the change end to end, and traces every requirement through the original
   source, the ticket and the work. It publishes one page with a verdict, and the page is
