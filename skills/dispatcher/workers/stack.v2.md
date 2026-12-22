@@ -28,8 +28,8 @@ This document is long because every line below cost somebody a verified defect. 
 nothing else, read these — each one links to the section that proves it.
 
 1. **A green tick is not CI.** `gh pr checks` exits 0 on a PR that ran no tests. Assert the
-   check *names* — Unit Test Coverage, API Lint, Contract Tests, Web Unit Tests,
-   Type Generation. (§7, *The gate*)
+   check *names* with `D ci-green OWNER/REPO#N`, which reads them from your instance's config.
+   The check names in this document's examples are invented; never use them. (§7, *The gate*)
 2. **A conflict anywhere below a child suppresses that child's CI**, silently, for every member
    above it. PR #101 sits in a `dev`-based stack, is not a draft, and has never had a single
    `pull_request` run, because positions 1 and 3 beneath it conflict. Check `mergeable` on every
@@ -318,7 +318,7 @@ conflict rule below, and a witness never *removes* another witness's edge.
    to `HEAD`, and a stack lands as **one** push — so competing bumps inside a stack collapse
    to whichever version the tip carries, and the losing CHANGELOG entries describe a version
    that was never published. **One bump, on the stack tip** — with one caveat that has to be
-   said in the same breath: a stack merge can stop partway (3b-ii), and if it stops below the
+   said in the same breath: a stack can land only in part (3b-ii), and if it stops below the
    tip then the breaking change has landed on `dev` and the bump has not. `publish-shared-types.yml`
    filters on `paths: packages/shared-types/package.json`, so it does not even fire. Put the rule
    in the plan comment together with its failure: **if the stack lands partially, the bump is
@@ -368,9 +368,9 @@ production" — put both in one stack and A is never deployed before B lands, wh
 opposite of what the ticket asked for.
 
 Say "one operation", not "atomically", and do not lean on atomicity anywhere. GitHub documents
-the opposite and `merge-queue.md` quotes it: *"Pull requests below it that merged successfully
-remain landed on the base branch. The failed pull request and the pull requests above it stay
-open."* A stack merge can stop partway. The release-boundary argument does not need atomicity —
+the opposite: when one member fails to merge, the members under it that already landed are not
+rolled back, while that member and everything over it are left unmerged. So a stack can land
+only in part. The release-boundary argument does not need atomicity —
 it needs only that no deploy happens between two members of one stack, which is true either
 way.
 
@@ -436,16 +436,15 @@ draft, and let the stack grow above it. It is wrong, and the reason is measurabl
 aesthetic.
 
 Every substantive job in `ci-checks.yml` is guarded on `github.event.pull_request.draft ==
-false` — lines 118, 196, 274, 361, 447 and 522, which is API Lint, Web Lint,
-Contract Tests, Web Unit Tests, Type Generation and Type Check, and Unit Test Coverage. And
-the same file says, at :38, that *"Jobs skipped via `if:` report as 'skipped', which satisfies
-required status checks"*. Put those together: **a draft PR runs none of the real checks and
+false`: API Lint, Web Lint, Contract Tests, Web Unit Tests, Type Generation and Type Check, and
+Unit Test Coverage. And GitHub counts a job that its own `if:` condition switched off as good
+enough for a required check. Put those together: **a draft PR runs none of the real checks and
 reports green anyway.** A held draft is not a safe parking space; it is a member of the stack
 that nothing has ever tested, wearing a passing tick, with live members built on top of it.
 
-`docs/ci/merge-queue.md` closes the other exit: *"A member is a draft, or unapproved →
-**Waits.** Not queued yet; keeps its position. No comment, no label change."* So the held draft
-also stalls the whole stack in the queue, silently, forever.
+The merge queue closes the other exit. When any member is still a draft, or has no approval, the
+queue holds the stack where it is and tells nobody: it posts nothing and leaves the labels alone. So
+the held draft also stalls the whole stack in the queue, silently, forever.
 
 So the split collapses. Whatever a gate blocks, the child is held the same way: it may be
 **built**, but it is **not linked into the stack and not readied**, and it therefore cannot be
@@ -1173,16 +1172,25 @@ was nothing to fail. A draft does the same thing for a different reason: its job
 So assert the **names**, present and successful, on every code child before you call it done:
 
 ```
-gh pr checks <n> --json name,state \
-  --jq '[.[]|select(.name|test("Unit Test Coverage|API Lint|Contract Tests|Web Unit Tests|Type Generation"))]
-        | if length < 5 then "MISSING: only \(length) of 5 substantive checks exist" 
-          else (map(select(.state!="SUCCESS"))|if length==0 then "ok" else "FAILING: \(.)" end) end'
+D ci-green <OWNER>/<REPO>#<n>
 ```
 
+The names come from `ci.required_checks` in your instance's `config.json`, for that repository. It
+exits 0 only on `ok`:
+
+| It says | It means | Do |
+|---|---|---|
+| `ok` | every required check ran and succeeded | carry on |
+| `FAILING` | a required check exists and has not succeeded; each is shown with its state | `SKIPPED` is usually a draft. `QUEUED`, `PENDING` or `IN_PROGRESS` is not finished: wait and run it again. Anything else is the child's to fix |
+| `MISSING` | a required check was never created | find out why, below |
+| `NOT SET` | nobody has said which checks matter in this repository | **stop.** Tell the Dispatcher, and ask for the names. Do not close, do not say "green", and do not pick names yourself, from this document or from what `gh` lists |
+| `UNKNOWN` | GitHub could not be read | run it again; if it goes on, report it |
+
 `MISSING` is the answer that matters, and per the section above it is a **live** outcome on a
-correctly-shaped stack, not a theoretical one. It means the PR is unstacked, or draft, or based on
-something the workflow filter does not match — the three failures this whole section exists to
-prevent, and the three that a green tick hides. Put the output in your closing comment rather
+correctly-shaped stack, not a theoretical one. It means the PR is unstacked, or draft, or conflicted, or
+based on something the workflow filter does not match — failures this whole section exists to
+prevent, and that a green tick hides. If every other check is there, the name in the config may be
+out of date: say so. Put the output in your closing comment rather
 than the word "green", and say the same thing in the child's appendix so it does not report a
 false green to you in the first place.
 
@@ -1191,9 +1199,8 @@ false green to you in the first place.
 **A stack you close on must contain no drafts.** This is not style; it is the difference
 between a stack that can merge and one that silently cannot.
 
-`docs/ci/merge-queue.md` is explicit about what a draft member does: *"A member is a draft, or
-unapproved → **Waits.** Not queued yet; keeps its position. **No comment, no label change**."*
-So a stack with one permanently-draft member, labelled on the tip by a human, sits in the queue
+Section 3d says what the queue does with a draft member: it waits for it, and gives no sign that it
+is waiting. So a stack with one permanently-draft member, labelled on the tip by a human, sits in the queue
 forever, says nothing, changes nothing, and looks exactly like a stack that is merging slowly.
 Worse, a PR that never leaves draft never fires `ready_for_review`, so by section 7's own
 argument it never gets CI — and every member above it is stacked on an untested base.
@@ -1225,8 +1232,8 @@ working normally rather than by anything going wrong.
 Member N+1 branches from member N's **pushed** branch — that is the whole benefit in 3c. Then
 member N runs the rest of `implement.md`: a blind review, fixes for its blockers, more pushes.
 Those commits land on branch N *after* branch N+1 forked from it. The stack is no longer linear,
-and `merge-queue.md`'s justification for verifying only the tip — *"the tip's tree already
-contains every member's changes"* — stops being true. The queue verifies a tree that is missing
+and the reason the queue can check the top member alone — that its tree includes the work of all the
+members under it — stops being true. The queue verifies a tree that is missing
 member N's review fixes, and every check reports green, because each PR's CI ran on its own
 branch and each branch is individually fine.
 
@@ -1265,21 +1272,21 @@ rather than something your principal finds.
 
 Nothing in this process merges anything, and there is no merge order to plan.
 
-`docs/ci/merge-queue.md` (EX-359) is the authority and you should read it before you touch a
-stack. Three things from it bind you:
+If the repository documents its merge queue, read that before you touch a stack. Three things bind
+you:
 
-- **The synchronous merge endpoint refuses stack members categorically** — not "fails a rule",
-  refuses before evaluating anything.
-- **Merging bottom-up destroys the stack's approvals, one level at a time.** The previous
-  version of this document instructed exactly that. It is the failure that document exists to
-  prevent.
-- **The queue resolves the stack via the `stack`/`stackEntry` GraphQL fields and merges it
-  atomically from the tip.** One place in the FIFO, one verification, one landing.
+- **GitHub's ordinary merge call does not work on a PR that is in a stack.** It is turned down for
+  being in one, before any rule or check is looked at, so satisfying the rules does not help.
+- **Never merge a stack from the bottom.** Each merge changes the base of the PR above it, which
+  loses that PR's approval, and so on up the stack. The previous version of this document
+  instructed exactly that.
+- **The queue reads the stack from the `stack`/`stackEntry` GraphQL fields and merges it from the
+  tip.** The whole stack takes one turn in the queue and is verified once.
 
-A stack enters the queue when a human applies `auto:merge` **to the tip**. Labelling any other
-member gets it removed with a comment telling them to label the tip instead.
+A stack enters the queue when a human applies `auto:merge` **to the tip**. On any lower
+member the label is taken off again, with a comment that points to the tip.
 
-**You never apply `auto:merge`.** That label merges code without asking anyone. It is
+**You never apply `auto:merge`.** Once it is on, nobody is asked again before the code lands. It is
 your principal's, and applying it is the act that ends the review — which is the thing your finish
 line stops short of by design.
 

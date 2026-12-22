@@ -540,6 +540,19 @@ pushes, merges, labels or comments.
 - `land.repos` in `config.json` lists where the poller looks by itself. It is empty until your
   principal fills it in.
 
+## Did the real checks pass?
+
+`D ci-green OWNER/REPO#N` says whether the CI checks that matter ran and passed. Coordinators use it
+before they call a stack done. The names come from `ci.required_checks` in `config.json`, for each
+repository, spelled exactly as GitHub shows them:
+
+```json
+"ci": { "required_checks": { "acme/storefront": ["Unit Tests", "Lint", "Type Check"] } }
+```
+
+Your principal chooses the names. `NOT SET` means the repository has none: ask for them, never guess
+them.
+
 ## Messages from workers
 
 Workers update their own ledger entries and labels and message you on every status change.

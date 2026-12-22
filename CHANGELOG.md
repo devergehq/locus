@@ -18,6 +18,14 @@ refuses to build when they disagree.
   got in the way, and a drafting session records the design rules that apply as requirements.
   Without the binary nothing changes.
 
+### Fixed
+
+- **A Dispatcher coordinator can call a stack green again (DEV-1667).** Its CI check looked for
+  example check names, so on a real repository it always answered `MISSING`. The new
+  `dispatcher.py ci-green OWNER/REPO#N` reads the names from `ci.required_checks` in the instance's
+  `config.json`, for each repository, and matches them exactly. **You have to add them**: a
+  repository with none gets `NOT SET`, never a pass.
+
 ## [0.5.28] — 2026-12-22
 
 ### Fixed
