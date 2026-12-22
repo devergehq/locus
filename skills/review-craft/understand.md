@@ -210,7 +210,7 @@ What it gives the review:
 - **Candidate findings.** Every matrix row that is `not_met` or `diverges`, and every trace note
   that is `dropped` or `mistranslated`, is a candidate. The Google question still decides
   whether it becomes one: name the action the author takes, or suppress it with the reason.
-- **Proof, by id.** A finding cites the evidence that shows it — "returns 503 when Portal 404s:
+- **Proof, by id.** A finding cites the evidence that shows it — "returns 503 when Bakery 404s:
   see E-14" — linked to `#E-14` on the published page, which opens that item. When it restates
   one of the run's own findings, it names that too (`run F-3`), so the finding traces to the
   run's matrix rows, criteria and drift by id rather than by which ids happen to overlap. A Blocker the app
@@ -299,8 +299,8 @@ sends them — the part's files, listed beside it.
 
 | | |
 |---|---|
-| ✗ | A nullable column on the clients table, a two-value enum and a fail-closed cast. |
-| ✓ | Each client's record lists the delivery methods it allows. |
+| ✗ | A nullable column on the price files table, a three-value status enum and a retry-safe job. |
+| ✓ | Each price file records whether it loaded, failed or was skipped. |
 
 **It is not the summary shortened, and the two do different jobs.** The one line says what the
 part does, for someone reading seven rows down a column and deciding which to open; the summary
@@ -546,7 +546,7 @@ being applied.
 **10 October 2026 (second change).** `brief_lint.py` arrived and enforces the limits in the tables
 above. Two of them were proposed looser in DEV-884 — 5 numbered problems and 8 rows in a flow —
 and this file won both, because one fact has one owner and the slots are stated here. The
-headline's slot read "under 20 words" against DEV-884's 25; Patrick ruled on 10 October 2026 that
+headline's slot read "under 20 words" against DEV-884's 25; the maintainer ruled on 10 October 2026 that
 it is **at most 20**, which is what it now says and what the linter checks, so Review Desk's
 real-length brief passed on all eighteen rules it then had. The options slot's "under 12 words" is
 read the same way and is checked. The 150-word total and the 20-word line limit both stand, and the

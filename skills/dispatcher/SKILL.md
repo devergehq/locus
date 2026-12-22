@@ -297,7 +297,7 @@ again however GitHub answers afterwards. `review_request_closed` carries the rev
 was written and `null` when none was, so you can say which it is without asking.
 
 **A review GitHub asks for again is a new round, even on a key your ledger says is `done`.**
-Your principal decided this on 15 October 2026, after #9404: GitHub requested a review again, the
+Your principal decided this on 15 October 2026, after #7404: GitHub requested a review again, the
 ledger said "done, round 2", and nothing was dispatched and nothing said. It now reaches you as an
 ordinary `review_request` carrying `"rerequested": true` and a `new_request` field saying which
 evidence it rests on, and you dispatch it exactly as you dispatch any other — a second round on

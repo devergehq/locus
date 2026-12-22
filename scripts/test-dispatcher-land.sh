@@ -303,7 +303,7 @@ class Land(unittest.TestCase):
         self.assertEqual(self.owners()[1]["session_id"], "writer")
 
     def test_the_ledger_and_the_branch_name(self):
-        self.pr(1, "fix-session-74ea7562", {"1": "1"})
+        self.pr(1, "fix-session-0a1b2c3d", {"1": "1"})
         self.pr(2, "two", {"2": "2"})
         folder = land.DISPATCHER_HOME / "acme/runtime/ledger"
         folder.mkdir(parents=True)
@@ -314,7 +314,7 @@ class Land(unittest.TestCase):
             {"mode": "implement", "session_id": "builder", "pr_url": url}))
         found = self.owners()
         self.assertEqual((found[1]["session_id"], found[2]["session_id"]),
-                         ("74ea7562", "builder"))
+                         ("0a1b2c3d", "builder"))
 
     # ---- check
     def ran(self):

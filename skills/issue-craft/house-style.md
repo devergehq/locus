@@ -121,7 +121,7 @@ afterthought.
 The form is a heading and a blockquote, immediately after the summary:
 
 ```markdown
-## Decision needed — Patrick
+## Decision needed — Dana
 
 > **Does the bulk path stay?** It has run once in production (5 Jan 2026, 86,412 events).
 > If it stays, the reset is scoped to the fees the rebuild repopulates. If it goes, the
@@ -215,9 +215,9 @@ When a decision lands, record it in the ask's own section, dated and attributed,
 question:
 
 ```markdown
-## Decision needed — Patrick
+## Decision needed — Dana
 
-> **Decided, 16 Sep 2026, Patrick:** the bulk path goes. `chargeId` becomes required.
+> **Decided, 16 Sep 2026, Dana:** the bulk path goes. `chargeId` becomes required.
 >
 > ~~**Does the bulk path stay?** ...~~
 ```

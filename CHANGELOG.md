@@ -70,8 +70,8 @@ refuses to build when they disagree.
   one pull request, `run show` a hub and its area sessions before and after a change, and `floor`
   what the message board costs. Cost per pull request is hidden when under 80% of them have a
   session, because the gap would make them look cheap.
-- **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
-  for FUE-2009" drives the change end to end, and traces every requirement through the original
+- **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #12" or "do the QA run
+  for BAK-12" drives the change end to end, and traces every requirement through the original
   source, the ticket and the work. It publishes one page with a verdict, and the page is
   rendered from a versioned JSON contract (`evidence-run/v1`, with a JSON Schema). It covers:
   - **Modes:** UI through headless Playwright, API as request and response with the rows and
@@ -246,8 +246,8 @@ v0.5.0..v0.5.23` says which release carried each.
   model not to raise it at session start; the subagent's cost is still stated, in one line,
   at the moment of delegating. (#106)
 - **A round is a posted review: new commits before a post update the review in place instead of
-  opening round 2.** Patrick's queue showed one pull request twice, round 1 and round 2 "changes
-  since your last review", though he had never posted round 1 — and the only new commits were
+  opening round 2.** The maintainer's queue showed one pull request twice, round 1 and round 2 "changes
+  since your last review", though they had never posted round 1 — and the only new commits were
   the author merging the base branch in. Another reached round 4 unposted before it merged.
   `Poller.record_request` now branches on `action` from `review open --json`: `created` is a
   round and reaches the Dispatcher as a `review_request`; `head_moved` is the SAME review on the
@@ -348,7 +348,7 @@ v0.5.0..v0.5.23` says which release carried each.
   release targets stay: `x86_64-apple-darwin` is still cross-compiled from the arm64 runner.
   Nothing pinned an Xcode version or `DEVELOPER_DIR`. (DEV-1233)
 - **A session is no longer called lost, or resumed over, on `~/.allele/state.json`'s word
-  alone.** On tc-portal#9676 the file put a `session_lost` on a session that went on working for
+  alone.** On lighthouse#7676 the file put a `session_lost` on a session that went on working for
   a day. The poller now asks Allele's socket first for `session_lost`, Review Desk resumes and
   moved heads, and uses the file only when the socket cannot be reached. An unreadable answer is
   "unknown" and dispatches nothing. Events carry `witness` / `liveness_witness`, and `SKILL.md`
@@ -560,7 +560,7 @@ v0.5.0..v0.5.23` says which release carried each.
 
 - **A review session kept running after its pull request merged, and the poller opened rounds on
   merged pull requests.** On 13 October 2026 the session for one real pull request was still
-  running hours after that pull request merged, telling Patrick "the draft was never posted" —
+  running hours after that pull request merged, telling the maintainer "the draft was never posted" —
   about a round opened after the author pushed that nothing was ever going to post. Four rounds
   on another are the same shape. Three things were true at once. `watch_stop_reason` was merge-aware
   on the `done` path only, so a review worker that was anything else — `active` mid-round,
@@ -587,7 +587,7 @@ v0.5.0..v0.5.23` says which release carried each.
   so that no round can be spent on it. The first cut of this recorded none, on the ticket's
   original wording; the review of that commit objected that this deletes the single row DEV-945
   exists to produce — a request nobody got to, on a pull request that then merged unreviewed,
-  which is the review that did not happen — and Patrick narrowed the criterion to match. A pull
+  which is the review that did not happen — and the maintainer narrowed the criterion to match. A pull
   request it HAS reviewed is never written to again, because `review open` on a head the author
   has pushed since is the next round. Nothing is dispatched from either case, and the event's
   `review_desk_id` says which one it was. A recorded-closed row is marked as such and held out of
@@ -609,7 +609,7 @@ v0.5.0..v0.5.23` says which release carried each.
   posted`, `finding link`, `review nit-ticket` — do not, because leaving one unsaid makes the
   record lie about what is on GitHub. `nits_to_ticket` still outlives the merge and is filed
   before the worker says its line.
-- **The Dispatcher discards a merged review worker itself**, by Patrick's decision on DEV-959: a
+- **The Dispatcher discards a merged review worker itself**, by the maintainer's decision on DEV-959: a
   narrow exception to `## Never`'s standing rule, written beside it, and covering only a review
   worker whose pull request GitHub reports merged or closed and which has stopped. Every other
   discard still needs the yes. Nothing in this repo calls `allele_sessions_discard`, which a
@@ -833,7 +833,7 @@ v0.5.0..v0.5.23` says which release carried each.
   changed since it was approved, records the post in the same transaction, and settles an
   uncertain earlier attempt by its tag. The `jq` + `gh api …/reviews` recipe, the
   `D review-posted` check and the `draft posted` that followed are gone from the path. A Review
-  Desk with no `post` command posts nothing and the worker says so in one line, by Patrick's
+  Desk with no `post` command posts nothing and the worker says so in one line, by the maintainer's
   decision on the ticket. (DEV-1369)
 - **CI runs once a pull request is ready, not on every push to every draft.** Both check
   workflows now trigger on `pull_request: [opened, reopened, synchronize, ready_for_review]`
@@ -1092,7 +1092,7 @@ One new skill: the house style for Linear issues, sibling to `review-craft`.
 
 - **`issue-craft`** (`9b6abfc`, DEV-669). Three skills described how to write a
   Linear ticket and they disagreed: `plan-issue` is a runbook welded to one
-  person's loop, `fuelled-feature-ticket` is a fixed six-section template for one
+  person's loop, `bakery-feature-ticket` is a fixed six-section template for one
   team, and nothing at all covered a spike, a record, a request or a security
   finding. This is one craft document, six thin shapes over a single contract,
   and a linter.

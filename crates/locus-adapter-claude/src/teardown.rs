@@ -249,7 +249,7 @@ mod tests {
     use std::fs;
     use tempfile::TempDir;
 
-    /// A settings.json shaped like Patrick's real one: seven `locus hook`
+    /// A settings.json shaped like the maintainer's real one: seven `locus hook`
     /// entries, a `tokenmaxer` hook on SessionStart and SessionEnd, Locus
     /// permissions, and a Locus statusline.
     fn realistic_settings() -> serde_json::Value {

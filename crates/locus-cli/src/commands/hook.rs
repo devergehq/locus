@@ -2043,8 +2043,8 @@ mod tests {
             Some("allele".to_string())
         );
         assert_eq!(
-            parse_locus_project_name("---\nname: the-long-burn\n---\n"),
-            Some("the-long-burn".to_string())
+            parse_locus_project_name("---\nname: lighthouse\n---\n"),
+            Some("lighthouse".to_string())
         );
         assert_eq!(parse_locus_project_name("no name here\n"), None);
         assert_eq!(parse_locus_project_name("name: \n"), None);
@@ -2271,10 +2271,7 @@ mod tests {
             "**/.allele/workspaces/allele/**",
             "/Users/test/.allele/workspaces/allele/abc"
         ));
-        assert!(simple_glob_match(
-            "**/the-long-burn",
-            "/Users/test/the-long-burn"
-        ));
+        assert!(simple_glob_match("**/lighthouse", "/Users/test/lighthouse"));
         assert!(!simple_glob_match(
             "**/.allele/workspaces/allele/**",
             "/Users/test/other/path"
