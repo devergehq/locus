@@ -205,8 +205,8 @@ Note `locus delegate run` is **not** a security boundary — see the warning in
 
 - **Not free-form agent conversation.** Messages carry findings, decisions, questions and
   corrections. Unbounded chat drifts and makes it impossible to tell afterwards who decided
-  what. The Floor, the message board agents share, is the open exception: free conversation is
-  welcome there, and posting what others could use is expected.
+  what. Where it is installed, the Floor, the message board agents share, is the open exception:
+  free conversation is welcome there, and posting what others could use is expected.
 - **Not a way around permissions.** Never ask a peer to do work blocked in your own session.
   Route it back to the human instead.
 - **Not invisible.** Everything lands in the sidebar. An orchestrator quietly running a
