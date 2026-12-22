@@ -161,6 +161,22 @@ ok "  is named" "$(says 'FAILED for acme/gone: no such')" yes
 ok "  and the others are still saved" "$(sql "SELECT COUNT(*) FROM prs")" 3
 run report --weeks 1
 ok "cost is hidden when most PRs have no session" "$(says ' hidden ')" yes
+
+# Records of a shape nobody expected: one breaks the reading, the other only the writing.
+printf '%s\n' '{"type":"pr-link","prRepository":"acme/shop"}' >"$work/projects/p/eeeeeeee-5.jsonl"
+printf '%s\n' '{"type":"user","origin":{"kind":"peer","msg_id":"d9"},"gitBranch":"half","message":{"content":"x"}}' >"$work/projects/p/ffffffff-6.jsonl"
+sleep 0.05
+printf '%s\n' '{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","message":{"id":"g1","model":"m1","usage":{"output_tokens":7}}}' >"$work/projects/p/99999999-7.jsonl"
+run collect --no-github
+ok "a transcript that cannot be saved makes collect exit 1" "$code" 1
+ok "  both are named" "$(grep -c 'transcripts: FAILED for p/' "$work/out")" 2
+ok "  the ones after them are saved" "$(sql "SELECT output FROM messages WHERE id='g1'")" 7
+ok "  and nothing of the failed one is" "$(sql "SELECT COUNT(*) FROM sessions WHERE id='ffffffff-6'")" 0
+printf '%s\n' '{"type":"pr-link","prRepository":"acme/shop","prNumber":9}' >"$work/projects/p/eeeeeeee-5.jsonl"
+rm "$work/projects/p/ffffffff-6.jsonl"
+run collect --no-github
+ok "  and a mended one is read next time" "$code$(sql "SELECT number FROM session_prs WHERE session='eeeeeeee-5'")" 09
+
 echo "not a database, just text long enough to be read as a header......................................." >"$work/rd.db"
 run collect --no-github
 ok "a broken Review Desk store is loud" "$code$(says 'review desk: FAILED')" 1yes

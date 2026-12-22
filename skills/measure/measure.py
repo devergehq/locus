@@ -191,6 +191,32 @@ def read_transcript(path):
     return out
 
 
+def save_transcript(db, path):
+    """Save one transcript's counts. Returns how many of its lines could not be read."""
+    t = read_transcript(path)
+    s = t["session"]
+    db.execute("INSERT INTO sessions VALUES (?,?) ON CONFLICT(id) DO UPDATE "
+               "SET project=COALESCE(project, excluded.project)", (s, t["project"]))
+    db.executemany(
+        "INSERT INTO messages VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
+        "input=MAX(input,excluded.input), output=MAX(output,excluded.output), "
+        "cache_read=MAX(cache_read,excluded.cache_read), "
+        "cache_write=MAX(cache_write,excluded.cache_write), "
+        "floor_calls=MAX(floor_calls,excluded.floor_calls), "
+        "floor_woken=MAX(floor_woken,excluded.floor_woken) WHERE session=excluded.session",
+        [(i, s, *row) for i, row in t["messages"].items()])
+    for column, rows in (("sender", t["sent"]), ("receiver", t["received"])):
+        db.executemany(
+            f"INSERT INTO direct (id, {column}, at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE "
+            f"SET {column}=COALESCE({column}, excluded.{column}), at=MIN(at, excluded.at)",
+            [(i, s, at) for i, at in rows])
+    db.executemany("INSERT OR IGNORE INTO session_prs VALUES (?,?,?)",
+                   [(s, r, n) for r, n in t["prs"]])
+    db.executemany("INSERT OR IGNORE INTO session_branches VALUES (?,?)",
+                   [(s, b) for b in t["branches"]])
+    return t["bad"]
+
+
 def collect_transcripts(db):
     known = {p: (s, m) for p, s, m in db.execute("SELECT path, size, mtime FROM files")}
     found = []
@@ -203,38 +229,31 @@ def collect_transcripts(db):
     # Resuming a session can copy its messages into a new file. Oldest file first means the
     # session that did the work keeps them.
     found.sort(key=lambda f: (f[0], str(f[1])))
-    read = bad = 0
+    read = bad = failed = 0
+    db.execute("BEGIN")  # so that each savepoint is not a commit of its own
     for _, path, size, mtime in found:
         key = str(path.relative_to(TRANSCRIPTS))
         if known.get(key) == (size, mtime):
             continue
+        db.execute("SAVEPOINT one_file")
         try:
-            t = read_transcript(path)
+            bad += save_transcript(db, path)
+            # Last, so that a file that failed is not marked as read and is tried again next time.
+            db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (key, size, mtime))
+            read += 1
         except FileNotFoundError:
-            continue
-        read, bad, s = read + 1, bad + t["bad"], t["session"]
-        db.execute("INSERT INTO sessions VALUES (?,?) ON CONFLICT(id) DO UPDATE "
-                   "SET project=COALESCE(project, excluded.project)", (s, t["project"]))
-        db.executemany(
-            "INSERT INTO messages VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
-            "input=MAX(input,excluded.input), output=MAX(output,excluded.output), "
-            "cache_read=MAX(cache_read,excluded.cache_read), "
-            "cache_write=MAX(cache_write,excluded.cache_write), "
-            "floor_calls=MAX(floor_calls,excluded.floor_calls), "
-            "floor_woken=MAX(floor_woken,excluded.floor_woken) WHERE session=excluded.session",
-            [(i, s, *row) for i, row in t["messages"].items()])
-        for column, rows in (("sender", t["sent"]), ("receiver", t["received"])):
-            db.executemany(
-                f"INSERT INTO direct (id, {column}, at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE "
-                f"SET {column}=COALESCE({column}, excluded.{column}), at=MIN(at, excluded.at)",
-                [(i, s, at) for i, at in rows])
-        db.executemany("INSERT OR IGNORE INTO session_prs VALUES (?,?,?)",
-                       [(s, r, n) for r, n in t["prs"]])
-        db.executemany("INSERT OR IGNORE INTO session_branches VALUES (?,?)",
-                       [(s, b) for b in t["branches"]])
-        db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (key, size, mtime))
+            db.execute("ROLLBACK TO one_file")
+        except Exception as e:
+            # One record of a shape nobody expected must not cost every other transcript, and they
+            # expire. If this file is the original of a resumed session, the copy keeps the messages
+            # they share even after a retry: the totals are right, but credited to the copy.
+            db.execute("ROLLBACK TO one_file")
+            failed += 1
+            print(f"transcripts: FAILED for {key}: {type(e).__name__}: {e}")
+        db.execute("RELEASE one_file")
     note = f", {bad} unreadable lines skipped" if bad else ""
     print(f"transcripts: {len(found)} found, {read} new or changed{note}")
+    return not failed
 
 
 # ------------------------------------------------- GitHub, Review Desk, Floor
@@ -334,10 +353,9 @@ def collect(args):
     db = store(create=True)
     # Each source is saved on its own: transcripts expire, so nothing later may lose them.
     with db:
-        collect_transcripts(db)
+        ok = collect_transcripts(db)
         db.execute("INSERT OR IGNORE INTO meta VALUES ('first_collect', ?)",
                    (int(dt.datetime.now().timestamp()),))
-    ok = True
     for step in ([] if args.no_github else [collect_github]) + [collect_review_desk, collect_floor]:
         with db:
             ok = step(db) and ok
