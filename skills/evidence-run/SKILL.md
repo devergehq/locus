@@ -1,7 +1,7 @@
 ---
 id: evidence-run
 name: Evidence Run
-description: Agentic QA — drive a PR, a branch or your own uncommitted work end to end (UI through a headless browser, API as request and response with the rows and queue entries it wrote, CLI and data jobs as input, command and output), trace every requirement from its original source through the ticket to the work, and publish one evidence page rendered from a versioned JSON contract, with a verdict. Re-runs after fixes are surgical — only the open, failed or touched rows run again — and the page shows run 1 → run 2. USE WHEN the user says "evidence run", "evidence pass", "run an evidence pass on PR #59", "do the QA run for BAK-2009", "QA run", "agentic UAT", "UAT this", "prove it works", "re-run the evidence", "requirements traceability", or a review needs to show the change working against its requirements.
+description: Agentic QA — drive a PR, a branch or your own uncommitted work end to end (UI through a headless browser, API as request and response with the rows and queue entries it wrote, CLI and data jobs as input, command and output), trace every requirement from its original source through the ticket to the work, and publish one evidence page rendered from a versioned JSON contract, with a verdict. Re-runs after fixes are surgical — only the open, failed or touched rows run again — and the page shows run 1 → run 2. USE WHEN the user says "evidence run", "evidence pass", "run an evidence pass on PR #12", "do the QA run for BAK-12", "QA run", "agentic UAT", "UAT this", "prove it works", "re-run the evidence", "requirements traceability", or a review needs to show the change working against its requirements.
 triggers:
   - evidence run
   - evidence pass
@@ -31,8 +31,8 @@ every change looks the same and Review Desk, a review and a person can all read 
 
 | Say | Gets |
 |---|---|
-| "run an evidence pass on PR #59" | a full run against the PR's head and its linked tickets |
-| "do the QA run for BAK-2009" | the ticket's branch or PR, found from the ticket |
+| "run an evidence pass on PR #12" | a full run against the PR's head and its linked tickets |
+| "do the QA run for BAK-12" | the ticket's branch or PR, found from the ticket |
 | "evidence run on this branch" / "on my changes" | the branch, or the working tree, with no PR |
 | "re-run the evidence" | a **surgical** run: only what is open or what the new commits touched |
 
@@ -116,7 +116,7 @@ Pencil design `qa-skill-artifact.pen` (16 December 2026): the header with the ve
 run strip, three requirement lanes, the matrix with one dot per run, evidence by flow, findings
 beside the verdict, the test plan and the success lines, each drawn at desktop and 400px.
 
-**17 December 2026.** Hardened after the first live run (`bakery` PR #62, real sign-in
+**17 December 2026.** Hardened after the first live run (`bakery`, real sign-in
 through a local identity app). That run found the harness would have written the login POST,
 password included, into its evidence, and that the linter missed a password in a form or JSON
 body kept as text, and an OAuth code in a callback URL. Now sign-in traffic is never captured,

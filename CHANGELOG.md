@@ -62,8 +62,8 @@ refuses to build when they disagree.
   one pull request, `run show` a hub and its area sessions before and after a change, and `floor`
   what the message board costs. Cost per pull request is hidden when under 80% of them have a
   session, because the gap would make them look cheap.
-- **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
-  for BAK-2009" drives the change end to end, and traces every requirement through the original
+- **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #12" or "do the QA run
+  for BAK-12" drives the change end to end, and traces every requirement through the original
   source, the ticket and the work. It publishes one page with a verdict, and the page is
   rendered from a versioned JSON contract (`evidence-run/v1`, with a JSON Schema). It covers:
   - **Modes:** UI through headless Playwright, API as request and response with the rows and

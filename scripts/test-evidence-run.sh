@@ -90,7 +90,7 @@ f=$(broken stublistok 's=next(e for e in d["evidence"] if e.get("stubbed")); s["
 ok "a list of declared stubs passes"               "$(lint "$f" --no-files)" 0
 f=$(broken change 'd["run"]["env"]["stubs"][0]["origin"] = "change"')
 ok "a stub the change ships passes"                "$(lint "$f" --no-files)" 0
-f=$(broken blockedmet 'r=next(r for r in d["matrix"] if r["status"]=="met"); r["blocked_by"]="BAK-1970"')
+f=$(broken blockedmet 'r=next(r for r in d["matrix"] if r["status"]=="met"); r["blocked_by"]="BAK-15"')
 ok "blocked_by on a met row fails"                 "$(lint "$f" --no-files)" 1
 
 echo "The verdict"
@@ -105,9 +105,9 @@ owned='cited={m for f in d["findings"] if f.get("status","open")=="open" for m i
 f=$(broken owned "$owned")
 ok "ready_with_fixes with an owned unmet row fails" "$(lint "$f" --no-files)" 1
 ok "and says it is request_changes"                "$(says 'which is request_changes')" yes
-f=$(broken blocked "$owned; r[\"blocked_by\"] = \"BAK-1970 (R5)\"")
+f=$(broken blocked "$owned; r[\"blocked_by\"] = \"BAK-15 (R2)\"")
 ok "unless the row is blocked_by other work"       "$(lint "$f" --no-files)" 0
-f=$(broken blockedready "$owned; r[\"blocked_by\"] = \"BAK-1970 (R5)\"; d[\"verdict\"][\"decision\"] = \"ready\"; d[\"runs\"][-1][\"verdict\"] = \"ready\"")
+f=$(broken blockedready "$owned; r[\"blocked_by\"] = \"BAK-15 (R2)\"; d[\"verdict\"][\"decision\"] = \"ready\"; d[\"runs\"][-1][\"verdict\"] = \"ready\"")
 ok "but ready with a blocked_by row still fails"   "$(lint "$f" --no-files)" 1
 f=$(broken disagree 'd["runs"][-1]["verdict"] = "blocked"')
 ok "a run whose verdict disagrees fails"           "$(lint "$f" --no-files)" 1

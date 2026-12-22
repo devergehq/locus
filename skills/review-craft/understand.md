@@ -299,8 +299,8 @@ sends them — the part's files, listed beside it.
 
 | | |
 |---|---|
-| ✗ | A nullable column on the clients table, a two-value enum and a fail-closed cast. |
-| ✓ | Each client's record lists the delivery methods it allows. |
+| ✗ | A nullable column on the price files table, a three-value status enum and a retry-safe job. |
+| ✓ | Each price file records whether it loaded, failed or was skipped. |
 
 **It is not the summary shortened, and the two do different jobs.** The one line says what the
 part does, for someone reading seven rows down a column and deciding which to open; the summary
