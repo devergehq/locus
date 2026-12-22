@@ -1184,14 +1184,15 @@ exits 0 only on `ok`:
 | `FAILING` | a required check exists and has not succeeded; each is shown with its state | `SKIPPED` has three causes, below. `QUEUED`, `PENDING` or `IN_PROGRESS` is not finished: wait and run it again. Anything else is the child's to fix |
 | `MISSING` | a required check was never created | find out why, below |
 | `NOT SET` | nobody has said which checks matter in this repository | **stop.** Tell the Dispatcher, and ask for the names. Do not close, do not say "green", and do not pick names yourself, from this document or from what `gh` lists |
-| `UNKNOWN` | GitHub could not be read | run it again; if it goes on, report it |
+| `UNKNOWN` | GitHub or `config.json` could not be read; the message says which | GitHub: run it again, and report it if it goes on. `config.json`: **stop** and tell the Dispatcher, because running it again will not help |
 
 **`SKIPPED` is never `ok`, so find out which of these it is, in this order:**
 
 1. **The PR is a draft.** Nothing has run yet.
-2. **A job it depends on failed or was cancelled.** Read the job's `needs:` in the workflow and check
-   that each of those jobs passed, whether or not it is a required check. If one did not, these
-   tests never ran because something is broken: treat it as `FAILING`.
+2. **A job it depends on failed or was cancelled.** Read the job's `needs:` in the workflow. If any
+   of those jobs failed or was cancelled, whether or not it is a required check, these tests never
+   ran because something is broken: treat it as `FAILING`. If one was itself skipped, ask these
+   same questions about that job.
 3. **The changed files made CI leave the job out.** Say this only when you have ruled out the first
    two and found the rule in the workflow. The table at close time says what to do with it.
 
