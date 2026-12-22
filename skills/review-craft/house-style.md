@@ -242,7 +242,7 @@ finding the app can show is shown**: the **What** line names the evidence id, li
 anchor on the published page.
 
 ```markdown
-> **What** · Deleting the last Draft answers 503 and rolls back, because Portal 404s the
+> **What** · Deleting the last Draft answers 503 and rolls back, because Bakery 404s the
 > transition route ([E-14](https://claude.ai/artifact/…#E-14)).
 ```
 
@@ -273,7 +273,7 @@ image in the review, directly under the finding's prose:
 - **The alt text is the E-id and what the image shows**, so the proof reads without the image.
 - **Host it on the repository's `pr-assets` branch**, the way every PR image here already is:
   GitHub has no API for its drag-and-drop upload. Use the folder the repository already uses
-  (`pr-assets/pr-<n>/` in Fini, `pr-assets/<ticket>/` in tc-portal), name the file by its id
+  (`pr-assets/pr-<n>/` in `bakery`, `pr-assets/<ticket>/` in `lighthouse`), name the file by its id
   (`E-12-empty-definition-export.png`), and link it raw. Commit only the images the posted
   findings cite, and only when the reviewer signs off, never before.
 - **Never use the artifact URL as an image source.** It will not render for the author.

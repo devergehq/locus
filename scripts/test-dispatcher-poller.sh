@@ -166,7 +166,7 @@ DESK
 }
 
 # done_entry <key> <updated_at>: a ledger entry marked `done`, with the stamp DEV-996's second
-# test of "new" compares against. `entry` above writes no `updated_at`, and that half of Patrick's
+# test of "new" compares against. `entry` above writes no `updated_at`, and that half of the maintainer's
 # definition is a comparison against it -- so an entry without one tests the fallback, not the rule.
 done_entry () {
   mkdir -p "$work/inst/runtime/ledger"
@@ -481,7 +481,7 @@ elif scenario == "pr_state_rows":
     # Both write paths are replaced rather than let through to the stand-in: what is under test
     # is which call is made for which row, and either one reaching a `review-desk` on PATH would
     # be a write. `record_request` is the OPEN path; `open_request` behind a clean `find_request`
-    # is the closed path's narrowed one (DEV-959 as Patrick amended it: a closed pull request
+    # is the closed path's narrowed one (DEV-959 as the maintainer amended it: a closed pull request
     # Review Desk has never held a review of is still recorded, once).
     asked, opened = [], []
     # `(action, previous)` since DEV-962: a mock that hands back one value makes the
@@ -654,7 +654,7 @@ elif scenario == "status_sources":
 
 elif scenario.startswith("redispatch"):
     # DEV-996 part 1. The fixtures all share one page shape and one `gh`, because what differs
-    # between them is only which half of Patrick's definition of "new" is in play.
+    # between them is only which half of the maintainer's definition of "new" is in play.
     #
     # 9999 is the control and it NEVER leaves the page. Without it the withdrawal tick would be an
     # empty search, `trust_empty` would refuse to believe it, and the key would never leave
@@ -1181,7 +1181,7 @@ ok "a CLOSED row never takes it either"              "$(sed -n '/"phase": "recor
 ok "a lower-case \`merged\` is read the same way"     "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9605' || true)" "0"
 ok "an OPEN row still takes it"                      "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9601' || true)" "1"
 # But a closed pull request Review Desk has never held a review of IS recorded, exactly once, by
-# the narrow path. Patrick amended the criterion for this: a request nobody got to, on a pull
+# the narrow path. The maintainer amended the criterion for this: a request nobody got to, on a pull
 # request that then merged unreviewed, is the row DEV-945 exists to produce.
 ok "a never-reviewed MERGED row is still recorded"   "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9602' || true)" "1"
 ok "  and a never-reviewed CLOSED one too"           "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9603' || true)" "1"
@@ -1283,8 +1283,8 @@ ok "REVIEWS_Q asks for each row's state"             "$(grep -c 'number title ur
 # ---- DEV-996: a new request re-dispatches, and Review Desk hears about the request -----------
 #
 # #9404 on 15 October 2026: GitHub requested a review again, the ledger said "done, round 2", and
-# nothing was dispatched and nothing said. Patrick's decision on the ticket is that a NEW request
-# starts a new round, and his definition of new is two tests -- it went away and came back, or the
+# nothing was dispatched and nothing said. The maintainer's decision on the ticket is that a NEW request
+# starts a new round, and their definition of new is two tests -- it went away and came back, or the
 # request event postdates the ledger. A request that never went away is not new.
 
 printf '\nDEV-996 -- a new request on a `done` entry\n'

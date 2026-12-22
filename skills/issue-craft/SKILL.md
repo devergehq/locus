@@ -48,7 +48,7 @@ Everything below is argued in `house-style.md`. This is the part worth holding i
 - **Headings are the skeleton. Folds are not.** A reader scanning the headings and the bold should
   come away with the argument. A ticket with no headings has no hierarchy.
 - **The ask gets its own heading, near the top, with the owner named.** `## Decision needed —
-  Patrick`, then a blockquote with the question in bold. Never a trailing sentence, never in a
+  Dana`, then a blockquote with the question in bold. Never a trailing sentence, never in a
   fold. Readiness is a label, withheld while the ask is open.
 - **Fold raw evidence, method and bulk. Never fold the acceptance criteria, the scope, or the ask.**
   If a section is short enough to read, do not fold it; if it is long, keep the answer visible and

@@ -134,7 +134,7 @@ every item is stubbed and which has no note.
 not need (an undeclared dependency, a missing migration), that is a finding, and the workaround
 goes in `plan.workarounds` with the evidence of the failure it worked around.
 
-**Services the change runs against.** List each one (another app, a local Portal, a queue) in
+**Services the change runs against.** List each one (another app, a local Bakery, a queue) in
 `run.env.dependencies` with the ref it ran at. When the run had to bring one forward before the
 change would work (the change calls an endpoint the local copy did not have yet), set
 `brought_forward: true` and say what it needed. That is the environment catching up, not a
@@ -182,7 +182,7 @@ ids and matrix rows.
 
 **Rows waiting on other work.** When a requirement cannot be met until another ticket lands (the
 API a screen reads), the row is `not_met` (or `partial`, or `not_run`) with
-`blocked_by: "FUE-1970 (R5)"`. It still counts as not met, so the verdict cannot be `ready`. But
+`blocked_by: "BAK-1970 (R5)"`. It still counts as not met, so the verdict cannot be `ready`. But
 it is not the author's to fix here, so on its own it does not make the verdict
 `request_changes`. Name those rows in `verdict.missing`, so the reader sees what the change
 cannot show yet. The linter enforces the line: `ready_with_fixes` with a row not met, that has
