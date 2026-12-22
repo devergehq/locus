@@ -884,7 +884,7 @@ pull_request_template.md            docs/pull_request_template.md
 The three GitHub auto-fill paths are there because most repositories use them. But **a repository
 that wants a new PR body to arrive empty has to keep its templates somewhere GitHub does not
 recognise** — an auto-filled body means untouched boilerplate is not an empty body, so a
-"description present" check passes while the author has written nothing. Repositories that have
+check that only asks for some text is satisfied by a template nobody filled in. Repositories that have
 worked that out are exactly the ones with a considered template convention, which is why the list
 looks past GitHub's conventions instead of assuming they are the whole story.
 

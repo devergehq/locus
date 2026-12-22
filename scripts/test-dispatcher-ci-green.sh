@@ -121,6 +121,11 @@ config '{"ci":{"required_checks":{"acme/storefront":"Lint"}}}';       gate; unse
 config '{"ci":{"required_checks":{"acme/storefront":["Lint",""]}}}';  gate; unset_is "a blank name"
 config '{"ci":{"required_checks":{"acme/storefront":["Lint"],"Acme/Storefront":["Unit Tests"]}}}'
 gate; unset_is "the same repository twice"
+config '{"ci":{"required_checks":{"acme/storefront":["Lint","Never Ran"],"acme/storefront":["Lint"]}}}'
+gate
+ok "the same key twice does not drop the first list" "$out" \
+  "UNKNOWN: INST/config.json could not be read: 'acme/storefront' is written twice"
+ok "the same key twice: exits 1" "$rc" 1
 cp "$root/skills/dispatcher/config.example.json" "$inst/config.json"; gate; unset_is "the shipped template"
 
 printf '\nThe coordinator runs this gate\n'

@@ -5586,13 +5586,23 @@ def ci_verdict(names: list[str], checks: list[dict]) -> tuple[bool, str]:
     return True, f"ok: {len(names)} of {len(names)} required checks passed"
 
 
+def no_repeats(pairs: list[tuple]) -> dict:
+    """Refuse a key written twice. JSON keeps the last one in silence, so the checks listed under
+    the first would be dropped and the shorter list could pass."""
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        keys = [k for k, _ in pairs]
+        raise ValueError(f"{next(k for k in keys if keys.count(k) > 1)!r} is written twice")
+    return found
+
+
 def cmd_ci_green(args) -> None:
     match = re.fullmatch(r"([\w.-]+/[\w.-]+)#(\d+)", args.pr)
     if not match:
         raise SystemExit(f"'{args.pr}' is not OWNER/REPO#N")
     repo, number = match.groups()
     try:
-        cfg = load_config()
+        cfg = json.loads((instance() / "config.json").read_text(), object_pairs_hook=no_repeats)
     except (OSError, ValueError) as exc:
         raise SystemExit(f"UNKNOWN: {instance() / 'config.json'} could not be read: {exc}")
     try:

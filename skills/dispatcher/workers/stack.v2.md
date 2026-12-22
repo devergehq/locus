@@ -1181,10 +1181,19 @@ exits 0 only on `ok`:
 | It says | It means | Do |
 |---|---|---|
 | `ok` | every required check ran and succeeded | carry on |
-| `FAILING` | a required check exists and has not succeeded; each is shown with its state | `SKIPPED` is a draft, or a ready PR whose changed files made CI leave the job out. On a ready PR, find that rule in the workflow and report the skip and its reason; it is still not `ok`, and whether it is acceptable is your principal's call. `QUEUED`, `PENDING` or `IN_PROGRESS` is not finished: wait and run it again. Anything else is the child's to fix |
+| `FAILING` | a required check exists and has not succeeded; each is shown with its state | `SKIPPED` has three causes, below. `QUEUED`, `PENDING` or `IN_PROGRESS` is not finished: wait and run it again. Anything else is the child's to fix |
 | `MISSING` | a required check was never created | find out why, below |
 | `NOT SET` | nobody has said which checks matter in this repository | **stop.** Tell the Dispatcher, and ask for the names. Do not close, do not say "green", and do not pick names yourself, from this document or from what `gh` lists |
 | `UNKNOWN` | GitHub could not be read | run it again; if it goes on, report it |
+
+**`SKIPPED` is never `ok`, so find out which of these it is, in this order:**
+
+1. **The PR is a draft.** Nothing has run yet.
+2. **A job it depends on failed or was cancelled.** Read the job's `needs:` in the workflow and check
+   that each of those jobs passed, whether or not it is a required check. If one did not, these
+   tests never ran because something is broken: treat it as `FAILING`.
+3. **The changed files made CI leave the job out.** Say this only when you have ruled out the first
+   two and found the rule in the workflow. The table at close time says what to do with it.
 
 `MISSING` is the answer that matters, and per the section above it is a **live** outcome on a
 correctly-shaped stack, not a theoretical one. It means the PR is unstacked, or draft, or conflicted, or
@@ -1211,7 +1220,8 @@ of the stack for this reason. What is left for close time is the check:
 
 | At close time, a member is | Then |
 |---|---|
-| open, linked, not a draft, named checks green | normal `done` |
+| open, linked, not a draft, `ci-green` says `ok` | normal `done` |
+| the same, but `ci-green` says only `FAILING`, every check it names is `SKIPPED`, and each one is cause 3 above | `done`. In the closing comment, list each skipped check and the rule that skipped it under **what you did not verify**. Never call it green |
 | still a draft for any reason | **it is not a member.** Unlink it, mark the child `deferred` |
 
 Unlinking means relinking the stack without it (`gh stack link --base dev` with the remaining
@@ -1430,7 +1440,7 @@ victory over unfinished work — it is the difference between "blocked on your p
 and "blocked on your principal" left as a session quietly waiting where nobody will look.
 
 **Verify the artefact, not the status.** A code child is finished when its PR exists, is
-linked into the stack, is not a draft and CI is green — not when its ledger says `done`. A
+linked into the stack, is not a draft and passes the close-time table in section 7 — not when its ledger says `done`. A
 decision child is finished when every one of its acceptance criteria has a recorded answer —
 not when a session reports done with two of four answered. **Read the criteria for where each
 answer is meant to land, and look there.** Six of EX-527's seven criteria record their answers
