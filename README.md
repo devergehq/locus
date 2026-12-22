@@ -502,6 +502,7 @@ After `locus init`:
 │   ├── first-principles/
 │   ├── goal-forge/     # turns prose into a /goal condition the evaluator can rule on
 │   ├── iterative-depth/
+│   ├── measure/        # tokens, waiting and rework per merged PR
 │   ├── red-team/
 │   ├── research/
 │   ├── review-craft/   # + review_lint.py, lenses, house style, example
