@@ -2237,23 +2237,23 @@ ok "  and the poller keeps going"                      "$rc" 0
 printf '\nA state file that is behind is not believed (DEV-1056)\n'
 # The socket is asked before a session is called lost or a review is resumed over it. Without a
 # socket nothing changes -- every test above runs with none -- and these give it one.
-echo '{"result":"status","session":{"session_id":"s-9676","state":"running","state_age_secs":173}}' > "$work/allele.answer"
+echo '{"result":"status","session":{"session_id":"s-7676","state":"running","state_age_secs":173}}' > "$work/allele.answer"
 allele_up
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 rc=$(run "$disp" poll 1)
 ok "absent from the state file, running in Allele: not lost" "$(count '"event": "session_lost"')" 0
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 work_doc draft_approved 12 acme/portal 440 1791520600 gh-portal-440
 rc=$(run "$disp" poll 1)
 ok "  and an approved draft is not resumed over it"     "$(count '"event": "review_desk_resume"')" 0
 
-echo '{"result":"error","code":"session_not_found","message":"no session with id s-9676"}' > "$work/allele.answer"
+echo '{"result":"error","code":"session_not_found","message":"no session with id s-7676"}' > "$work/allele.answer"
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 work_doc draft_approved 12 acme/portal 440 1791520600 gh-portal-440
 rc=$(run "$disp" poll 1)
@@ -2263,7 +2263,7 @@ ok "  confirmed by the socket, so the handler need not ask" "$(says '"liveness_w
 
 echo '{"result":"error","code":"internal","message":"it broke"}' > "$work/allele.answer"
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 work_doc draft_approved 12 acme/portal 440 1791520600 gh-portal-440
 rc=$(run "$disp" poll 1)
@@ -2273,7 +2273,7 @@ ok "  and it says the liveness is unknown"              "$(says '"state": "unkno
 allele_down
 
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 work_doc draft_approved 12 acme/portal 440 1791520600 gh-portal-440
 rc=$(run "$disp" poll 1)

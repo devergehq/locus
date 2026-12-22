@@ -1454,7 +1454,7 @@ query($owner: String!, $name: String!, $number: Int!) {
 
 # The ledger status a NEW review request re-dispatches, and the whole of it. DEV-996, the maintainer's
 # decision of 15 October 2026: "If GitHub requests a review on a pull request the dispatcher has
-# marked done, that starts a new round." #9404 is the report it came from — ledger `done, round
+# marked done, that starts a new round." #7404 is the report it came from — ledger `done, round
 # 2`, GitHub asking again, nothing dispatched and nothing said.
 #
 # A set of one, because the absences are the behaviour and belong written down beside it rather
@@ -1485,7 +1485,7 @@ REDISPATCH_ON_REQUEST = {"done"}
 # At the shipped `poll_interval_secs` of 300 no tick lands inside that 35-second gap, so the
 # first test sees nothing — it is measured against the COMMITTED `prs_present`, which only moves
 # between ticks — and a 120-second band made the second test say no as well. Nothing dispatched
-# and nothing said: #9404 verbatim, and reachable about seven times in eight at that cadence.
+# and nothing said: #7404 verbatim, and reachable about seven times in eight at that cadence.
 #
 # The claim the band rested on was that "what the margin hides, the other test sees". That is
 # true only when a tick lands in the gap, and the band's own window is wider than its name
@@ -2306,7 +2306,7 @@ class Poller:
             # here rather than in the chain below because it decides which branch is taken: `done`
             # is ALIVE, so without it a re-request on a finished review falls into
             # `review_rerequested` — a message to a session that posted its review and has very
-            # likely been discarded, which is #9404 exactly. `new_request` is where the maintainer's
+            # likely been discarded, which is #7404 exactly. `new_request` is where the maintainer's
             # definition of "new" lives, and it answers None for every status but `done`.
             new = self.new_request(cfg, key, repo, pr["number"], entry)
             if status == "skipped":
@@ -4832,7 +4832,7 @@ class Poller:
             session = live.get(sid)
             if session is None:
                 # **The state file says absent; ask Allele before saying so** (DEV-1056). The
-                # #9676 `session_lost` was for a session the ledger shows writing for a day after
+                # #7676 `session_lost` was for a session the ledger shows writing for a day after
                 # it. There and unknown both say nothing: the next tick asks again, and a
                 # session that really went is reported then.
                 verdict, said = allele_session_status(cfg, str(sid))
@@ -6707,7 +6707,7 @@ def cmd_status(args) -> None:
 # --------------------------------------------------------------------------- watchers on the box
 
 # Flags of `watch` that consume the next token. Needed because the tokeniser below has to know
-# which bare word is the ledger key: `watch --pr Acme-Corp/acme-portal#9395 ACME-614` is a real
+# which bare word is the ledger key: `watch --pr Acme-Corp/acme-portal#7395 ACME-614` is a real
 # command line off this machine (repository and key renamed), and a walker that skipped only
 # `--instance`'s value would read the repo#number as the key, look it up, find no entry, and
 # report the wrong thing.
@@ -6822,7 +6822,7 @@ VERSION_SEGMENT = re.compile(r"^\d+(?:\.\d+)+$")
 def script_version(script: str) -> str | None:
     """The plugin version a watcher is *running*, read out of its own script path.
 
-    Not cosmetic. `gh-acme-portal-9395`'s watcher was executing locus 0.5.2 while every other
+    Not cosmetic. `gh-acme-portal-7395`'s watcher was executing locus 0.5.2 while every other
     watcher on the box ran 0.5.4: an orphan outlives the install that started it, because the
     plugin cache keeps a directory per version and a running process holds the path it was
     launched with. So `reap` must never key on one `dispatcher.py` location — it matches any argv

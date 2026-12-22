@@ -152,8 +152,8 @@ specific and dangerous way.
 
 ```json
 {
-  "session_id": "1533ec41-8a02-4821-8b8b-83bb10bbf5c4",
-  "name": "Extra Tooling",
+  "session_id": "0a1b2c3d-0000-4000-8000-000000000001",
+  "name": "Bakery hours",
   "project": "allele",
   "state": "awaiting_input",
   "state_age_secs": 2431,

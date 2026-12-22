@@ -141,7 +141,7 @@
         },
         "dependencies": {
           "type": "array",
-          "description": "Services the change runs against (another app, a local Bakery) and the version used. `brought_forward` when the run had to update one before the change would run: that is a fact about the environment, not a workaround in the change.",
+          "description": "Services the change runs against (another app, a local Portal) and the version used. `brought_forward` when the run had to update one before the change would run: that is a fact about the environment, not a workaround in the change.",
           "items": {
             "type": "object",
             "additionalProperties": false,

@@ -81,13 +81,13 @@ Reviewer: <traits> · <backend> · reviewed <sha-short>
 ### Open — needs a decision
 | | Where | Finding | Disposition |
 |---|---|---|---|
-| 🔴 Blocker · pre-existing | [`ProviderWebhookClient.ts:63`](link-to-thread) | `RequestRecorder` persists the bearer token when `RECORD_REQUESTS` is on | Open |
+| 🔴 Blocker · pre-existing | [`ProviderWebhookClient.ts:63`](link-to-thread) | `TrafficLogger` persists the bearer token when `LOG_TRAFFIC` is on | Open |
 | 🟠 Should · in diff | [`ReconcilePlansCommand.ts:88`](link-to-thread) | Retry budget is shared across flags | Declined — <reason> |
 
 ### Resolved in this PR
 | | Where | Finding | Fixed in |
 |---|---|---|---|
-| 🟠 Should · in diff | [`ReconcilePlansCommand.ts:104`](link-to-thread) | Webhook URL reached Sentry breadcrumbs | `3bcbe55` |
+| 🟠 Should · in diff | [`ReconcilePlansCommand.ts:104`](link-to-thread) | Webhook URL reached Sentry breadcrumbs | `4d5e6f7` |
 
 <details><summary>How this review was made — scope, suppressed findings, what I could not verify</summary>
 … provenance: what was checked and held, Suppressed (N, with reasons), Not verified, how to reproduce …
@@ -820,11 +820,11 @@ ceiling. Both are fine by the standard this section is trying to encode. Both fa
 Loosening it costs nothing the rule was built to catch, and that is checkable rather than hopeful:
 **the twelve-PR census above runs 3× to 22×. Every one of them is still an `ERROR` at 2×**, with
 margin on the closest. Nothing real has ever been measured between 1.25× and 3×. What lives in
-that gap is not bloated descriptions; it is careful ones — #9309 at 1.1× and #9284 at 1.2×, each
+that gap is not bloated descriptions; it is careful ones — #7309 at 1.1× and #7284 at 1.2×, each
 one specific away from a red check.
 
 **What did not change.** The formula, the three constants, the raw-character unit, and the move.
-The measurement was never the problem and is the valuable part: it is what turned #9284 from
+The measurement was never the problem and is the valuable part: it is what turned #7284 from
 12,340 characters for 29 changed lines into 944, with nothing deleted. Only the point at which the
 tool stops advising and starts blocking has moved.
 
@@ -1143,13 +1143,13 @@ incident were destroyed by having nowhere to put the detail, which is now fixed.
 
 `pr_lint.py` landed the same day, because a rule with no check is a suggestion.
 
-**Two corrections, the same day, from the first PR actually rewritten to this rule (#9309).**
+**Two corrections, the same day, from the first PR actually rewritten to this rule (#7309).**
 Both came from an author trying to follow the draft, which is the only way either would have been
 found:
 
 1. The draft said the working went in **the author's first comment**. It does not. The working is
    moved out of the body after the PR has been open a while, so its comment is the *newest* — the
-   seventh on #9309, three days after the other six. It is identified by the heading
+   seventh on #7309, three days after the other six. It is identified by the heading
    `## Working notes` on its first line, and the linter matches on that.
 2. The draft budgeted **"visible" characters**, which the author read as excluding markdown link
    targets, and could not tell whether their description was 958 or 797. The budget is **raw

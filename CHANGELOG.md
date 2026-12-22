@@ -340,7 +340,7 @@ v0.5.0..v0.5.23` says which release carried each.
   release targets stay: `x86_64-apple-darwin` is still cross-compiled from the arm64 runner.
   Nothing pinned an Xcode version or `DEVELOPER_DIR`. (DEV-1233)
 - **A session is no longer called lost, or resumed over, on `~/.allele/state.json`'s word
-  alone.** On lighthouse#9676 the file put a `session_lost` on a session that went on working for
+  alone.** On lighthouse#7676 the file put a `session_lost` on a session that went on working for
   a day. The poller now asks Allele's socket first for `session_lost`, Review Desk resumes and
   moved heads, and uses the file only when the socket cannot be reached. An unreadable answer is
   "unknown" and dispatches nothing. Events carry `witness` / `liveness_witness`, and `SKILL.md`
