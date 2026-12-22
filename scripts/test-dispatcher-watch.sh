@@ -180,7 +180,7 @@ echo "DEV-962: and when its pull request goes to draft, which is reversible"
 # A draft is NOT a state GitHub reports in `state` -- a draft pull request is `open` -- so this
 # needed a field of its own on the cursor. Before it, a review worker whose pull request was
 # pulled back to a draft went on waiting for a sign-off nobody could act on until the 120-hour
-# ceiling; #9541's session was one of them.
+# ceiling; #7541's session was one of them.
 #
 # The stop is a PAUSE and the merge stop is an end, and the difference is what the two sentences
 # carry: a draft keeps the rounds, the draft and any sign-off, and the review returns on the
@@ -514,12 +514,12 @@ ok "a framework Python IS a watcher"             "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d
 argv = ['/opt/homebrew/Cellar/python@3.10/3.10.17/Frameworks/Python.framework/Versions/3.10/Resources/Python.app/Contents/MacOS/Python',
-        '/p/dispatcher.py', '--instance', '/i/acme-portal', 'watch', 'ACME-667', '--pr', 'o/r#9471']
+        '/p/dispatcher.py', '--instance', '/i/acme-portal', 'watch', 'ACME-667', '--pr', 'o/r#7471']
 print(d.parse_watch_argv(argv)['key'])")" ACME-667
 ok "--pr's value is not read as the key"         "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d
-print(d.parse_watch_argv(['python3', '/p/dispatcher.py', 'watch', '--pr', 'Acme-Corp/acme-portal#9395', 'ACME-614'])['key'])")" ACME-614
+print(d.parse_watch_argv(['python3', '/p/dispatcher.py', 'watch', '--pr', 'Acme-Corp/acme-portal#7395', 'ACME-614'])['key'])")" ACME-614
 ok "--instance=PATH equals form parses"          "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d
@@ -637,8 +637,8 @@ ok "a 0.5.2 orphan is matched, not missed"       "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d
 argv = ['/usr/bin/python3', '/Users/x/.claude/plugins/cache/locus/locus/0.5.2/skills/dispatcher/dispatcher.py',
-        '--instance', '/i/acme-portal', 'watch', 'gh-acme-portal-9395']
-print(d.parse_watch_argv(argv)['key'])")" gh-acme-portal-9395
+        '--instance', '/i/acme-portal', 'watch', 'gh-acme-portal-7395']
+print(d.parse_watch_argv(argv)['key'])")" gh-acme-portal-7395
 ok "  and its version is reported"               "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d

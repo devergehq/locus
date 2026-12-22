@@ -1452,9 +1452,9 @@ query($owner: String!, $name: String!, $number: Int!) {
   }
 }"""
 
-# The ledger status a NEW review request re-dispatches, and the whole of it. DEV-996, Patrick's
+# The ledger status a NEW review request re-dispatches, and the whole of it. DEV-996, the maintainer's
 # decision of 15 October 2026: "If GitHub requests a review on a pull request the dispatcher has
-# marked done, that starts a new round." #9404 is the report it came from — ledger `done, round
+# marked done, that starts a new round." #7404 is the report it came from — ledger `done, round
 # 2`, GitHub asking again, nothing dispatched and nothing said.
 #
 # A set of one, because the absences are the behaviour and belong written down beside it rather
@@ -1485,7 +1485,7 @@ REDISPATCH_ON_REQUEST = {"done"}
 # At the shipped `poll_interval_secs` of 300 no tick lands inside that 35-second gap, so the
 # first test sees nothing — it is measured against the COMMITTED `prs_present`, which only moves
 # between ticks — and a 120-second band made the second test say no as well. Nothing dispatched
-# and nothing said: #9404 verbatim, and reachable about seven times in eight at that cadence.
+# and nothing said: #7404 verbatim, and reachable about seven times in eight at that cadence.
 #
 # The claim the band rested on was that "what the margin hides, the other test sees". That is
 # true only when a tick lands in the gap, and the band's own window is wider than its name
@@ -1616,7 +1616,7 @@ class Poller:
         # every `reemit_after_secs` for ever.
         #
         # **Pruned when the key leaves GitHub's list, which is exactly the right moment and not a
-        # convenience.** A request that goes away and comes back is a NEW request by Patrick's own
+        # convenience.** A request that goes away and comes back is a NEW request by the maintainer's own
         # definition, so forgetting the mark on the tick the old request ends is what makes the
         # next one dispatchable. See the prune beside `recorded`'s.
         #
@@ -2132,7 +2132,7 @@ class Poller:
             # review request nobody got to, on a pull request that then merged unreviewed, is the
             # single most informative row the Reviews list can carry, because it is the review
             # that did not happen — and it is exactly the row DEV-945 was built to produce.
-            # Patrick narrowed the criterion to match (`request_closed` has the full argument).
+            # The maintainer narrowed the criterion to match (`request_closed` has the full argument).
             # Recording it creates a first review and cannot spend a round, because there is no
             # review for a round to be added to.
             #
@@ -2306,7 +2306,7 @@ class Poller:
             # here rather than in the chain below because it decides which branch is taken: `done`
             # is ALIVE, so without it a re-request on a finished review falls into
             # `review_rerequested` — a message to a session that posted its review and has very
-            # likely been discarded, which is #9404 exactly. `new_request` is where Patrick's
+            # likely been discarded, which is #7404 exactly. `new_request` is where the maintainer's
             # definition of "new" lives, and it answers None for every status but `done`.
             new = self.new_request(cfg, key, repo, pr["number"], entry)
             if status == "skipped":
@@ -2323,7 +2323,7 @@ class Poller:
                 # `skipped` key is.** That branch is the precedent in both directions: the
                 # principal had decided about the key, the decision was spent when the request
                 # was withdrawn, and a fresh request re-offers it automatically — SKILL.md says
-                # "and is automatic" of it in so many words. Patrick's decision here is the same
+                # "and is automatic" of it in so many words. The maintainer's decision here is the same
                 # sentence about `done`, so the event is the same event.
                 #
                 # `backlog: false` for that reason and not by omission. A re-request is something
@@ -2398,7 +2398,7 @@ class Poller:
                 # for a key a session held, because a clearance nobody was working asked nothing
                 # of the Dispatcher. DEV-962 gives it a second reader: the record has to say a
                 # draft or withdrawn pull request is out of play whether or not anybody was
-                # working it, or Patrick's Reviews list goes on showing it as live work. So the
+                # working it, or the maintainer's Reviews list goes on showing it as live work. So the
                 # read is made for a key that either of those two wants it for, and for no other
                 # — the condition below names both rather than leaving a reader to infer them.
                 # One `gh pr view` per clearance, once: a key is in `previous` and out of
@@ -2447,7 +2447,7 @@ class Poller:
                     self.request_left(rd, key, where, reason, every)
                 if not alive_here:
                     # Nobody to discard, so no `review_cleared` — but the record moved, and a row
-                    # leaving Patrick's queue with a reason is the whole of what he asked for.
+                    # leaving the maintainer's queue with a reason is the whole of what they asked for.
                     # Said once per key and reason, through `once` rather than `due`, because a
                     # pull request that goes draft and comes back and goes draft again is two
                     # decisions about it and both are worth a line.
@@ -2574,7 +2574,7 @@ class Poller:
                                               and (v.get("withdraw") or v.get("unresolved"))))]:
             self.forget_request(gone)
         # **And the re-dispatch marks, where the prune IS the behaviour rather than housekeeping.**
-        # A request that left GitHub's list has ended, so the next one is new by Patrick's own
+        # A request that left GitHub's list has ended, so the next one is new by the maintainer's own
         # definition and must be dispatchable. Keeping the mark would make a review re-dispatchable
         # exactly once in the life of the instance; dropping it on a tick that is trusted to say
         # the request is gone is what makes the second withdrawal-and-remake behave like the first.
@@ -2913,7 +2913,7 @@ class Poller:
         # commit. `pr_diff_digest` refuses on truncation, on a file it cannot fingerprint and on
         # a `gh` that failed, and every refusal omits the flag — which moves the head and wakes
         # a session that need not have woken. That is the cheap failure; the expensive one is a
-        # change of Patrick's that nothing told him about.
+        # change of the maintainer's that nothing told them about.
         # Computed once for the whole of this key's tick, and read twice: here, to decide the
         # flag, and below, to be recorded against the commit it was taken at. `pr_diff_digest`
         # caches per `(repo, number)` so the second read costs nothing.
@@ -3059,7 +3059,7 @@ class Poller:
 
         **This is the whole of DEV-962 item 6, and the conservative direction is the only one
         that is safe.** Review Desk reads neither git nor GitHub — it takes this file's word for
-        it — so a wrong "unchanged" is a change of Patrick's that nothing woke anybody for, and
+        it — so a wrong "unchanged" is a change of the maintainer's that nothing woke anybody for, and
         a wrong "changed" is one session reading a delta that turns out to be empty. The second
         costs a wake. Every uncertainty therefore answers False.
 
@@ -3547,7 +3547,7 @@ class Poller:
         precisely the row DEV-945 exists to produce — the review that never happened — and that
         the two halves of the criterion are separable: "dispatches no worker" is the fix, and
         "records no request" buys nothing, because recording is a write to Review Desk and
-        cannot start a session. Patrick agreed and narrowed it, so:
+        cannot start a session. The maintainer agreed and narrowed it, so:
 
           | What Review Desk holds for this pull request | What happens here |
           |---|---|
@@ -4324,7 +4324,7 @@ class Poller:
                           truth, never one that is missing.
           `new_request`   declines to call the request new. The cost of the other direction is a
                           review that is finished being dispatched again, which is the one thing
-                          Patrick's definition of "new" was written to prevent.
+                          the maintainer's definition of "new" was written to prevent.
 
         **The login filter is the whole of the correctness here**; `REQUESTED_Q`'s own comment
         carries the argument, and what belongs on this side is the shape it reads. A
@@ -4390,8 +4390,8 @@ class Poller:
                     entry: dict) -> str | None:
         """Is GitHub making a NEW request for a review this instance's ledger says is finished?
 
-        Returns the evidence, for the event to carry, or None. DEV-996, Patrick's decision of
-        15 October 2026, and the two halves below are his words rather than this file's reading
+        Returns the evidence, for the event to carry, or None. DEV-996, the maintainer's decision of
+        15 October 2026, and the two halves below are their words rather than this file's reading
         of them:
 
           1. **It went away and came back.** GitHub drops a review request when the review is
@@ -4499,7 +4499,7 @@ class Poller:
         **A closed pull request is never told about here**, because the call site is past
         `request_closed` — the row never joins `present`. That case already has its own narrow
         recording (a first review for a pull request Review Desk has never held one of, which is
-        DEV-959 as Patrick amended it) and its own event, and a request row drawn as "requested,
+        DEV-959 as the maintainer amended it) and its own event, and a request row drawn as "requested,
         not started" against a pull request that shipped would be the one row on that list nobody
         can act on.
 
@@ -4674,7 +4674,7 @@ class Poller:
         **The cost, stated rather than hidden: one small dict entry per request that could never
         be withdrawn or placed, for as long as the instance lives.** That is the same bargain
         `recorded` takes for a dismissal, and it is taken for the same reason — the fact is held
-        nowhere else, and dropping it leaves a row on Patrick's queue that nothing will clear.
+        nowhere else, and dropping it leaves a row on the maintainer's queue that nothing will clear.
         """
         for key in sorted(self.state["requests"]):
             if self.tell_stopped:
@@ -4832,7 +4832,7 @@ class Poller:
             session = live.get(sid)
             if session is None:
                 # **The state file says absent; ask Allele before saying so** (DEV-1056). The
-                # #9676 `session_lost` was for a session the ledger shows writing for a day after
+                # #7676 `session_lost` was for a session the ledger shows writing for a day after
                 # it. There and unknown both say nothing: the next tick asks again, and a
                 # session that really went is reported then.
                 verdict, said = allele_session_status(cfg, str(sid))
@@ -5404,7 +5404,7 @@ class Poller:
 
         **Every uncertainty answers None, and None omits the flag.** The caller's own docstring
         has the argument: an omitted flag moves the head and wakes a session that need not have
-        woken, where a wrongly-asserted one hides a real change of Patrick's from him. So a
+        woken, where a wrongly-asserted one hides a real change of the maintainer's from them. So a
         broken `gh`, a page that is not a list, a diff at GitHub's 3000-file cap and a file with
         no content identity all answer the same way.
 
@@ -6707,7 +6707,7 @@ def cmd_status(args) -> None:
 # --------------------------------------------------------------------------- watchers on the box
 
 # Flags of `watch` that consume the next token. Needed because the tokeniser below has to know
-# which bare word is the ledger key: `watch --pr Acme-Corp/acme-portal#9395 ACME-614` is a real
+# which bare word is the ledger key: `watch --pr Acme-Corp/acme-portal#7395 ACME-614` is a real
 # command line off this machine (repository and key renamed), and a walker that skipped only
 # `--instance`'s value would read the repo#number as the key, look it up, find no entry, and
 # report the wrong thing.
@@ -6822,7 +6822,7 @@ VERSION_SEGMENT = re.compile(r"^\d+(?:\.\d+)+$")
 def script_version(script: str) -> str | None:
     """The plugin version a watcher is *running*, read out of its own script path.
 
-    Not cosmetic. `gh-acme-portal-9395`'s watcher was executing locus 0.5.2 while every other
+    Not cosmetic. `gh-acme-portal-7395`'s watcher was executing locus 0.5.2 while every other
     watcher on the box ran 0.5.4: an orphan outlives the install that started it, because the
     plugin cache keeps a directory per version and a running process holds the path it was
     launched with. So `reap` must never key on one `dispatcher.py` location — it matches any argv

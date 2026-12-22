@@ -42,7 +42,7 @@ export RDWORK="$work"
 # those two there is one case this line exists for: a real `review-desk` that reaches PATH by
 # some route $MINPATH did not anticipate would otherwise open the live store under
 # `~/.review-desk` -- and since DEV-945 the poller WRITES to it, which is how review 13 got
-# into Patrick's real database in the first place.
+# into the maintainer's real database in the first place.
 export REVIEW_DESK_DB="$work/test.db"
 # Two PATHs, because "no review-desk on PATH" has to mean no review-desk on ANY entry. The
 # developer who runs this harness is the one most likely to have the real binary installed —
@@ -2237,23 +2237,23 @@ ok "  and the poller keeps going"                      "$rc" 0
 printf '\nA state file that is behind is not believed (DEV-1056)\n'
 # The socket is asked before a session is called lost or a review is resumed over it. Without a
 # socket nothing changes -- every test above runs with none -- and these give it one.
-echo '{"result":"status","session":{"session_id":"s-9676","state":"running","state_age_secs":173}}' > "$work/allele.answer"
+echo '{"result":"status","session":{"session_id":"s-7676","state":"running","state_age_secs":173}}' > "$work/allele.answer"
 allele_up
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 rc=$(run "$disp" poll 1)
 ok "absent from the state file, running in Allele: not lost" "$(count '"event": "session_lost"')" 0
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 work_doc draft_approved 12 acme/portal 440 1791520600 gh-portal-440
 rc=$(run "$disp" poll 1)
 ok "  and an approved draft is not resumed over it"     "$(count '"event": "review_desk_resume"')" 0
 
-echo '{"result":"error","code":"session_not_found","message":"no session with id s-9676"}' > "$work/allele.answer"
+echo '{"result":"error","code":"session_not_found","message":"no session with id s-7676"}' > "$work/allele.answer"
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 work_doc draft_approved 12 acme/portal 440 1791520600 gh-portal-440
 rc=$(run "$disp" poll 1)
@@ -2263,7 +2263,7 @@ ok "  confirmed by the socket, so the handler need not ask" "$(says '"liveness_w
 
 echo '{"result":"error","code":"internal","message":"it broke"}' > "$work/allele.answer"
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 work_doc draft_approved 12 acme/portal 440 1791520600 gh-portal-440
 rc=$(run "$disp" poll 1)
@@ -2273,7 +2273,7 @@ ok "  and it says the liveness is unknown"              "$(says '"state": "unkno
 allele_down
 
 instance '{"mode":"auto"}'
-put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-9676 --by test
+put gh-portal-440 mode=review status=active repo=acme/portal number=440 session_id=s-7676 --by test
 no_sessions
 work_doc draft_approved 12 acme/portal 440 1791520600 gh-portal-440
 rc=$(run "$disp" poll 1)
@@ -2695,7 +2695,7 @@ ok "  the event row reads review_desk_id both ways"    "$(grep -c 'says whether 
 ok "CHANGELOG records the narrowed criterion"          "$(grep -c 'never held a review of at all' "$root/CHANGELOG.md")" 1
 
 printf '\n  DEV-959: a closed pull request Review Desk has never reviewed is still recorded\n'
-# Patrick amended the criterion after the review of the first commit objected to it: "record no
+# The maintainer amended the criterion after the review of the first commit objected to it: "record no
 # request for a merged pull request" deletes the one row DEV-945 exists to produce -- a request
 # nobody got to, on a pull request that then merged unreviewed, which IS the review that did not
 # happen. So the narrowed rule: record only where the store holds no review of that pull request
@@ -3126,7 +3126,7 @@ rc=$(run "$work/noshape1.py" poll 1)
 ok "no shape 1: the merged PR is offered twice"        "$(count '"event": "review_desk_requested"')" 1
 
 printf '\n  DEV-959: the one discard the Dispatcher makes without asking\n'
-# Patrick decided this on the ticket ("yes, let it discard merged sessions itself"), as a narrow
+# The maintainer decided this on the ticket ("yes, let it discard merged sessions itself"), as a narrow
 # exception to `## Never`'s standing rule. It is the Dispatcher's act, through the allele MCP
 # tool, so there is no Locus code path to drive -- which is itself the thing worth pinning, and
 # the stand-in below is how. A `allele` on PATH that records every call, and zero calls after a
@@ -3174,7 +3174,7 @@ ok "the review_cleared row carries the exception too"  "$(grep -c 'where you dis
 ok "  and still asks on every other reason"            "$(grep -c 'Every other reason still asks' "$skill_md")" 1
 ok "the worker-report row discards without asking"     "$(grep -c 'discard it yourself, without asking' "$skill_md")" 1
 ok "start-up reconciles a merged key the same way"     "$(grep -c 'whose entry says .merged.: that worker finished' "$skill_md")" 1
-# The worker's side has to agree with it. Written before Patrick's decision, review.md said
+# The worker's side has to agree with it. Written before the maintainer's decision, review.md said
 # "The Dispatcher reports your line and offers the discard; only your principal answers that" --
 # which the decision made flatly false, and a worker reading it would have expected a session
 # that no longer exists. The two files are each other's only check here.
@@ -5408,11 +5408,11 @@ ok "  and \`requested\`, which records the request itself" "$(grep -c '"review",
 # =============================================================================================
 printf '\nDEV-962 -- a round is a posted review\n'
 # Review Desk and this poller opened a new round whenever commits arrived on a started review,
-# posted or not: Patrick's queue showed one pull request twice, round 1 and round 2 "changes
-# since your last review", though he had never posted round 1 -- and the only new commits were
+# posted or not: the maintainer's queue showed one pull request twice, round 1 and round 2 "changes
+# since your last review", though they had never posted round 1 -- and the only new commits were
 # the author merging the base branch in. Another reached round 4 unposted before it merged.
 #
-# The model, as he decided it: **a round is a POSTED review.** Before a post, new commits move
+# The model, as they decided it: **a round is a POSTED review.** Before a post, new commits move
 # the same round's head and the session already on it updates its draft in place. Commits that
 # only bring the base branch in change nothing at all.
 #
@@ -5666,7 +5666,7 @@ contract
 
 printf '\n  the diff fingerprint refuses to guess\n'
 # Every uncertainty omits the flag, and an omitted flag MOVES the head: it wakes a session that
-# need not have woken, where a wrongly-asserted one hides a real change of Patrick's from him.
+# need not have woken, where a wrongly-asserted one hides a real change of the maintainer's from them.
 # Four uncertainties, one assertion each.
 oneshot () {
   # oneshot <files-json>: record at sha412, then push to sha888 with that file list unchanged,

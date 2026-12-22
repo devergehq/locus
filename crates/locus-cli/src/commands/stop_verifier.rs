@@ -28,7 +28,7 @@
 //! included, which is why these are `#[derive(Serialize)]` structs rather than
 //! `serde_json::json!` maps. `serde_json::Map` is a `BTreeMap` by default and
 //! would emit keys alphabetically; a derived struct emits them in declaration
-//! order. Patrick charts this file, so a silent reordering would be a real
+//! order. The maintainer charts this file, so a silent reordering would be a real
 //! break dressed as a refactor.
 
 use std::path::{Path, PathBuf};
@@ -645,7 +645,7 @@ mod tests {
 
     // ------------------------------------------------- the activation log --
 
-    /// The on-disk format is a contract — Patrick charts this file. Field order
+    /// The on-disk format is a contract — the maintainer charts this file. Field order
     /// included: a derived struct emits declaration order, whereas a
     /// `serde_json` map would emit keys alphabetically and silently break it.
     #[test]
