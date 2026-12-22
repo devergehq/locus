@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.28] — 2026-12-22
+
 ### Fixed
 
 - **The Dispatcher reports blocked and suspended workers again (DEV-1632).** Allele moved its
