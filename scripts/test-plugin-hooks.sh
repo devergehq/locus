@@ -42,11 +42,11 @@ bytes () { wc -c < "$1" | tr -d ' '; }
 echo "Wrapper shape"
 ok "wrapper is executable"          "$([ -x "$wrapper" ] && echo yes || echo no)" yes
 ok "exits 0 with no event argument" "$(run "$PATH" '')" 0
-ok "hooks.json declares six events" \
-   "$(python3 -c "import json;print(len(json.load(open('$root/hooks/hooks.json'))['hooks']))")" 6
+ok "hooks.json declares seven events" \
+   "$(python3 -c "import json;print(len(json.load(open('$root/hooks/hooks.json'))['hooks']))")" 7
 ok "Notification deliberately absent" \
    "$(python3 -c "import json;print('absent' if 'Notification' not in json.load(open('$root/hooks/hooks.json'))['hooks'] else 'present')")" absent
-ok "all six entries share one shape" \
+ok "all seven entries share one shape" \
    "$(python3 -c "
 import json,re
 h=json.load(open('$root/hooks/hooks.json'))['hooks']
@@ -87,6 +87,54 @@ for ev in session-start user-prompt-submit stop pre-tool-use post-tool-use pre-c
   fresh
   ok "$ev does not block" "$(run "$NOLOCUS" "$ev")" 0
 done
+
+echo "PermissionRequest never answers the prompt"
+# A hook on this event can allow or deny the call. Silence and exit 0 are the
+# only result that leaves it to the user, whatever the binary does.
+ask='{"session_id":"t","tool_name":"Bash","tool_input":{"command":"make"}}'
+request () { # NAME STDIN: runs with the `locus` in $work/bin
+  set +e
+  printf '%s' "$2" | env PATH="$work/bin:$NOLOCUS" "$wrapper" permission-request >"$work/out" 2>"$work/err"
+  c=$?
+  set -e
+  ok "$1" "$c/$(bytes "$work/out")/$(bytes "$work/err")" "0/0/0"
+}
+fake () { mkdir -p "$work/bin"; printf '#!/bin/sh\n%s\n' "$1" >"$work/bin/locus"; chmod +x "$work/bin/locus"; }
+
+fake 'echo "error: unrecognized subcommand" >&2; exit 2'
+request "an older locus that exits 2" "$ask"
+fake 'echo "{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"deny\"}}}"; exit 0'
+request "a locus that prints a decision" "$ask"
+fake 'kill -9 $$'
+request "a locus that is killed" "$ask"
+rm -f "$work/bin/locus"
+request "no locus at all" "$ask"
+ok "it has a short time limit" \
+   "$(python3 -c "import json;print(json.load(open('$root/hooks/hooks.json'))['hooks']['PermissionRequest'][0]['hooks'][0]['timeout'])")" 2
+
+# The same with the real binary, where one has been built.
+real="$root/target/debug/locus"
+if [ -x "$real" ]; then
+  rm -rf "$work/bin"; mkdir -p "$work/bin"; ln -s "$real" "$work/bin/locus"
+  printf '#!/bin/sh\n' >"$work/bin/floor"; chmod +x "$work/bin/floor"
+  export LOCUS_DATA_HOME="$work/data"
+  request "the real locus"               "$ask"
+  ok "and it noted the time" "$(find "$work/data" -name 't.wait-*' | wc -l | tr -d ' ')" 1
+  request "the real locus, broken JSON"  '{"session_id":'
+  request "the real locus, no input"     ''
+  request "the real locus, not an object" '[1]'
+  : >"$work/full"
+  export LOCUS_DATA_HOME="$work/full"
+  request "the real locus, nowhere to write" "$ask"
+  # Without the wrapper too: the binary itself must be just as quiet.
+  set +e
+  printf '{broken' | "$real" hook permission-request >"$work/out" 2>"$work/err"; c=$?
+  set -e
+  ok "the real locus without the wrapper" "$c/$(bytes "$work/out")/$(bytes "$work/err")" "0/0/0"
+  unset LOCUS_DATA_HOME
+else
+  echo "  skip  the real locus: target/debug/locus has not been built"
+fi
 
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

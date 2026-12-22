@@ -347,7 +347,7 @@ pub fn check_sync_age(env: &HealthEnv) -> Vec<Finding> {
 ///
 /// Under the plugin model this is the drift that still matters. `claude plugin
 /// update` refreshes the plugin; **nothing refreshes the binary**, and the
-/// plugin's six hooks are thin wrappers that shell out to whatever `locus` the
+/// plugin's seven hooks are thin wrappers that shell out to whatever `locus` the
 /// PATH resolves to. So the plugin can be current while the binary behind every
 /// hook is two releases behind — which is exactly how DEV-504 and DEV-505
 /// survived undetected, measured against an install whose doctor was checking

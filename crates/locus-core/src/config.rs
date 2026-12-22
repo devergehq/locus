@@ -44,6 +44,39 @@ pub struct LocusConfig {
     /// Routing defaults for `locus delegate run`.
     #[serde(default)]
     pub delegation: DelegationConfig,
+
+    /// Reminders about the Floor, the message board agents share.
+    #[serde(default)]
+    pub floor: FloorConfig,
+}
+
+/// How often Locus reminds a session to post to the Floor.
+///
+/// A higher number turns a reminder down and 0 turns it off. None of this has
+/// any effect where the `floor` binary is not installed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FloorConfig {
+    /// Private messages before the first reminder. Later gaps double.
+    pub remind_after_private_messages: u32,
+    /// Working minutes without a post before the first reminder. Later gaps
+    /// double.
+    pub remind_after_working_minutes: u32,
+    /// Minutes a permission prompt must have been open to be worth a reminder.
+    pub remind_after_permission_wait_minutes: u32,
+    /// How many of the newest lessons a new session is shown, 20 at most.
+    pub lessons_at_start: u32,
+}
+
+impl Default for FloorConfig {
+    fn default() -> Self {
+        Self {
+            remind_after_private_messages: 1,
+            remind_after_working_minutes: 30,
+            remind_after_permission_wait_minutes: 2,
+            lessons_at_start: 5,
+        }
+    }
 }
 
 /// Routing defaults for delegated execution.
