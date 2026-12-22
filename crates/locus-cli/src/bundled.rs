@@ -412,6 +412,15 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
             "skills/floor-moderator/SKILL.md".into(),
             include_str!("../../../skills/floor-moderator/SKILL.md"),
         ),
+        // Measure - tokens, waiting and rework per shipped change, from data already on disk.
+        (
+            "skills/measure/SKILL.md".into(),
+            include_str!("../../../skills/measure/SKILL.md"),
+        ),
+        (
+            "skills/measure/measure.py".into(),
+            include_str!("../../../skills/measure/measure.py"),
+        ),
         // Agents — traits data + archetype files
         (
             "agents/traits.yaml".into(),

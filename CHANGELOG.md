@@ -47,6 +47,12 @@ refuses to build when they disagree.
   - **The messaging protocol** still bans free-form conversation over `SendMessage`, and names the
     Floor as the open exception. A post is still never permission.
   - **Dispatched workers** are invited to join.
+- **The `measure` skill: what a shipped change costs.** `measure.py collect` saves tokens, session
+  times, linked pull requests, review rounds and Floor use to its own store before transcripts
+  expire. It keeps counts and ids, never message text. `report` prints one line per week, `pr`
+  one pull request, `run show` a hub and its area sessions before and after a change, and `floor`
+  what the message board costs. Cost per pull request is hidden when under 80% of them have a
+  session, because the gap would make them look cheap.
 - **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
   for FUE-2009" drives the change end to end, and traces every requirement through the original
   source, the ticket and the work. It publishes one page with a verdict, and the page is
