@@ -110,9 +110,13 @@ and the binary is not notarised. If you did use a browser:
 locus upgrade          # fetch and install the latest release in place
 locus upgrade --check  # just report whether a newer version exists
 claude plugin update locus@locus   # the plugin updates separately
+locus update-content   # refresh ~/.locus; neither of the other two does it
 ```
 
 The binary and the plugin are released together under one version number, so update both.
+Then run `locus update-content`: some skills run files from `~/.locus`, such as the Floor
+moderator's `measure.py`. It also rewrites the OpenCode config if you use OpenCode;
+`--skip-platforms` leaves that alone.
 `locus doctor` warns when more than one `locus` is on your `PATH`, because the hooks only
 run the first one.
 
