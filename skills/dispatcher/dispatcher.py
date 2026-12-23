@@ -6958,7 +6958,10 @@ def live_watchers() -> list[dict]:
     two instances can hold the same key with different statuses.
     """
     try:
-        out = subprocess.run(["ps", "-Ao", "pid=,etime=,args="], capture_output=True, text=True, timeout=30)
+        # `errors="replace"`: this list holds every process on the machine, and one of them with an
+        # argument that is not UTF-8 raised UnicodeDecodeError out of `reap` and `doctor` (DEV-1691).
+        out = subprocess.run(["ps", "-Ao", "pid=,etime=,args="], capture_output=True, text=True,
+                             errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError(f"cannot run ps: {exc}") from None
     here = instance().resolve()
@@ -7076,7 +7079,8 @@ def still_watching(pid: int, key: str) -> bool:
     orphan on a dead key too, and terminating it is the correct outcome rather than an accident.
     """
     try:
-        out = subprocess.run(["ps", "-p", str(pid), "-o", "args="], capture_output=True, text=True, timeout=15)
+        out = subprocess.run(["ps", "-p", str(pid), "-o", "args="], capture_output=True, text=True,
+                             errors="replace", timeout=15)
     except (OSError, subprocess.SubprocessError):
         return False
     parsed = parse_watch_argv(out.stdout.strip().split())
