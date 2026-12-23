@@ -226,7 +226,8 @@ fn take_marker(prompt_id: &str) -> bool {
 /// notifications, hook feedback and compaction summaries are stored as user rows
 /// too, and `isMeta` does not mark all of them, so the row's `origin` decides. An
 /// older Claude Code writes no `origin`; there `isMeta` and `isCompactSummary` are
-/// all there is to go by.
+/// all there is to go by. The output of a `!` or slash command has no `origin`
+/// either, in any version, and is known by the tag it starts with.
 fn typed_text(row: &serde_json::Value) -> Option<String> {
     let flag = |key: &str| row.get(key).and_then(|v| v.as_bool()).unwrap_or(false);
     if flag("isMeta") || flag("isCompactSummary") {
@@ -250,6 +251,12 @@ fn typed_text(row: &serde_json::Value) -> Option<String> {
         _ => {}
     }
     if let Some(text) = content.as_str() {
+        let is_output = ["<bash-stdout>", "<bash-stderr>", "<local-command-std"]
+            .iter()
+            .any(|tag| text.trim_start().starts_with(tag));
+        if source.get("origin").is_none() && is_output {
+            return None;
+        }
         return Some(text.to_string());
     }
     // Text beside an image, or several prompts sent together. A tool result has
@@ -676,6 +683,14 @@ mod tests {
                 "message":message}),
             "compaction summary" => serde_json::json!({"type":"user","promptId":"P1",
                 "isCompactSummary":true,"message":message}),
+            "`!` command" => serde_json::json!({"type":"user","promptId":"P1","message":{
+                "role":"user","content":format!("<bash-input>{text}</bash-input>")}}),
+            "`!` output" => serde_json::json!({"type":"user","promptId":"P1","message":{
+                "role":"user",
+                "content":format!("<bash-stdout>{text}</bash-stdout><bash-stderr></bash-stderr>")}}),
+            "slash command output" => serde_json::json!({"type":"user","promptId":"P1","message":{
+                "role":"user",
+                "content":format!("<local-command-stdout>{text}</local-command-stdout>")}}),
             "tool result" => serde_json::json!({"type":"user","promptId":"P1","message":{
                 "role":"user","content":[{"type":"tool_result","content":text}]}}),
             other => panic!("no such opening: {other}"),
@@ -803,7 +818,12 @@ mod tests {
     fn only_the_user_can_switch_the_check_off() {
         let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let phrase = "please do it, locus: skip";
-        for kind in ["typed", "typed, with a picture", "typed, older version"] {
+        for kind in [
+            "typed",
+            "typed, with a picture",
+            "typed, older version",
+            "`!` command",
+        ] {
             assert!(!stopped(&turn(&[opening(kind, phrase)])), "{kind}");
         }
         let start = opening("session message", "please do it");
@@ -817,6 +837,8 @@ mod tests {
             "task notification",
             "hook feedback",
             "compaction summary",
+            "`!` output",
+            "slash command output",
         ] {
             assert!(stopped(&turn(&[opening(kind, phrase)])), "{kind}");
         }

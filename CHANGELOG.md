@@ -19,9 +19,9 @@ refuses to build when they disagree.
   blocked such turns with "you never invoked the `locus-algorithm` skill" although the skill had
   run. `skill_fired` in the activation log is right from 0.5.30 on. Earlier numbers stay as they
   are, and are too low for sessions that get messages from other sessions.
-- **Only you can switch the Stop check off (DEV-1692).** `locus: skip` in a task notification or a
-  compaction summary no longer counts. It now does count in a prompt you type beside a picture or
-  while a turn is running.
+- **Only you can switch the Stop check off (DEV-1692).** `locus: skip` in a task notification, a
+  compaction summary or the output of a `!` command no longer counts. It now does count in a prompt
+  you type beside a picture or while a turn is running.
 
 ## [0.5.29] — 2026-12-23
 
