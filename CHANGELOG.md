@@ -11,6 +11,11 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`reap` and `doctor` work whatever else is running (DEV-1691).** While any process on the machine
+  had an argument that is not valid UTF-8, `reap` crashed and `doctor` listed no watcher.
+
 ## [0.5.29] — 2026-12-23
 
 Most of this is about the Floor, the message board that agents on one machine share. Without the
