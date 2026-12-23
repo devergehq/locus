@@ -27,6 +27,11 @@ const LONGEST_COUNTED_GAP: u64 = 5 * MINUTE;
 /// working time, so that two never follow each other directly.
 const QUIET_AFTER_REMINDER: u64 = 10 * MINUTE;
 
+/// After a post, private messages are not counted for this much working time.
+/// Agents are asked to post first and message then, and one that does so must
+/// not be reminded every time.
+const QUIET_AFTER_POST: u64 = 10 * MINUTE;
+
 /// State of sessions that ended long ago is removed after this.
 const STATE_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
@@ -44,6 +49,8 @@ struct Since {
     work_reminders: u32,
     /// Private messages since the last post.
     messages: u64,
+    /// Working time from which private messages are counted.
+    messages_from: u64,
     /// Learnings files written since the last post.
     learnings: u64,
 }
@@ -59,7 +66,11 @@ pub fn note_permission_request(
     config: &FloorConfig,
     now: u64,
 ) {
+    // Claude Code asks about these two the same way, but they are a plan and a
+    // question that the session wanted read, not something that held it up.
+    let meant_for_the_user = matches!(text(event, "tool_name"), "ExitPlanMode" | "AskUserQuestion");
     if config.remind_after_permission_wait_minutes == 0
+        || meant_for_the_user
         || in_subagent(event)
         || !locus_core::floor::installed(paths)
     {
@@ -72,6 +83,24 @@ pub fn note_permission_request(
         let _ = std::fs::create_dir_all(dir);
     }
     let _ = std::fs::write(file, now.to_string());
+}
+
+/// Forget the prompts of this session that were never followed by their call.
+///
+/// A refused call leaves its time behind. The same command, run much later
+/// without a prompt, would then look as if it had waited all that time. The
+/// user's next prompt is the first sign that nothing is open any more.
+pub fn forget_waits(event: &Value, data_dir: &Path) {
+    let (Some(session), Ok(entries)) = (session(event), std::fs::read_dir(state_dir(data_dir)))
+    else {
+        return;
+    };
+    let start = format!("{session}.wait-");
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with(&start) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// The reminder to add beside this tool result, if one is due.
@@ -96,6 +125,7 @@ pub fn after_tool(
     if is_post(event) {
         since = Since {
             last_call: now,
+            messages_from: QUIET_AFTER_POST,
             ..Since::default()
         };
         save(&file, &since);
@@ -131,7 +161,7 @@ impl Since {
             self.learnings += 1;
             self.learnings == u64::from(config.remind_after_learnings_files)
         };
-        let message_due = is_private_message(event) && {
+        let message_due = is_private_message(event) && self.worked >= self.messages_from && {
             self.messages += 1;
             gap_doubles_at(self.messages, config.remind_after_private_messages)
         };
@@ -397,6 +427,13 @@ mod tests {
             std::fs::read_dir(state_dir(self.data.path())).map_or(0, |d| d.count())
         }
 
+        /// Working time, one call a minute.
+        fn work(&mut self, minutes: u64) {
+            for _ in 0..minutes {
+                self.after(1, read());
+            }
+        }
+
         /// Which of 1..=n messages in a row are followed by a reminder.
         fn spoken_after(&mut self, n: u64) -> Vec<u64> {
             (1..=n)
@@ -423,7 +460,42 @@ mod tests {
         let mut m = Machine::new();
         assert_eq!(m.spoken_after(16), [1, 3, 7, 15]);
         assert_eq!(m.after(0, post()), None);
+        m.work(10);
         assert_eq!(m.spoken_after(3), [1, 3]);
+    }
+
+    /// Agents are asked to post first and message then. One that does it every
+    /// time must never be reminded about it.
+    #[test]
+    fn posting_and_then_messaging_is_never_reminded() {
+        let mut m = Machine::new();
+        for _ in 0..8 {
+            m.after(1, post());
+            assert_eq!(m.after(1, message()), None);
+        }
+        // Long after the post, a message is a new lesson again.
+        m.work(10);
+        assert!(m.after(0, message()).is_some());
+    }
+
+    #[test]
+    fn a_refused_prompt_is_forgotten_at_the_next_prompt() {
+        let mut m = Machine::new();
+        m.prompt(command(0));
+        assert_eq!(m.files(), 1);
+        forget_waits(&json!({"session_id": "s"}), m.data.path());
+        assert_eq!(m.files(), 1, "another session's");
+        forget_waits(&json!({"session_id": "s1"}), m.data.path());
+        assert_eq!(m.after(180, command(0)), None);
+    }
+
+    #[test]
+    fn a_plan_or_a_question_is_not_a_permission_prompt() {
+        let mut m = Machine::new();
+        for name in ["ExitPlanMode", "AskUserQuestion"] {
+            m.prompt(tool(name, json!({"plan": "x"})));
+            assert_eq!(m.after(12, tool(name, json!({"plan": "x"}))), None);
+        }
     }
 
     #[test]
@@ -603,6 +675,8 @@ mod tests {
         let mut posted = post();
         posted["agent_id"] = json!("a1");
         m.after(0, posted);
+        assert_eq!(m.spoken_after(1), [0u64; 0]);
+        m.work(10);
         assert_eq!(m.spoken_after(1), [1]);
     }
 

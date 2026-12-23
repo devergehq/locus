@@ -99,7 +99,8 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    never route around it.
 9. **Get a second lens on the code, blind.** Dispatch an independent reviewer (see "Independent
    help") with different traits. Give it the ticket and the diff, but not your findings, and tell it
-   not to search or read the Floor until it has reported. Merge its
+   not to search or read the Floor until it has reported, and to say so if a lesson it was shown at
+   the start touches this change. Merge its
    findings with yours, and mark where you disagree rather than smoothing it over. This is a second
    session and a different job from step 3's: that one never sees the diff, this one starts from it.
 10. **Only then** — not before, so it doesn't anchor you — run through the `review-craft` skill's

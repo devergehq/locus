@@ -48,9 +48,10 @@ shipping checks whose passing carries no information:
 | `LOCUS_HOOKS=off` | silent, exit 0 — a deliberate opt-out |
 | `locus` not on PATH | **loud**, exit 0 — a broken install |
 
-`PermissionRequest` is the exception: silent in every case. A hook on that event can allow or
-deny the call, and exit 2 denies it, so the wrapper drops all output and always exits 0. An
-older `locus` exits 2 on an event it does not know.
+`PermissionRequest` is the exception: silent in every case. What a hook prints on that
+event can allow or deny the call, so the wrapper drops all output and always exits 0, also for
+an older `locus` that does not know the event. (Exit 2 alone does not deny there; checked in
+2.1.356.)
 
 Loud is never blocking. Nothing may exit 2 on a missing binary: `PreToolUse`
 would block legitimate tool calls and `Stop` would deadlock the session.
