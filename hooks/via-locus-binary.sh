@@ -30,11 +30,10 @@ event="${1:-}"
 # Deliberate opt-out stays completely quiet.
 [ "${LOCUS_HOOKS:-on}" = "off" ] && exit 0
 
-# A hook on this event can allow or deny the call, by its output or by exit 2.
-# Ours only notes the time, so whatever the binary says or returns is dropped
-# here. That includes an older `locus`, which does not know the event and exits
-# 2: without this line, that would deny every call the user is asked about. A
-# missing binary is reported by every other event.
+# What a hook prints on this event can allow or deny the call. Ours only notes
+# the time, so whatever the binary says or returns is dropped here. That
+# includes an older `locus`, which does not know the event and exits 2 with an
+# error. A missing binary is reported by every other event.
 if [ "$event" = "permission-request" ]; then
   # The shell's own words too, such as its report of a killed binary.
   exec >/dev/null 2>&1

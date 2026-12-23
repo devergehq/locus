@@ -107,20 +107,43 @@ fn one_line(text: &str) -> String {
         .chars()
         .filter_map(|c| match c {
             // Quotes and angle brackets could end the quotes or look like a tag.
-            '"' | '\u{201c}' | '\u{201d}' => Some('\''),
-            '<' => Some('\u{2039}'),
-            '>' => Some('\u{203a}'),
+            '"'
+            | '\u{02ba}'
+            | '\u{201c}'..='\u{201f}'
+            | '\u{2033}'
+            | '\u{2036}'
+            | '\u{275d}'
+            | '\u{275e}'
+            | '\u{3003}'
+            | '\u{301d}'..='\u{301f}'
+            | '\u{ff02}' => Some('\''),
+            '<' | '\u{2329}' | '\u{27e8}' | '\u{3008}' | '\u{fe64}' | '\u{ff1c}' => {
+                Some('\u{2039}')
+            }
+            '>' | '\u{232a}' | '\u{27e9}' | '\u{3009}' | '\u{fe65}' | '\u{ff1e}' => {
+                Some('\u{203a}')
+            }
             c if c.is_whitespace() || c.is_control() => Some(' '),
-            // Invisible characters that can hide or reorder text.
+            // Invisible characters. They can hide or reorder text, and the last
+            // block can carry a whole hidden message.
             '\u{00ad}'
+            | '\u{034f}'
             | '\u{061c}'
-            | '\u{180e}'
+            | '\u{115f}'
+            | '\u{1160}'
+            | '\u{17b4}'
+            | '\u{17b5}'
+            | '\u{180b}'..='\u{180f}'
             | '\u{200b}'..='\u{200f}'
             | '\u{202a}'..='\u{202e}'
             | '\u{2060}'..='\u{206f}'
+            | '\u{2800}'
+            | '\u{3164}'
+            | '\u{fe00}'..='\u{fe0f}'
             | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}'
-            | '\u{e0000}'..='\u{e007f}' => None,
+            | '\u{ffa0}'
+            | '\u{fff0}'..='\u{fffb}'
+            | '\u{e0000}'..='\u{e0fff}' => None,
             c => Some(c),
         })
         .collect();
@@ -214,6 +237,15 @@ mod tests {
         assert_eq!(line.matches('"').count(), 2, "{line}");
         assert!(!line.contains(['<', '>', '\u{202e}', '\u{200b}', '\u{2028}']));
         assert!(!line.chars().any(char::is_control), "{line}");
+
+        let lookalikes = "a\u{ff02}b\u{2033}c\u{ff1c}d\u{ff1e}e";
+        let hidden = "f\u{e0100}\u{fe0f}\u{115f}\u{3164}\u{2800}\u{034f}\u{e01ef}g";
+        let both = lesson(1, &format!("{lookalikes} {hidden}"));
+        let shown = lessons_from(&file_of(serde_json::json!([both])), 5).unwrap();
+        assert!(
+            shown.contains("\"a'b'c\u{2039}d\u{203a}e fg\""),
+            "{shown:?}"
+        );
 
         let long = lessons_from(
             &file_of(serde_json::json!([lesson(1, &"é".repeat(900))])),

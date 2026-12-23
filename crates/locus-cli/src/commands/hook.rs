@@ -30,8 +30,8 @@ pub enum HookEventKind {
 /// Run a hook event handler. Reads JSON event envelope from stdin, writes
 /// JSON (or nothing) to stdout.
 pub fn run(kind: HookEventKind) -> Result<(), LocusError> {
-    // Before anything that can fail. A hook on this event can allow or deny the
-    // call, by its output or its exit code, and this one must never do either.
+    // Before anything that can fail. What a hook prints on this event can allow
+    // or deny the call, and this one must never do either.
     if matches!(kind, HookEventKind::PermissionRequest) {
         note_permission_request();
         return Ok(());
@@ -122,7 +122,9 @@ fn dispatcher_context(event_name: &str) -> serde_json::Value {
 /// The user's settings for the Floor, or the defaults when there are none that
 /// can be read.
 fn floor_config() -> locus_core::config::FloorConfig {
-    load_config().map(|cfg| cfg.floor).unwrap_or_default()
+    config_path()
+        .map(|path| locus_core::config::FloorConfig::from_file(&path))
+        .unwrap_or_default()
 }
 
 /// Remember when a permission prompt appeared. Every failure ends here, in
@@ -341,10 +343,8 @@ fn handle_pre_compact(event: &serde_json::Value, data_dir: &Path) -> Result<(), 
     Ok(())
 }
 
-fn handle_user_prompt_submit(
-    _event: &serde_json::Value,
-    _data_dir: &Path,
-) -> Result<(), LocusError> {
+fn handle_user_prompt_submit(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusError> {
+    crate::commands::floor_reminder::forget_waits(event, data_dir);
     // The load-bearing injection. Compliance decay is a distance problem, so
     // the classification rule arrives adjacent to the prompt on every turn
     // rather than being loaded once and hoped to still be salient thirty
@@ -626,17 +626,18 @@ fn degraded_permit_message() -> String {
     )
 }
 
-/// The user's `locus.yaml`, or `None` when it is missing or cannot be read.
-fn load_config() -> Option<locus_core::LocusConfig> {
+fn config_path() -> Option<PathBuf> {
     let locus_home = match std::env::var("LOCUS_HOME") {
         Ok(env_home) => PathBuf::from(env_home),
         Err(_) => dirs::home_dir()?.join(".locus"),
     };
-    locus_core::LocusConfig::from_file(&locus_home.join("locus.yaml")).ok()
+    Some(locus_home.join("locus.yaml"))
 }
 
 fn is_delegation_enabled() -> bool {
-    load_config().is_some_and(|cfg| cfg.delegation.enabled)
+    config_path()
+        .and_then(|path| locus_core::LocusConfig::from_file(&path).ok())
+        .is_some_and(|cfg| cfg.delegation.enabled)
 }
 
 /// Send a delegation-shaped call to the vehicle that is actually reachable.
