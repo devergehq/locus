@@ -282,5 +282,6 @@ fn build_default_config(platforms: Vec<Platform>, _env: &DetectedEnv) -> LocusCo
         paths: PathConfig::default(),
         platform_overrides: std::collections::HashMap::new(),
         delegation: locus_core::DelegationConfig::default(),
+        floor: locus_core::config::FloorConfig::default(),
     }
 }

@@ -15,6 +15,9 @@
     "PostToolUse": [
       { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/via-locus-binary.sh post-tool-use" } ] }
     ],
+    "PermissionRequest": [
+      { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/via-locus-binary.sh permission-request", "timeout": 2 } ] }
+    ],
     "PreCompact": [
       { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/via-locus-binary.sh pre-compact" } ] }
     ]

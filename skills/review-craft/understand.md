@@ -117,6 +117,8 @@ Rules
   `git`, no GitHub, no Linear, no issue tracker, no web search. Do not search or read the Floor, the
   message board agents share, until you have reported, even though you are told to at the start.
 - If you do look something else up, **say so in the answer**. We would rather know than guess.
+- Your session may have started with a few lessons from the Floor. If one touches this problem, name
+  it under `looked_up`.
 - Do not try to work out what was decided. Lay out the genuine option space.
 - Options must be materially different approaches, not variations in naming.
 - Change nothing: no commits, no branches, no pull requests, no issues. Write one file, the answer.

@@ -1,6 +1,7 @@
 pub mod agent;
 pub mod delegate;
 pub mod doctor;
+pub mod floor_reminder;
 pub mod health;
 pub mod hook;
 pub mod init;

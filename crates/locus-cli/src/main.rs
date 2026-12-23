@@ -317,6 +317,8 @@ enum HookCommands {
     PreToolUse,
     /// Fired after a tool completes.
     PostToolUse,
+    /// Fired when a permission prompt appears. Never answers it.
+    PermissionRequest,
     /// Fired when the AI produces a response (platform "Stop" event).
     Stop,
     /// Platform notification event (e.g., status updates).
@@ -356,6 +358,7 @@ fn main() {
                 HookCommands::UserPromptSubmit => commands::hook::HookEventKind::UserPromptSubmit,
                 HookCommands::PreToolUse => commands::hook::HookEventKind::PreToolUse,
                 HookCommands::PostToolUse => commands::hook::HookEventKind::PostToolUse,
+                HookCommands::PermissionRequest => commands::hook::HookEventKind::PermissionRequest,
                 HookCommands::Stop => commands::hook::HookEventKind::Stop,
                 HookCommands::Notification => commands::hook::HookEventKind::Notification,
             };

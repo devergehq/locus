@@ -22,6 +22,7 @@ pub enum HookEventKind {
     UserPromptSubmit,
     PreToolUse,
     PostToolUse,
+    PermissionRequest,
     Stop,
     Notification,
 }
@@ -29,6 +30,13 @@ pub enum HookEventKind {
 /// Run a hook event handler. Reads JSON event envelope from stdin, writes
 /// JSON (or nothing) to stdout.
 pub fn run(kind: HookEventKind) -> Result<(), LocusError> {
+    // Before anything that can fail. What a hook prints on this event can allow
+    // or deny the call, and this one must never do either.
+    if matches!(kind, HookEventKind::PermissionRequest) {
+        note_permission_request();
+        return Ok(());
+    }
+
     let event = read_stdin_json()?;
     let data_dir = resolve_data_dir()?;
 
@@ -39,6 +47,7 @@ pub fn run(kind: HookEventKind) -> Result<(), LocusError> {
         HookEventKind::UserPromptSubmit => handle_user_prompt_submit(&event, &data_dir),
         HookEventKind::PreToolUse => handle_pre_tool_use(&event, &data_dir),
         HookEventKind::PostToolUse => handle_post_tool_use(&event, &data_dir),
+        HookEventKind::PermissionRequest => Ok(()),
         HookEventKind::Stop => handle_stop(&event, &data_dir),
         HookEventKind::Notification => handle_notification(&event, &data_dir),
     }
@@ -110,13 +119,63 @@ fn dispatcher_context(event_name: &str) -> serde_json::Value {
     })
 }
 
+/// The user's settings for the Floor, or the defaults when there are none that
+/// can be read.
+fn floor_config() -> locus_core::config::FloorConfig {
+    config_path()
+        .map(|path| locus_core::config::FloorConfig::from_file(&path))
+        .unwrap_or_default()
+}
+
+/// Remember when a permission prompt appeared. Every failure ends here, in
+/// silence.
+fn note_permission_request() {
+    let (Ok(event), Ok(data_dir)) = (read_stdin_json(), resolve_data_dir()) else {
+        return;
+    };
+    crate::commands::floor_reminder::note_permission_request(
+        &event,
+        &data_dir,
+        &std::env::var_os("PATH").unwrap_or_default(),
+        &floor_config(),
+        crate::commands::floor_reminder::now(),
+    );
+}
+
+/// The day this version first ran beside the Floor, written once.
+///
+/// The measure skill compares before and after from it. Nobody has to remember
+/// the day, and a later version does not move it.
+fn record_floor_reminders_live(data_dir: &Path) {
+    let dir = data_dir.join("memory").join("state");
+    let _ = std::fs::create_dir_all(&dir);
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dir.join("floor-reminders-live.json"));
+    if let Ok(mut file) = file {
+        let since = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let record = serde_json::json!({"since": since, "version": env!("CARGO_PKG_VERSION")});
+        let _ = writeln!(file, "{record}");
+    }
+}
+
 fn handle_session_start(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusError> {
     let path = std::env::var_os("PATH").unwrap_or_default();
+    if locus_core::floor::installed(&path) {
+        record_floor_reminders_live(data_dir);
+        crate::commands::floor_reminder::prune(data_dir);
+    }
+    let lessons = || {
+        let file = dirs::home_dir()?.join(".floor").join("lessons.json");
+        locus_core::floor::newest_lessons(&file, floor_config().lessons_at_start as usize)
+    };
     match session_start_output(
         event,
         data_dir,
         &locus_core::vehicles::VehicleAvailability::probe,
         &path,
+        &lessons,
     ) {
         Some(out) => write_stdout_json(&out),
         None => Ok(()),
@@ -125,13 +184,14 @@ fn handle_session_start(event: &serde_json::Value, data_dir: &Path) -> Result<()
 
 /// What SessionStart says, or `None` when it has nothing to say.
 ///
-/// The probe and `PATH` are arguments so a test can state a machine and assert
-/// the words, without a live socket or a changed environment.
+/// The probe, `PATH` and the lessons are arguments so a test can state a machine
+/// and assert the words, without a live socket or a changed environment.
 fn session_start_output(
     event: &serde_json::Value,
     data_dir: &Path,
     probe: &dyn Fn() -> locus_core::vehicles::VehicleAvailability,
     path: &std::ffi::OsStr,
+    lessons: &dyn Fn() -> Option<String>,
 ) -> Option<serde_json::Value> {
     let mut context = String::new();
     let mut system_message: Option<String> = None;
@@ -154,6 +214,10 @@ fn session_start_output(
         if let Some(notice) = locus_core::floor::session_notice(path) {
             context.push_str("\n\n");
             context.push_str(notice);
+            if let Some(lessons) = lessons() {
+                context.push_str("\n\n");
+                context.push_str(&lessons);
+            }
         }
         if !availability.has_sanctioned_vehicle() {
             system_message = Some(
@@ -279,10 +343,8 @@ fn handle_pre_compact(event: &serde_json::Value, data_dir: &Path) -> Result<(), 
     Ok(())
 }
 
-fn handle_user_prompt_submit(
-    _event: &serde_json::Value,
-    _data_dir: &Path,
-) -> Result<(), LocusError> {
+fn handle_user_prompt_submit(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusError> {
+    crate::commands::floor_reminder::forget_waits(event, data_dir);
     // The load-bearing injection. Compliance decay is a distance problem, so
     // the classification rule arrives adjacent to the prompt on every turn
     // rather than being loaded once and hoped to still be salient thirty
@@ -564,19 +626,18 @@ fn degraded_permit_message() -> String {
     )
 }
 
-fn is_delegation_enabled() -> bool {
-    let locus_home = if let Ok(env_home) = std::env::var("LOCUS_HOME") {
-        PathBuf::from(env_home)
-    } else {
-        match dirs::home_dir() {
-            Some(h) => h.join(".locus"),
-            None => return false,
-        }
+fn config_path() -> Option<PathBuf> {
+    let locus_home = match std::env::var("LOCUS_HOME") {
+        Ok(env_home) => PathBuf::from(env_home),
+        Err(_) => dirs::home_dir()?.join(".locus"),
     };
-    let path = locus_home.join("locus.yaml");
-    locus_core::LocusConfig::from_file(&path)
-        .map(|cfg| cfg.delegation.enabled)
-        .unwrap_or(false)
+    Some(locus_home.join("locus.yaml"))
+}
+
+fn is_delegation_enabled() -> bool {
+    config_path()
+        .and_then(|path| locus_core::LocusConfig::from_file(&path).ok())
+        .is_some_and(|cfg| cfg.delegation.enabled)
 }
 
 /// Send a delegation-shaped call to the vehicle that is actually reachable.
@@ -734,6 +795,29 @@ fn workflow_denial(event: &serde_json::Value) -> serde_json::Value {
 }
 
 fn handle_post_tool_use(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusError> {
+    let mirrored = sync_after_tool(event, data_dir);
+    let reminder = crate::commands::floor_reminder::after_tool(
+        event,
+        data_dir,
+        &std::env::var_os("PATH").unwrap_or_default(),
+        &floor_config(),
+        crate::commands::floor_reminder::now(),
+    );
+    let context: Vec<String> = mirrored.into_iter().chain(reminder).collect();
+    if context.is_empty() {
+        return Ok(());
+    }
+    write_stdout_json(&serde_json::json!({
+        "hookSpecificOutput": {
+            "hookEventName": "PostToolUse",
+            "additionalContext": context.join("\n\n")
+        }
+    }))
+}
+
+/// Keep Locus's own files in step with what a tool just changed. Returns what
+/// the model should know about it.
+fn sync_after_tool(event: &serde_json::Value, data_dir: &Path) -> Option<String> {
     let tool_name = event
         .get("tool_name")
         .and_then(|v| v.as_str())
@@ -761,11 +845,11 @@ fn handle_post_tool_use(event: &serde_json::Value, data_dir: &Path) -> Result<()
             // where the editing session owns the PRD — records it.
             let _ = resync_recent_prds(data_dir, None, 600);
         }
-        return Ok(());
+        return None;
     }
 
     if tool_name != "Write" && tool_name != "Edit" {
-        return Ok(());
+        return None;
     }
 
     let file_path = event
@@ -813,17 +897,10 @@ fn handle_post_tool_use(event: &serde_json::Value, data_dir: &Path) -> Result<()
                 file_path, e
             ),
         };
-
-        let out = serde_json::json!({
-            "hookSpecificOutput": {
-                "hookEventName": "PostToolUse",
-                "additionalContext": ctx
-            }
-        });
-        return write_stdout_json(&out);
+        return Some(ctx);
     }
 
-    Ok(())
+    None
 }
 
 fn handle_stop(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusError> {
@@ -1954,6 +2031,7 @@ mod tests {
             data_dir,
             &|| availability(true, true),
             path.as_os_str(),
+            &|| Some("LESSONS".to_string()),
         )
         .map(|out| {
             out["hookSpecificOutput"]["additionalContext"]
@@ -1984,6 +2062,7 @@ mod tests {
         let delegation = text.find("Locus delegation").unwrap();
         let floor = text.find("The Floor").expect("the Floor notice is missing");
         assert!(delegation < floor);
+        assert!(floor < text.find("LESSONS").unwrap());
 
         // Once per session, and again after compaction has erased it.
         assert_eq!(session_start_text(tmp.path(), &event, bin.path()), "");
@@ -2000,6 +2079,7 @@ mod tests {
         let text = session_start_text(tmp.path(), &event, empty.path());
         assert!(text.contains("Locus delegation"));
         assert!(!text.to_lowercase().contains("floor"), "{text}");
+        assert!(!text.contains("LESSONS"), "{text}");
     }
 
     /// The notice is decided by looking at `PATH`. A `floor` that hangs or
