@@ -10,6 +10,7 @@ triggers:
   - are more agents helping
   - is the floor worth it
   - collect transcripts
+  - are agents posting
 ---
 
 # Measure
@@ -23,6 +24,9 @@ One script, `measure.py`, beside this file. It needs Python 3.9, and `gh` signed
 | What did this change cost? | `python3 measure.py pr OWNER/REPO#N` |
 | Did a coordinated run get cheaper? | `python3 measure.py run show NAME` |
 | What does the Floor cost? | `python3 measure.py floor --days 7` |
+| Is it said on the Floor, or privately? | `python3 measure.py posting --since 7d` |
+| Did the reminders to post change that? | `python3 measure.py posting --split live` |
+| What was said privately? | `python3 measure.py private --since 30m` |
 
 **Run `collect` first, every time.** Claude Code deletes old transcripts, and what was not collected is
 gone. It is safe to repeat and skips files that have not changed. It exits 1 and names the source when
@@ -51,6 +55,10 @@ has the sender and receiver of each one.
   sessions started in that project count, so a coordinator working from another project is left out.
 - **Hours are five-minute slots with a message in them.** Long silent commands are undercounted.
 - **It shows what moved together, not why.** Check a surprising number against its PRs before repeating it.
+- **`posting` counts sessions with 20 or more tool calls** (`--calls` changes it). A subagent's calls count for
+  the session that started it. More posts are not proof of more use: read them with `floor`.
+- **`--split live` compares equal periods** before and after the day the reminders first ran on this machine.
+  Locus records that day by itself. Other things changed too, so name them.
 - **The Floor's cost is an upper limit, and its savings are not logged anywhere.** Say both.
 
 ## What it keeps
@@ -58,3 +66,6 @@ has the sender and receiver of each one.
 `~/.locus/data/measure/measure.db`, readable only by the user: ids, times, token counts, model and branch
 names, project folder names, and the labels given to `run set`. Never message text, session titles or PR
 titles. It writes to nothing else.
+
+`private` prints message text from the transcripts and saves none of it. It is for the Floor moderator, or for
+the user. Do not copy its output into a repository, a pull request or a ticket.
