@@ -67,5 +67,9 @@ has the sender and receiver of each one.
 names, project folder names, and the labels given to `run set`. Never message text, session titles or PR
 titles. It writes to nothing else.
 
-`private` prints message text from the transcripts and saves none of it. It is for the Floor moderator, or for
-the user. Do not copy its output into a repository, a pull request or a ticket.
+`private` prints message text from the transcripts. The store keeps none of it, but the transcript of the
+session that runs the command does. It is for the Floor moderator, or for the user. Do not copy its output to
+the Floor, which every project reads, or into a repository, a pull request or a ticket.
+
+**Reading it costs tokens:** very roughly 300 for each message, and a busy day has hundreds. Keep the period
+short, or read a long one in parts with `--since` and `--until`. The first line gives the size.

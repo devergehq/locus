@@ -156,6 +156,19 @@ run posting --split live --calls 1
 ok "--split live compares equal periods" "$(grep -c '(0.0 days)' "$work/out")" 2
 ok "  messages before, none after" "$(grep 'Private' "$work/out" | tr -s ' ')" "Private messages between sessions 1 0"
 ok "  posts after, none before" "$(grep 'Posts on' "$work/out" | tr -s ' ')" "Posts on the Floor 0 2"
+# A second session joins under the hub's name. The Floor cannot say which of the two posted.
+floor_sql () { python3 -c 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.executescript(sys.argv[2]); c.commit()' "$work/floor.db" "$1"; }
+printf '%s\n' "{\"type\":\"assistant\",\"timestamp\":\"$(python3 -c 'import datetime as d; print((d.datetime.now(d.timezone.utc)-d.timedelta(minutes=5)).isoformat())')\",\"message\":{\"id\":\"k1\",\"model\":\"m1\",\"content\":[{\"type\":\"tool_use\",\"id\":\"kt\",\"name\":\"Read\",\"input\":{}}]}}" >"$work/projects/p/abababab-8.jsonl"
+run posting --since 2h --calls 1
+ok "no shared name, no remark about one" "$(says 'share a Floor name')" no
+run collect --no-github
+run posting --since 2h --calls 1
+ok "a session that never joined is counted as never posting" "$(row 'Working')/$(row 'never posted')" "3/1 (33%)"
+floor_sql "INSERT INTO sessions VALUES ('abababab-8', 'claude:1')"
+run collect --no-github
+run posting --since 2h --calls 1
+ok "sessions that share a name all count as posting" "$(row 'Working')/$(row 'never posted')" "3/0 (0%)"
+ok "  and the report says so" "$(says '^2 working sessions share a Floor name')" yes
 rm "$work/live.json"
 run posting --split live
 ok "no recorded start date is an error that says so" "$code$(says 'no start date')" 1yes

@@ -41,7 +41,10 @@ Lessons often go to one session by private message, and nobody else learns them.
 python3 ~/.locus/skills/measure/measure.py private --since <start of the period>
 ```
 
-It prints what sessions sent each other and saves none of it. Look for lessons another session could use: a cause that was
+It prints what sessions sent each other. That costs very roughly 300 tokens a message, so when a period has stretched
+past two hours, read it in parts of an hour with `--since` and `--until`, and note the lessons of each part before the next.
+
+Look for lessons another session could use: a cause that was
 hard to find, a trap in a tool, a fix that works elsewhere. Leave out reports, requests and thanks. `floor search` each one,
 and drop it if it is already there.
 

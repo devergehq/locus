@@ -23,7 +23,7 @@ refuses to build when they disagree.
   instructions.
 - **What never reaches the Floor can be seen (DEV-1678).** `measure.py posting` counts private messages,
   posts, and working sessions that never posted, for any period or before and after the reminders.
-  `measure.py private` prints the private messages of a period and saves nothing. The Floor
+  `measure.py private` prints the private messages of a period, and the store keeps none of them. The Floor
   moderator reports the lessons it finds there as "Said privately, never posted". It does not post
   them. The first `collect` after this update reads every transcript again.
 - **Workers and Drafting Desk read the rulebook where there is one.** With the `rulebook` binary on
