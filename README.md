@@ -115,8 +115,11 @@ locus update-content   # refresh ~/.locus; neither of the other two does it
 
 The binary and the plugin are released together under one version number, so update both.
 Then run `locus update-content`: some skills run files from `~/.locus`, such as the Floor
-moderator's `measure.py`. It also rewrites the OpenCode config if you use OpenCode;
-`--skip-platforms` leaves that alone.
+moderator's `measure.py`. It makes no backup of what it changes there: it overwrites your edits to
+files that Locus ships, and removes other `.md` files from `~/.locus/algorithm`. It also updates the
+config of each platform in `locus.yaml`: the `~/.locus` and `~/.allele` permissions in Claude Code's
+`settings.json`, and the OpenCode config. `--skip-platforms` leaves those alone.
+
 `locus doctor` warns when more than one `locus` is on your `PATH`, because the hooks only
 run the first one.
 
