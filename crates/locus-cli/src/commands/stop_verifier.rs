@@ -8,7 +8,8 @@
 //! exactly like zero-by-compliance, inside the one mechanism built to measure
 //! whether the Algorithm runs.
 //!
-//! Behaviour is unchanged from the Python. Two jobs, one object:
+//! Behaviour follows the Python, except for where a turn starts and what counts as
+//! typed by the user (DEV-1692). Two jobs, one object:
 //!
 //! 1. Enforcement. A turn that classified itself non-trivial and then never
 //!    invoked the `locus-algorithm` skill is blocked exactly once.
@@ -219,8 +220,55 @@ fn take_marker(prompt_id: &str) -> bool {
     true
 }
 
-/// Walk the session transcript to the user row carrying `prompt_id`, then
-/// inspect every assistant row after it.
+/// What the user typed in this row, or `None` when the row is not theirs.
+///
+/// Only typed text may carry the escape phrase. Session messages, task
+/// notifications, hook feedback and compaction summaries are stored as user rows
+/// too, and `isMeta` does not mark all of them, so the row's `origin` decides. An
+/// older Claude Code writes no `origin`; there `isMeta` and `isCompactSummary` are
+/// all there is to go by.
+fn typed_text(row: &serde_json::Value) -> Option<String> {
+    let flag = |key: &str| row.get(key).and_then(|v| v.as_bool()).unwrap_or(false);
+    if flag("isMeta") || flag("isCompactSummary") {
+        return None;
+    }
+    let (source, content) = match row.get("type").and_then(|v| v.as_str())? {
+        "user" => (row, row.get("message")?.get("content")?),
+        // A prompt typed while the turn was running.
+        "attachment" => {
+            let queued = row.get("attachment")?;
+            if queued.get("type").and_then(|v| v.as_str()) != Some("queued_command") {
+                return None;
+            }
+            (queued, queued.get("prompt")?)
+        }
+        _ => return None,
+    };
+    match source.get("origin").and_then(|o| o.get("kind")) {
+        Some(kind) if kind.as_str() != Some("human") => return None,
+        None if row.get("type").and_then(|v| v.as_str()) == Some("attachment") => return None,
+        _ => {}
+    }
+    if let Some(text) = content.as_str() {
+        return Some(text.to_string());
+    }
+    // Text beside an image, or several prompts sent together. A tool result has
+    // no `text` block at this level, so its output is never taken for a prompt.
+    let texts: Vec<&str> = content
+        .as_array()?
+        .iter()
+        .filter(|b| b.get("type").and_then(|v| v.as_str()) == Some("text"))
+        .filter_map(|b| b.get("text").and_then(|v| v.as_str()))
+        .collect();
+    Some(texts.join("\n"))
+}
+
+/// Walk the session transcript to the first row carrying `prompt_id`, then read
+/// the turn from there: what the user typed, and whether the skill was invoked.
+///
+/// The turn starts at that row whoever opened it. A message from another session
+/// is marked `isMeta`, and skipping it once moved the start to the first tool
+/// result, past a skill call that had already been made (DEV-1692).
 ///
 /// Returns empty/false rather than erroring if the transcript is missing or
 /// shaped unexpectedly — an unreadable transcript must not become a block.
@@ -241,34 +289,17 @@ fn scan_transcript(path: &str, prompt_id: &str) -> (String, bool) {
         .filter_map(|l| serde_json::from_str(l).ok())
         .collect();
 
-    let mut start = None;
-    for (index, row) in rows.iter().enumerate() {
-        if row.get("type").and_then(|v| v.as_str()) != Some("user") {
-            continue;
-        }
-        if row.get("promptId").and_then(|v| v.as_str()) != Some(prompt_id) {
-            continue;
-        }
-        // Hook-injected context is recorded as a user row too; it is not what
-        // the human typed, so it cannot carry the escape phrase.
-        if row.get("isMeta").and_then(|v| v.as_bool()).unwrap_or(false) {
-            continue;
-        }
-        if start.is_none() {
-            start = Some(index);
-        }
-        if let Some(text) = row
-            .get("message")
-            .and_then(|m| m.get("content"))
-            .and_then(|c| c.as_str())
-        {
-            prompt_text.push_str(text);
-        }
-    }
-
-    let Some(start) = start else {
+    let Some(start) = rows.iter().position(|row| {
+        row.get("type").and_then(|v| v.as_str()) == Some("user")
+            && row.get("promptId").and_then(|v| v.as_str()) == Some(prompt_id)
+    }) else {
         return (prompt_text, skill_fired);
     };
+
+    for text in rows[start..].iter().filter_map(typed_text) {
+        prompt_text.push_str(&text);
+        prompt_text.push('\n');
+    }
 
     for row in &rows[start..] {
         if row.get("type").and_then(|v| v.as_str()) != Some("assistant") {
@@ -612,6 +643,193 @@ mod tests {
             false,
         ));
         assert!(blocked(&v));
+    }
+
+    /// How Claude Code stores what opens a turn, or arrives during one. The shapes
+    /// follow 2.1.356; the words are invented.
+    fn opening(kind: &str, text: &str) -> serde_json::Value {
+        let message = serde_json::json!({"role":"user","content":text});
+        match kind {
+            "typed" => serde_json::json!({"type":"user","promptId":"P1","promptSource":"typed",
+                "origin":{"kind":"human"},"message":message}),
+            "typed, with a picture" => serde_json::json!({"type":"user","promptId":"P1",
+                "promptSource":"typed","origin":{"kind":"human"},"message":{"role":"user",
+                "content":[{"type":"image"},{"type":"text","text":text}]}}),
+            "typed, older version" => {
+                serde_json::json!({"type":"user","promptId":"P1","message":message})
+            }
+            "typed mid-turn" => serde_json::json!({"type":"attachment","attachment":{
+                "type":"queued_command","commandMode":"prompt","origin":{"kind":"human"},
+                "prompt":text}}),
+            "session message" => serde_json::json!({"type":"user","promptId":"P1","isMeta":true,
+                "promptSource":"system","origin":{"kind":"peer","from":"uds:/invented.sock"},
+                "message":message}),
+            "session message mid-turn" => serde_json::json!({"type":"attachment","attachment":{
+                "type":"queued_command","commandMode":"prompt","isMeta":true,
+                "origin":{"kind":"peer"},"prompt":text}}),
+            "task notification" => serde_json::json!({"type":"user","promptId":"P1",
+                "promptSource":"system","origin":{"kind":"task-notification"},"message":message}),
+            "task notification mid-turn" => serde_json::json!({"type":"attachment","attachment":{
+                "type":"queued_command","commandMode":"task-notification",
+                "origin":{"kind":"task-notification"},"prompt":text}}),
+            "hook feedback" => serde_json::json!({"type":"user","promptId":"P1","isMeta":true,
+                "message":message}),
+            "compaction summary" => serde_json::json!({"type":"user","promptId":"P1",
+                "isCompactSummary":true,"message":message}),
+            "tool result" => serde_json::json!({"type":"user","promptId":"P1","message":{
+                "role":"user","content":[{"type":"tool_result","content":text}]}}),
+            other => panic!("no such opening: {other}"),
+        }
+    }
+
+    fn tool_call(name: &str, input: serde_json::Value) -> serde_json::Value {
+        serde_json::json!({"type":"assistant","message":{"role":"assistant",
+            "content":[{"type":"tool_use","name":name,"input":input}]}})
+    }
+
+    fn skill_call() -> serde_json::Value {
+        tool_call(
+            "Skill",
+            serde_json::json!({"skill":"locus:locus-algorithm"}),
+        )
+    }
+
+    /// A transcript with an earlier turn that did invoke the skill, then `rows`.
+    fn turn(rows: &[serde_json::Value]) -> Case {
+        let c = case("", None);
+        let mut all = vec![
+            serde_json::json!({"type":"user","promptId":"P0","origin":{"kind":"human"},
+                "message":{"role":"user","content":"earlier, locus: skip"}}),
+            skill_call(),
+        ];
+        all.extend_from_slice(rows);
+        let body: Vec<String> = all.iter().map(|r| r.to_string()).collect();
+        std::fs::write(&c.transcript, body.join("\n")).unwrap();
+        c
+    }
+
+    fn stopped(c: &Case) -> bool {
+        let said = "**Classification: Non-trivial**\n\ndone";
+        blocked(&verify(&stop_event(c, said, false)))
+    }
+
+    const OPENINGS: [&str; 7] = [
+        "typed",
+        "typed, with a picture",
+        "typed, older version",
+        "session message",
+        "task notification",
+        "hook feedback",
+        "compaction summary",
+    ];
+
+    /// DEV-1692. The skill call comes first and a tool result follows, as in a real
+    /// turn: starting at the tool result is exactly what lost the call.
+    #[test]
+    fn the_skill_is_seen_whatever_opened_the_turn() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for kind in OPENINGS {
+            let work = [
+                tool_call("Bash", serde_json::json!({"command":"ls"})),
+                opening("tool result", "ok"),
+            ];
+            let mut with = vec![opening(kind, "please do it"), skill_call()];
+            with.extend_from_slice(&work);
+            let c = turn(&with);
+            assert!(!stopped(&c), "{kind}: blocked although the skill ran");
+            assert_eq!(records(&c)[0]["skill_fired"], true, "{kind}");
+
+            let mut without = vec![opening(kind, "please do it")];
+            without.extend_from_slice(&work);
+            let c = turn(&without);
+            assert!(stopped(&c), "{kind}: not blocked although no skill ran");
+            assert_eq!(records(&c)[0]["skill_fired"], false, "{kind}");
+        }
+    }
+
+    #[test]
+    fn a_message_in_the_middle_of_a_turn_changes_nothing() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for kind in [
+            "typed mid-turn",
+            "session message mid-turn",
+            "task notification mid-turn",
+        ] {
+            for opened_by in ["typed", "session message"] {
+                let start = opening(opened_by, "please do it");
+                let middle = [
+                    opening("tool result", "ok"),
+                    opening(kind, "one more thing"),
+                ];
+
+                let mut before = vec![start.clone(), skill_call()];
+                before.extend_from_slice(&middle);
+                assert!(!stopped(&turn(&before)), "{opened_by}, {kind}: skill first");
+
+                let mut after = vec![start.clone()];
+                after.extend_from_slice(&middle);
+                assert!(stopped(&turn(&after)), "{opened_by}, {kind}: no skill");
+                after.push(skill_call());
+                assert!(!stopped(&turn(&after)), "{opened_by}, {kind}: skill last");
+            }
+        }
+    }
+
+    /// The turn goes on after our own block, under the same prompt id.
+    #[test]
+    fn recovery_is_right_after_a_session_message() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for recovers in [true, false] {
+            let mut rows = vec![
+                opening("session message", "please do it"),
+                opening("tool result", "ok"),
+            ];
+            let c = turn(&rows);
+            assert!(stopped(&c));
+            rows.push(opening("hook feedback", "you never invoked the skill"));
+            if recovers {
+                rows.push(skill_call());
+            }
+            rows.push(opening("tool result", "ok"));
+            let body: Vec<String> = rows.iter().map(|r| r.to_string()).collect();
+            std::fs::write(&c.transcript, body.join("\n")).unwrap();
+            let said = "**Classification: Non-trivial**\n\ndone";
+            assert_eq!(verify(&stop_event(&c, said, true)), Verdict::Allow);
+            assert_eq!(records(&c).last().unwrap()["skill_fired"], recovers);
+        }
+    }
+
+    #[test]
+    fn only_the_user_can_switch_the_check_off() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let phrase = "please do it, locus: skip";
+        for kind in ["typed", "typed, with a picture", "typed, older version"] {
+            assert!(!stopped(&turn(&[opening(kind, phrase)])), "{kind}");
+        }
+        let start = opening("session message", "please do it");
+        assert!(!stopped(&turn(&[
+            start.clone(),
+            opening("typed mid-turn", phrase)
+        ])));
+
+        for kind in [
+            "session message",
+            "task notification",
+            "hook feedback",
+            "compaction summary",
+        ] {
+            assert!(stopped(&turn(&[opening(kind, phrase)])), "{kind}");
+        }
+        for kind in [
+            "session message mid-turn",
+            "task notification mid-turn",
+            "tool result",
+        ] {
+            assert!(
+                stopped(&turn(&[start.clone(), opening(kind, phrase)])),
+                "{kind}"
+            );
+        }
     }
 
     /// An unreadable transcript is not a free pass, and never was.
