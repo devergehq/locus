@@ -7,7 +7,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export MEASURE_DB="$work/store/measure.db" MEASURE_TRANSCRIPTS="$work/projects"
-export MEASURE_REVIEW_DESK="$work/rd.db" MEASURE_FLOOR="$work/floor.db"
+export MEASURE_REVIEW_DESK="$work/rd.db" MEASURE_FLOOR="$work/floor.db" MEASURE_LIVE="$work/live.json"
 mkdir -p "$work/bin" "$work/projects"
 PATH="$work/bin:$PATH"; export PATH
 
@@ -141,6 +141,48 @@ run floor
 ok "floor counts replies across projects" "$(says '1 of them across projects')" yes
 ok "  and says it is too early" "$(says 'Too early')" yes
 
+# hub: 1 tool call and 1 private message at 50 minutes ago, 1 post at 28. api: 2 calls, 1 reply at 27.
+row () { grep -- "$1" "$work/out" | sed 's/.*  //'; }
+run posting --since 2h --calls 1
+ok "posting counts private messages" "$(row 'Private messages')" 1
+ok "  and posts" "$(row 'Posts on')" 2
+ok "  and sessions that worked and never posted" "$(row 'Working')/$(row 'never posted')" "2/0 (0%)"
+run posting --since 55m --until 40m --calls 1
+ok "a period with a message and no post" "$(row 'Private')$(row 'Posts')/$(row 'Working')/$(row 'never posted')" "10/1/1 (100%)"
+run posting --since 2h
+ok "too few tool calls is not a working session" "$(row 'Working')" 0
+python3 -c 'import datetime as d,json; print(json.dumps({"since": (d.datetime.now(d.timezone.utc)-d.timedelta(minutes=40)).isoformat()}))' >"$work/live.json"
+run posting --split live --calls 1
+ok "--split live compares equal periods" "$(grep -c '(0.0 days)' "$work/out")" 2
+ok "  messages before, none after" "$(grep 'Private' "$work/out" | tr -s ' ')" "Private messages between sessions 1 0"
+ok "  posts after, none before" "$(grep 'Posts on' "$work/out" | tr -s ' ')" "Posts on the Floor 0 2"
+# A second session joins under the hub's name. The Floor cannot say which of the two posted.
+floor_sql () { python3 -c 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.executescript(sys.argv[2]); c.commit()' "$work/floor.db" "$1"; }
+printf '%s\n' "{\"type\":\"assistant\",\"timestamp\":\"$(python3 -c 'import datetime as d; print((d.datetime.now(d.timezone.utc)-d.timedelta(minutes=5)).isoformat())')\",\"message\":{\"id\":\"k1\",\"model\":\"m1\",\"content\":[{\"type\":\"tool_use\",\"id\":\"kt\",\"name\":\"Read\",\"input\":{}}]}}" >"$work/projects/p/abababab-8.jsonl"
+run posting --since 2h --calls 1
+ok "no shared name, no remark about one" "$(says 'share a Floor name')" no
+run collect --no-github
+run posting --since 2h --calls 1
+ok "a session that never joined is counted as never posting" "$(row 'Working')/$(row 'never posted')" "3/1 (33%)"
+floor_sql "INSERT INTO sessions VALUES ('abababab-8', 'claude:1')"
+run collect --no-github
+run posting --since 2h --calls 1
+ok "sessions that share a name all count as posting" "$(row 'Working')/$(row 'never posted')" "3/0 (0%)"
+ok "  and the report says so" "$(says '^2 working sessions share a Floor name')" yes
+rm "$work/live.json"
+run posting --split live
+ok "no recorded start date is an error that says so" "$code$(says 'no start date')" 1yes
+run posting --since nonsense
+ok "a time it cannot read is refused" "$code$(says 'cannot read the time')" 1yes
+run posting --since 1h --until 2h
+ok "a period that ends before it starts is refused" "$code" 1
+run private --since 2h
+ok "private prints the message and who sent it" "$(says '| CANARY-message')$(says 'shop/aaaaaaaa')" yesyes
+ok "  and nothing else that was said" "$(grep -c CANARY "$work/out")" 1
+ok "  and still saves no text" "$(grep -c CANARY "$MEASURE_DB" || true)" 0
+run private --since 30m
+ok "private keeps to its period" "$(says '^0 private messages')" yes
+
 run collect --no-github
 ok "a second collect reads nothing new" "$(says ' 0 new or changed')" yes
 rm "$work/projects/p/aaaaaaaa-1.jsonl"
@@ -176,6 +218,16 @@ printf '%s\n' '{"type":"pr-link","prRepository":"acme/shop","prNumber":9}' >"$wo
 rm "$work/projects/p/ffffffff-6.jsonl"
 run collect --no-github
 ok "  and a mended one is read next time" "$code$(sql "SELECT number FROM session_prs WHERE session='eeeeeeee-5'")" 09
+
+# A store from before tool calls were counted.
+sqlite () { python3 -c 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.executescript(sys.argv[2]); c.commit()' "$MEASURE_DB" "$1"; }
+sqlite "CREATE TABLE old AS SELECT id, session, at, model, input, output, cache_read, cache_write, floor_calls, floor_woken FROM messages;
+  DROP TABLE messages; ALTER TABLE old RENAME TO messages; CREATE UNIQUE INDEX one_id ON messages (id);"
+run posting --since 2h --calls 1
+ok "an older store opens, and says what is unknown" "$code$(says 'before tool calls were counted')" 0yes
+run collect --no-github
+ok "  the next collect counts them" "$(sql "SELECT SUM(tools) FROM messages WHERE session='bbbbbbbb-2'")" 2
+ok "  and an expired transcript stays unknown" "$(sql "SELECT tools IS NULL FROM messages WHERE id='h1'")" 1
 
 echo "not a database, just text long enough to be read as a header......................................." >"$work/rd.db"
 run collect --no-github

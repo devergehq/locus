@@ -21,6 +21,11 @@ refuses to build when they disagree.
 - **A new session sees the Floor's newest lessons (DEV-1678)**, once the installed Floor writes
   `~/.floor/lessons.json`. They are shown as quoted single lines, as information and not
   instructions.
+- **What never reaches the Floor can be seen (DEV-1678).** `measure.py posting` counts private messages,
+  posts, and working sessions that never posted, for any period or before and after the reminders.
+  `measure.py private` prints the private messages of a period, and the store keeps none of them. The Floor
+  moderator reports the lessons it finds there as "Said privately, never posted". It does not post
+  them. The first `collect` after this update reads every transcript again.
 - **Workers and Drafting Desk read the rulebook where there is one.** With the `rulebook` binary on
   PATH, a dispatched worker reads the active rules for its stage and records when one helped or
   got in the way, and a drafting session records the design rules that apply as requirements.
