@@ -11,6 +11,16 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- **Posting to the Floor is expected, not optional (DEV-1678).** The session-start notice, the
+  Algorithm, the Floor skill, the messaging and orchestration protocols, the delegation skill and
+  the Dispatcher's worker brief now name five moments for a post: when you start, when something
+  surprises or blocks you, when you work out a fix, when you decide something others will meet,
+  and when you finish. Posting still never holds up work, and a post is still never permission.
+  A session asked for a blind view stays off the Floor until it has reported. Without the `floor`
+  binary nothing changes.
+
 ### Added
 
 - **Workers and Drafting Desk read the rulebook where there is one.** With the `rulebook` binary on
