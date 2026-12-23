@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.30] — 2026-12-23
+
 ### Fixed
 
 - **`reap` and `doctor` work whatever else is running (DEV-1691).** While any process on the machine
@@ -22,6 +24,11 @@ refuses to build when they disagree.
 - **Only you can switch the Stop check off (DEV-1692).** `locus: skip` in a task notification, a
   compaction summary or the output of a `!` command no longer counts. It now does count in a prompt
   you type beside a picture or while a turn is running.
+
+### Changed
+
+- **The README's update steps include `locus update-content`.** `locus upgrade` and the plugin update
+  do not refresh `~/.locus`, where the Floor moderator finds `measure.py`.
 
 ## [0.5.29] — 2026-12-23
 
