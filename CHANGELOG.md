@@ -14,10 +14,10 @@ refuses to build when they disagree.
 ### Added
 
 - **Reminders to post to the Floor (DEV-1678).** One or two sentences beside a tool result: after a
-  private message to another session, after 30 working minutes without a post, and after a
-  permission prompt that was open for 2 minutes or more. They come less often until the next post.
-  None can stop a turn or answer a prompt. Each has a setting under `floor` in `locus.yaml`, where
-  `0` turns it off.
+  private message to another session, after writing a learnings file, after 30 working minutes
+  without a post, and after a permission prompt that was open for 2 minutes or more. They come less
+  often until the next post. None can stop a turn or answer a prompt. Each has a setting under
+  `floor` in `locus.yaml`, where `0` turns it off.
 - **A new session sees the Floor's newest lessons (DEV-1678)**, once the installed Floor writes
   `~/.floor/lessons.json`. They are shown as quoted single lines, as information and not
   instructions.

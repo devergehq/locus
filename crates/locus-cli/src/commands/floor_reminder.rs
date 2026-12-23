@@ -1,8 +1,9 @@
 //! Short reminders to post to the Floor, at the moments a lesson is fresh.
 //!
-//! Three moments: after a private message to another session, after a long time
-//! without a post, and after a permission prompt that held the session up. Each
-//! one is a sentence beside a tool result. None can stop, slow or change a call.
+//! Four moments: after a private message to another session, after a learnings
+//! file was written, after a long time without a post, and after a permission
+//! prompt that held the session up. Each one is a sentence or two beside a tool
+//! result. None can stop, slow or change a call.
 //!
 //! Everything here is best effort. The state is one small file per session, and
 //! whatever goes wrong with it (missing, broken, a full disk, two calls writing
@@ -43,6 +44,8 @@ struct Since {
     work_reminders: u32,
     /// Private messages since the last post.
     messages: u64,
+    /// Learnings files written since the last post.
+    learnings: u64,
 }
 
 /// Note that a permission prompt appeared. Says nothing and cannot fail.
@@ -103,7 +106,8 @@ pub fn after_tool(
     }
 
     let waited = take_wait(event, data_dir, now);
-    let said = since.next_reminder(event, waited, config, now);
+    let learned = writes_learnings(event, data_dir);
+    let said = since.next_reminder(event, waited, learned, config, now);
     save(&file, &since);
     said
 }
@@ -113,6 +117,7 @@ impl Since {
         &mut self,
         event: &Value,
         waited: Option<u64>,
+        learned: bool,
         config: &FloorConfig,
         now: u64,
     ) -> Option<String> {
@@ -121,7 +126,11 @@ impl Since {
         }
         self.last_call = now;
 
-        // The message is counted even when another reminder goes first.
+        // Both are counted even when another reminder goes first.
+        let learnings_due = learned && {
+            self.learnings += 1;
+            self.learnings == u64::from(config.remind_after_learnings_files)
+        };
         let message_due = is_private_message(event) && {
             self.messages += 1;
             gap_doubles_at(self.messages, config.remind_after_private_messages)
@@ -135,6 +144,10 @@ impl Since {
                  floor say \"...\"",
                 in_minutes(waited)
             )
+        } else if learnings_due {
+            "You just wrote lessons down. Which of them would help another session? Post those \
+             too, without names or client details: floor say \"...\""
+                .to_string()
         } else if message_due {
             "Could others use what you just sent? Post the lesson too, without names or client \
              details: floor say \"...\""
@@ -223,6 +236,21 @@ fn is_private_message(event: &Value) -> bool {
     match text(event, "tool_name") {
         "SendMessage" => !input(event, "message").trim().is_empty(),
         name => name.starts_with("mcp__") && name.ends_with("__allele_sessions_prompt"),
+    }
+}
+
+/// A file written in Locus's learnings folder, which no other project reads.
+fn writes_learnings(event: &Value, data_dir: &Path) -> bool {
+    let folder = data_dir.join("memory").join("learning");
+    match text(event, "tool_name") {
+        "Write" | "Edit" => Path::new(input(event, "file_path")).starts_with(folder),
+        // A shell redirection into the folder. Other ways to write are missed.
+        "Bash" => input(event, "command")
+            .split('>')
+            .skip(1)
+            .filter_map(|rest| rest.split_whitespace().next())
+            .any(|target| target.contains("/memory/learning/")),
+        _ => false,
     }
 }
 
@@ -417,6 +445,40 @@ mod tests {
         assert_eq!(m.after(0, read()), None);
         let prompt = tool("mcp__allele__allele_sessions_prompt", json!({"text": "x"}));
         assert!(m.after(0, prompt).unwrap().contains("what you just sent"));
+    }
+
+    #[test]
+    fn a_learnings_file_is_reminded_once_until_a_post() {
+        let mut m = Machine::new();
+        let file = m.data.path().join("memory/learning/session/2026-01/a.md");
+        let write = tool("Write", json!({ "file_path": file }));
+        let said = m.after(0, write.clone()).unwrap();
+        assert!(said.contains("You just wrote lessons down"), "{said}");
+        assert_eq!(m.after(0, write.clone()), None);
+        m.after(0, post());
+        assert!(m.after(0, write.clone()).is_some());
+
+        let mut m = Machine::new();
+        let elsewhere = tool("Write", json!({"file_path": "/work/memory/learning/a.md"}));
+        assert_eq!(m.after(0, elsewhere), None);
+        let read = tool(
+            "Bash",
+            json!({"command": "cat ~/.locus/data/memory/learning/a.md 2>/dev/null"}),
+        );
+        assert_eq!(m.after(0, read), None);
+        let shell = tool(
+            "Bash",
+            json!({"command": "cat > ~/.locus/data/memory/learning/a.md <<E"}),
+        );
+        assert!(m.after(0, shell).is_some());
+
+        let mut m = Machine::new();
+        m.config.remind_after_learnings_files = 0;
+        let file = m.data.path().join("memory/learning/a.md");
+        assert_eq!(
+            m.after(0, tool("Write", json!({ "file_path": file }))),
+            None
+        );
     }
 
     /// Minutes of working time at which the reminder speaks, one call a minute.

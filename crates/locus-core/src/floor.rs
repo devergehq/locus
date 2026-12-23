@@ -50,6 +50,8 @@ const LESSON_MAX_CHARS: usize = 200;
 /// under a sentence that says what it is.
 pub fn newest_lessons(file: &Path, count: usize) -> Option<String> {
     // A pipe or a device could block for ever, so only a regular file is opened.
+    // `scripts/test-plugin-hooks.sh` tests that: starting `mkfifo` from a test here
+    // makes the socket tests beside it fail now and then on macOS.
     if count == 0 || !std::fs::metadata(file).ok()?.is_file() {
         return None;
     }
@@ -255,17 +257,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(newest_lessons(&dir.path().join("none"), 5), None);
         assert_eq!(newest_lessons(dir.path(), 5), None);
-    }
-
-    /// Reading a pipe with no writer blocks for ever. A test that hangs here
-    /// has found a session start that would hang too.
-    #[test]
-    fn a_pipe_in_place_of_the_file_does_not_block() {
-        let dir = tempfile::tempdir().unwrap();
-        let pipe = dir.path().join("lessons.json");
-        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
-        assert!(made.unwrap().success());
-        assert_eq!(newest_lessons(&pipe, 5), None);
     }
 
     #[test]

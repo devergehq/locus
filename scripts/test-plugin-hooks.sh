@@ -132,6 +132,24 @@ if [ -x "$real" ]; then
   set -e
   ok "the real locus without the wrapper" "$c/$(bytes "$work/out")/$(bytes "$work/err")" "0/0/0"
   unset LOCUS_DATA_HOME
+
+  echo "A Floor that hangs does not hold up a session"
+  printf '#!/bin/sh\nsleep 60\n' >"$work/bin/floor"
+  mkdir -p "$work/home/.floor"
+  mkfifo "$work/home/.floor/lessons.json"
+  # The alarm ends a hook that hangs, so that this fails instead of hanging too.
+  hooked () { # EVENT STDIN
+    set +e
+    printf '%s' "$2" | env HOME="$work/home" PATH="$work/bin:$NOLOCUS" \
+      perl -e 'alarm 10; exec @ARGV' "$wrapper" "$1" >"$work/out" 2>"$work/err"
+    c=$?
+    set -e
+  }
+  hooked session-start '{"session_id":"h","source":"startup"}'
+  ok "a pipe for the lessons, a floor that sleeps" "$c" 0
+  ok "the session still gets the notice" "$(grep -c 'Posting there is expected' "$work/out")" 1
+  hooked post-tool-use '{"session_id":"h","tool_name":"SendMessage","tool_input":{"to":"x","message":"y"}}'
+  ok "a private message gets its reminder" "$c/$(grep -c 'what you just sent' "$work/out")" 0/1
 else
   echo "  skip  the real locus: target/debug/locus has not been built"
 fi

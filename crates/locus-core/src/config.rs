@@ -59,6 +59,8 @@ pub struct LocusConfig {
 pub struct FloorConfig {
     /// Private messages before the first reminder. Later gaps double.
     pub remind_after_private_messages: u32,
+    /// Learnings files written before the one reminder. A post starts it again.
+    pub remind_after_learnings_files: u32,
     /// Working minutes without a post before the first reminder. Later gaps
     /// double.
     pub remind_after_working_minutes: u32,
@@ -72,6 +74,7 @@ impl Default for FloorConfig {
     fn default() -> Self {
         Self {
             remind_after_private_messages: 1,
+            remind_after_learnings_files: 1,
             remind_after_working_minutes: 30,
             remind_after_permission_wait_minutes: 2,
             lessons_at_start: 5,

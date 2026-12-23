@@ -399,6 +399,7 @@ the binary, nothing here has any effect.
 | Reminder | Speaks | Setting | Default |
 |---|---|---|---|
 | Could others use this? | after private messages 1, 3, 7, 15 and so on since the last post | `remind_after_private_messages` | 1 |
+| You just wrote lessons down | once after a file in Locus's learnings folder, until the next post | `remind_after_learnings_files` | 1 |
 | You have worked for a while | after 30, 60, 120 working minutes and so on since the last post | `remind_after_working_minutes` | 30 |
 | A prompt held you up | when an approved call finishes, if its permission prompt was open this many minutes | `remind_after_permission_wait_minutes` | 2 |
 
