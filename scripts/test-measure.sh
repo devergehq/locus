@@ -111,6 +111,10 @@ ok "subagent work counts under its parent" "$(sql "SELECT session FROM messages 
 ok "a direct message joins sender to receiver" "$(sql "SELECT sender||'>'||receiver FROM direct")" "aaaaaaaa-1>bbbbbbbb-2"
 ok "only the turn the Floor started is marked woken" "$(sql "SELECT group_concat(id) FROM messages WHERE floor_woken=1")" a3
 ok "a command that only mentions a floor is not a call" "$(sql "SELECT group_concat(id) FROM messages WHERE floor_calls>0")" a2
+counts () { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+import measure; print(*[int(measure.floor_use({"name": n})[0]) for n in sys.argv[2:]])' "$root/skills/measure" "$@"; }
+ok "the Floor's tools count under any connection name" "$(counts mcp__floor__floor_say mcp__millryte__floor_say)" "1 1"
+ok "  and another tool's beside them do not" "$(counts mcp__millryte__rulebook_list mcp__shop__list floor_say)" "0 0 0"
 ok "no message text or title is in the store" "$(grep -c CANARY "$MEASURE_DB" || true)" 0
 ok "the store is private to its owner" "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$MEASURE_DB")" 0o600
 

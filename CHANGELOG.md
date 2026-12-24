@@ -11,6 +11,11 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`measure` counts Floor calls under any connection name (DEV-1759).** It knew the Floor's tools only
+  as `mcp__floor__…`. Offered by another connection, such as Millryte's, they would have counted as none.
+
 ## [0.5.30] — 2026-12-23
 
 ### Fixed

@@ -44,6 +44,8 @@ KEPT_DAYS = 30        # Claude Code's default: older transcripts were gone befor
 COVERAGE = 0.80       # below this share of PRs with a session, cost per PR is hidden
 PR_LIMIT = 500        # pull requests fetched per repository
 SHARED_BRANCHES = {"", "HEAD", "main", "master", "develop", "dev", "staging", "production"}
+# Whatever the connection is called: Millryte offers the Floor's tools under its own name.
+FLOOR_TOOL = re.compile(r"mcp__.+__floor_\w+")
 FLOOR_CMD = re.compile(r"(?:^|[;&|(\n])\s*floor\s+([a-z]+)([^;&|\n]*)")
 REPO = re.compile(r"^[\w.-]+/[\w.-]+$")
 
@@ -134,7 +136,7 @@ def project_of(cwd):
 def floor_use(block):
     """(is a Floor call, is a background wait) for one tool_use block."""
     name, args = block.get("name", ""), block.get("input") or {}
-    if name.startswith("mcp__floor__"):
+    if FLOOR_TOOL.fullmatch(name):
         return True, False
     if name != "Bash":
         return False, False
