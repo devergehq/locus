@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.31] — 2026-12-25
+
 ### Fixed
 
 - **`measure` counts Floor calls under any connection name (DEV-1759).** It knew the Floor's tools only
