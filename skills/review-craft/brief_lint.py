@@ -8,7 +8,7 @@
 
 The failure this exists to catch is not a wrong brief, it is an unreadable one. On the review
 that forced it, the session recorded 310 words of prose and a 50-line typed sketch for what the
-board Patrick approved on 10 October 2026 carries in 85 words and one picture. The house target
+board the maintainer approved on 10 October 2026 carries in 85 words and one picture. The house target
 for a draft was 150 words and the session wrote 1,381, so asking in prose does not hold.
 
 This checks MECHANICS ONLY. It cannot tell a brief that is right from one that is wrong — it
@@ -24,7 +24,7 @@ single column at once, so they are scanned rather than clicked into: the `one_li
 is capped at 12 words, the summary behind it at 30, and both are held to the same plain-English
 rule as the top layer. Nothing else behind a fold is measured.
 
-**There is no limit keyed on the size of the diff**, and there is not to be one: Patrick ruled on
+**There is no limit keyed on the size of the diff**, and there is not to be one: the maintainer ruled on
 9 October 2026 that the brief gate is `never | always` and not a function of how many lines a pull
 request changes. Nothing below reads `parts[].lines_added`, `lines_removed`, or any count of files.
 
@@ -61,7 +61,7 @@ import sys
 LIMITS: tuple[tuple[str, str, object, str], ...] = (
     ("headline.words", "The headline", 20,
      "understand.md, Understand: 'One sentence, at most 20 words'. The slot read 'under 20' and "
-     "DEV-884's table said 25; Patrick ruled 'at most 20' on 10 Oct 2026. The approved board ran "
+     "DEV-884's table said 25; the maintainer ruled 'at most 20' on 10 Oct 2026. The approved board ran "
      "19, and Review Desk's real-length brief runs 20"),
     ("line.words", 'A problem\'s "was wrong" or "now" line', 20,
      "understand.md, Understand: 'Was wrong / now ... at most 20 words a line'. DEV-884 "
@@ -90,7 +90,7 @@ LIMITS: tuple[tuple[str, str, object, str], ...] = (
      "one sentence of three clauses joined by semicolons. Two semicolons are three clauses"),
     ("option.title.words", "An option's title", 12,
      "understand.md, Alternatives: 'Options ... a title of at most 12 words', an inclusive cap "
-     "the way the headline is, per Patrick's ruling of 10 Oct 2026. No board measurement for "
+     "the way the headline is, per the maintainer's ruling of 10 Oct 2026. No board measurement for "
      "this slot; Review Desk's real-length brief runs 11 across eight options"),
     ("support.rows", "Rows in the supporting table", (3, 4),
      "understand.md, Understand: 'Supporting table ... 3–4 rows' — the board's three questions, "

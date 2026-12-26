@@ -28,8 +28,8 @@ This document is long because every line below cost somebody a verified defect. 
 nothing else, read these — each one links to the section that proves it.
 
 1. **A green tick is not CI.** `gh pr checks` exits 0 on a PR that ran no tests. Assert the
-   check *names* — Unit Test Coverage, API Lint, Contract Tests, Web Unit Tests,
-   Type Generation. (§7, *The gate*)
+   check *names* with `D ci-green OWNER/REPO#N`, which reads them from your instance's config.
+   The check names in this document's examples are invented; never use them. (§7, *The gate*)
 2. **A conflict anywhere below a child suppresses that child's CI**, silently, for every member
    above it. PR #101 sits in a `dev`-based stack, is not a draft, and has never had a single
    `pull_request` run, because positions 1 and 3 beneath it conflict. Check `mergeable` on every
@@ -39,7 +39,7 @@ nothing else, read these — each one links to the section that proves it.
 4. **`linear_get_issue` returns half the relation graph.** Use `linear_list_relations`. (§3b)
 5. **Read every child whole.** Not "Scope, Acceptance criteria, Pointers" — the guard on the
    money-touching change is a hand-written `## Prerequisites` box. (§2)
-6. **`D status` and `~/.allele/state.json` lag — unboundedly.** Two readings hours apart on one
+6. **Allele's state files lag — unboundedly**, and `D status` falls back to them without saying so. Two readings hours apart on one
    machine on 2026-09-13 gave 22 and 40 minutes, against a 300s poll
    interval. Use the `allele_sessions_*` MCP tools for anything about liveness. (§0, §5)
 7. **Check whether *you* are a duplicate before checking the children.** (§0)
@@ -108,13 +108,14 @@ might not be `json.dumps(indent=2)`. If it returns nothing, read every file in
 `runtime/ledger/` and say so.
 
 **Use the `allele_sessions_*` MCP tools, not `D status`, and the difference is not stylistic.**
-`dispatcher.py`'s `allele_state()` reads `~/.allele/state.json`, and that file **lags**:
+`dispatcher.py` asks Allele's control socket first, but where the socket does not answer it falls
+back to the state files Allele saves, and `D status` does not say which it used. Those files **lag**:
 on 2026-09-13 it was measured at **22 minutes** stale — four sessions created in that window
 were absent from it entirely, though `allele_sessions_list` returned all four — and at **40
 minutes** in a separate reading hours later on the same machine.
 
 **Treat the lag as unbounded.** Two readings that far apart on one day, with no known cause, are
-not a constant you can design a timeout against — and a document that says "state.json can be 22
+not a constant you can design a timeout against — and a document that says "the file can be 22
 minutes stale" invites the next reader to wait 25 minutes and call it safe. There is no waiting
 period that makes this file trustworthy. Ask allele. Anything you conclude
 about liveness from `D status` is a conclusion about a snapshot, and a fresh child is exactly
@@ -317,7 +318,7 @@ conflict rule below, and a witness never *removes* another witness's edge.
    to `HEAD`, and a stack lands as **one** push — so competing bumps inside a stack collapse
    to whichever version the tip carries, and the losing CHANGELOG entries describe a version
    that was never published. **One bump, on the stack tip** — with one caveat that has to be
-   said in the same breath: a stack merge can stop partway (3b-ii), and if it stops below the
+   said in the same breath: a stack can land only in part (3b-ii), and if it stops below the
    tip then the breaking change has landed on `dev` and the bump has not. `publish-shared-types.yml`
    filters on `paths: packages/shared-types/package.json`, so it does not even fire. Put the rule
    in the plan comment together with its failure: **if the stack lands partially, the bump is
@@ -367,9 +368,9 @@ production" — put both in one stack and A is never deployed before B lands, wh
 opposite of what the ticket asked for.
 
 Say "one operation", not "atomically", and do not lean on atomicity anywhere. GitHub documents
-the opposite and `merge-queue.md` quotes it: *"Pull requests below it that merged successfully
-remain landed on the base branch. The failed pull request and the pull requests above it stay
-open."* A stack merge can stop partway. The release-boundary argument does not need atomicity —
+the opposite: when one member fails to merge, the members under it that already landed are not
+rolled back, while that member and everything over it are left unmerged. So a stack can land
+only in part. The release-boundary argument does not need atomicity —
 it needs only that no deploy happens between two members of one stack, which is true either
 way.
 
@@ -435,16 +436,15 @@ draft, and let the stack grow above it. It is wrong, and the reason is measurabl
 aesthetic.
 
 Every substantive job in `ci-checks.yml` is guarded on `github.event.pull_request.draft ==
-false` — lines 118, 196, 274, 361, 447 and 522, which is API Lint, Web Lint,
-Contract Tests, Web Unit Tests, Type Generation and Type Check, and Unit Test Coverage. And
-the same file says, at :38, that *"Jobs skipped via `if:` report as 'skipped', which satisfies
-required status checks"*. Put those together: **a draft PR runs none of the real checks and
+false`: API Lint, Web Lint, Contract Tests, Web Unit Tests, Type Generation and Type Check, and
+Unit Test Coverage. And GitHub counts a job that its own `if:` condition switched off as good
+enough for a required check. Put those together: **a draft PR runs none of the real checks and
 reports green anyway.** A held draft is not a safe parking space; it is a member of the stack
 that nothing has ever tested, wearing a passing tick, with live members built on top of it.
 
-`docs/ci/merge-queue.md` closes the other exit: *"A member is a draft, or unapproved →
-**Waits.** Not queued yet; keeps its position. No comment, no label change."* So the held draft
-also stalls the whole stack in the queue, silently, forever.
+The merge queue closes the other exit. When any member is still a draft, or has no approval, the
+queue holds the stack where it is and tells nobody: it posts nothing and leaves the labels alone. So
+the held draft also stalls the whole stack in the queue, silently, forever.
 
 So the split collapses. Whatever a gate blocks, the child is held the same way: it may be
 **built**, but it is **not linked into the stack and not readied**, and it therefore cannot be
@@ -905,8 +905,8 @@ there is no `deciding`.)
 There is a race that puts a trigger label back on a child without anybody choosing to, and it
 fires routinely rather than rarely.
 
-`dispatcher.py`'s poller checks liveness against the same lagging `~/.allele/state.json`. Its
-`liveness()` does `session = live.get(sid)` and, when that is `None`, emits **`session_lost`**
+When Allele's control socket does not answer, `dispatcher.py`'s poller checks liveness against the
+same lagging state files. Its `liveness()` does `session = live.get(sid)` and, when that is `None`, emits **`session_lost`**
 — and a child you dispatched seconds ago, whose `session_id` is already in the ledger with
 status `active`, is `None` in a file that has not been written yet. `SKILL.md`'s handler for
 `session_lost` on a Linear ticket is *put the trigger label back and re-queue*. The poller then
@@ -1172,16 +1172,35 @@ was nothing to fail. A draft does the same thing for a different reason: its job
 So assert the **names**, present and successful, on every code child before you call it done:
 
 ```
-gh pr checks <n> --json name,state \
-  --jq '[.[]|select(.name|test("Unit Test Coverage|API Lint|Contract Tests|Web Unit Tests|Type Generation"))]
-        | if length < 5 then "MISSING: only \(length) of 5 substantive checks exist" 
-          else (map(select(.state!="SUCCESS"))|if length==0 then "ok" else "FAILING: \(.)" end) end'
+D ci-green <OWNER>/<REPO>#<n>
 ```
 
+The names come from `ci.required_checks` in your instance's `config.json`, for that repository. It
+exits 0 only on `ok`:
+
+| It says | It means | Do |
+|---|---|---|
+| `ok` | every required check ran and succeeded | carry on |
+| `FAILING` | a required check exists and has not succeeded; each is shown with its state | `SKIPPED` has three causes, below. `QUEUED`, `PENDING` or `IN_PROGRESS` is not finished: wait and run it again. Anything else is the child's to fix |
+| `MISSING` | a required check was never created | find out why, below |
+| `NOT SET` | nobody has said which checks matter in this repository | **stop.** Tell the Dispatcher, and ask for the names. Do not close, do not say "green", and do not pick names yourself, from this document or from what `gh` lists |
+| `UNKNOWN` | GitHub or `config.json` could not be read; the message says which | GitHub: run it again, and report it if it goes on. `config.json`: **stop** and tell the Dispatcher, because running it again will not help |
+
+**`SKIPPED` is never `ok`, so find out which of these it is, in this order:**
+
+1. **The PR is a draft.** Nothing has run yet.
+2. **A job it depends on failed or was cancelled.** Read the job's `needs:` in the workflow. If any
+   of those jobs failed or was cancelled, whether or not it is a required check, these tests never
+   ran because something is broken: treat it as `FAILING`. If one was itself skipped, ask these
+   same questions about that job.
+3. **The changed files made CI leave the job out.** Say this only when you have ruled out the first
+   two and found the rule in the workflow. The table at close time says what to do with it.
+
 `MISSING` is the answer that matters, and per the section above it is a **live** outcome on a
-correctly-shaped stack, not a theoretical one. It means the PR is unstacked, or draft, or based on
-something the workflow filter does not match — the three failures this whole section exists to
-prevent, and the three that a green tick hides. Put the output in your closing comment rather
+correctly-shaped stack, not a theoretical one. It means the PR is unstacked, or draft, or conflicted, or
+based on something the workflow filter does not match — failures this whole section exists to
+prevent, and that a green tick hides. If every other check is there, the name in the config may be
+out of date: say so. Put the output in your closing comment rather
 than the word "green", and say the same thing in the child's appendix so it does not report a
 false green to you in the first place.
 
@@ -1190,9 +1209,8 @@ false green to you in the first place.
 **A stack you close on must contain no drafts.** This is not style; it is the difference
 between a stack that can merge and one that silently cannot.
 
-`docs/ci/merge-queue.md` is explicit about what a draft member does: *"A member is a draft, or
-unapproved → **Waits.** Not queued yet; keeps its position. **No comment, no label change**."*
-So a stack with one permanently-draft member, labelled on the tip by a human, sits in the queue
+Section 3d says what the queue does with a draft member: it waits for it, and gives no sign that it
+is waiting. So a stack with one permanently-draft member, labelled on the tip by a human, sits in the queue
 forever, says nothing, changes nothing, and looks exactly like a stack that is merging slowly.
 Worse, a PR that never leaves draft never fires `ready_for_review`, so by section 7's own
 argument it never gets CI — and every member above it is stacked on an untested base.
@@ -1203,7 +1221,8 @@ of the stack for this reason. What is left for close time is the check:
 
 | At close time, a member is | Then |
 |---|---|
-| open, linked, not a draft, named checks green | normal `done` |
+| open, linked, not a draft, `ci-green` says `ok` | normal `done` |
+| the same, but `ci-green` says only `FAILING`, every check it names is `SKIPPED`, and each one is cause 3 above | `done`. In the closing comment, list each skipped check and the rule that skipped it under **what you did not verify**. Never call it green |
 | still a draft for any reason | **it is not a member.** Unlink it, mark the child `deferred` |
 
 Unlinking means relinking the stack without it (`gh stack link --base dev` with the remaining
@@ -1224,8 +1243,8 @@ working normally rather than by anything going wrong.
 Member N+1 branches from member N's **pushed** branch — that is the whole benefit in 3c. Then
 member N runs the rest of `implement.md`: a blind review, fixes for its blockers, more pushes.
 Those commits land on branch N *after* branch N+1 forked from it. The stack is no longer linear,
-and `merge-queue.md`'s justification for verifying only the tip — *"the tip's tree already
-contains every member's changes"* — stops being true. The queue verifies a tree that is missing
+and the reason the queue can check the top member alone — that its tree includes the work of all the
+members under it — stops being true. The queue verifies a tree that is missing
 member N's review fixes, and every check reports green, because each PR's CI ran on its own
 branch and each branch is individually fine.
 
@@ -1264,21 +1283,21 @@ rather than something your principal finds.
 
 Nothing in this process merges anything, and there is no merge order to plan.
 
-`docs/ci/merge-queue.md` (EX-359) is the authority and you should read it before you touch a
-stack. Three things from it bind you:
+If the repository documents its merge queue, read that before you touch a stack. Three things bind
+you:
 
-- **The synchronous merge endpoint refuses stack members categorically** — not "fails a rule",
-  refuses before evaluating anything.
-- **Merging bottom-up destroys the stack's approvals, one level at a time.** The previous
-  version of this document instructed exactly that. It is the failure that document exists to
-  prevent.
-- **The queue resolves the stack via the `stack`/`stackEntry` GraphQL fields and merges it
-  atomically from the tip.** One place in the FIFO, one verification, one landing.
+- **GitHub's ordinary merge call does not work on a PR that is in a stack.** It is turned down for
+  being in one, before any rule or check is looked at, so satisfying the rules does not help.
+- **Never merge a stack from the bottom.** Each merge changes the base of the PR above it, which
+  loses that PR's approval, and so on up the stack. The previous version of this document
+  instructed exactly that.
+- **The queue reads the stack from the `stack`/`stackEntry` GraphQL fields and merges it from the
+  tip.** The whole stack takes one turn in the queue and is verified once.
 
-A stack enters the queue when a human applies `auto:merge` **to the tip**. Labelling any other
-member gets it removed with a comment telling them to label the tip instead.
+A stack enters the queue when a human applies `auto:merge` **to the tip**. On any lower
+member the label is taken off again, with a comment that points to the tip.
 
-**You never apply `auto:merge`.** That label merges code without asking anyone. It is
+**You never apply `auto:merge`.** Once it is on, nobody is asked again before the code lands. It is
 your principal's, and applying it is the act that ends the review — which is the thing your finish
 line stops short of by design.
 
@@ -1422,7 +1441,7 @@ victory over unfinished work — it is the difference between "blocked on your p
 and "blocked on your principal" left as a session quietly waiting where nobody will look.
 
 **Verify the artefact, not the status.** A code child is finished when its PR exists, is
-linked into the stack, is not a draft and CI is green — not when its ledger says `done`. A
+linked into the stack, is not a draft and passes the close-time table in section 7 — not when its ledger says `done`. A
 decision child is finished when every one of its acceptance criteria has a recorded answer —
 not when a session reports done with two of four answered. **Read the criteria for where each
 answer is meant to land, and look there.** Six of EX-527's seven criteria record their answers

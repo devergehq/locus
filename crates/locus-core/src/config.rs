@@ -44,6 +44,113 @@ pub struct LocusConfig {
     /// Routing defaults for `locus delegate run`.
     #[serde(default)]
     pub delegation: DelegationConfig,
+
+    /// Reminders about the Floor, the message board agents share.
+    #[serde(default)]
+    pub floor: FloorConfig,
+}
+
+/// How often Locus reminds a session to post to the Floor.
+///
+/// A higher number turns a reminder down and 0 turns it off. None of this has
+/// any effect where the `floor` binary is not installed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FloorConfig {
+    /// Private messages before the first reminder. Later gaps double.
+    pub remind_after_private_messages: u32,
+    /// Learnings files written before the one reminder. A post starts it again.
+    pub remind_after_learnings_files: u32,
+    /// Working minutes without a post before the first reminder. Later gaps
+    /// double.
+    pub remind_after_working_minutes: u32,
+    /// Minutes a permission prompt must have been open to be worth a reminder.
+    pub remind_after_permission_wait_minutes: u32,
+    /// How many of the newest lessons a new session is shown, 20 at most.
+    pub lessons_at_start: u32,
+}
+
+impl Default for FloorConfig {
+    fn default() -> Self {
+        Self {
+            remind_after_private_messages: 1,
+            remind_after_learnings_files: 1,
+            remind_after_working_minutes: 30,
+            remind_after_permission_wait_minutes: 2,
+            lessons_at_start: 5,
+        }
+    }
+}
+
+impl FloorConfig {
+    /// Read the `floor` block of a settings file on its own.
+    ///
+    /// The rest of the file does not have to be there or be valid: somebody who
+    /// writes only this block to turn a reminder off must get what they asked
+    /// for. No file, or one that is not YAML, gives the defaults.
+    pub fn from_file(path: &Path) -> Self {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|content| serde_yaml::from_str::<serde_yaml::Value>(&content).ok())
+            .and_then(|file| file.get("floor").map(|block| Self::read(block).0))
+            .unwrap_or_default()
+    }
+
+    /// The settings in a `floor` block, and what in it could not be used.
+    ///
+    /// `off`, `false` and `no` mean 0. Anything else that is not a whole number
+    /// keeps its default and is named, so that `locus doctor` can say so.
+    pub fn read(block: &serde_yaml::Value) -> (Self, Vec<String>) {
+        let mut config = Self::default();
+        let mut problems = Vec::new();
+        let entries = match block {
+            serde_yaml::Value::Null => return (config, problems),
+            serde_yaml::Value::Mapping(entries) => entries,
+            _ => {
+                problems.push("floor: must be a list of settings, so it is ignored".to_string());
+                return (config, problems);
+            }
+        };
+        for (key, value) in entries {
+            let key = key.as_str().unwrap_or("?");
+            let setting = match key {
+                "remind_after_private_messages" => &mut config.remind_after_private_messages,
+                "remind_after_learnings_files" => &mut config.remind_after_learnings_files,
+                "remind_after_working_minutes" => &mut config.remind_after_working_minutes,
+                "remind_after_permission_wait_minutes" => {
+                    &mut config.remind_after_permission_wait_minutes
+                }
+                "lessons_at_start" => &mut config.lessons_at_start,
+                _ => {
+                    problems.push(format!("floor.{key}: there is no such setting"));
+                    continue;
+                }
+            };
+            let read = match value {
+                serde_yaml::Value::Bool(false) => Some(0),
+                serde_yaml::Value::String(word)
+                    if ["off", "no", "false"].contains(&word.to_lowercase().as_str()) =>
+                {
+                    Some(0)
+                }
+                number => number.as_u64().and_then(|n| u32::try_from(n).ok()),
+            };
+            match read {
+                Some(number) => *setting = number,
+                None => problems.push(format!(
+                    "floor.{key}: must be a whole number, or `off`. The default of {setting} is used"
+                )),
+            }
+        }
+        (config, problems)
+    }
+}
+
+/// Never fails: a wrong value here must not cost the rest of `locus.yaml`.
+impl<'de> Deserialize<'de> for FloorConfig {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let block = serde_yaml::Value::deserialize(deserializer)?;
+        Ok(Self::read(&block).0)
+    }
 }
 
 /// Routing defaults for delegated execution.
@@ -421,5 +528,62 @@ delegation:
     fn effort_level_serde() {
         let json = serde_json::to_string(&EffortLevel::Comprehensive).unwrap();
         assert_eq!(json, "\"comprehensive\"");
+    }
+
+    fn floor_file(content: &str) -> FloorConfig {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("locus.yaml");
+        std::fs::write(&path, content).unwrap();
+        FloorConfig::from_file(&path)
+    }
+
+    #[test]
+    fn the_floor_block_works_without_the_rest_of_the_file() {
+        let only = floor_file("floor:\n  remind_after_private_messages: 0\n");
+        assert_eq!(only.remind_after_private_messages, 0);
+        assert_eq!(only.remind_after_working_minutes, 30);
+        for content in [
+            "",
+            "platforms: [claude-code]",
+            "floor:",
+            "floor: 3",
+            "a: [",
+            "- 1",
+        ] {
+            assert_eq!(floor_file(content), FloorConfig::default(), "{content}");
+        }
+        let nowhere = FloorConfig::from_file(Path::new("/locus/does/not/exist"));
+        assert_eq!(nowhere, FloorConfig::default());
+    }
+
+    #[test]
+    fn off_means_zero_and_a_bad_value_is_named() {
+        for off in ["off", "Off", "false", "no", "0", "'off'"] {
+            let read = floor_file(&format!("floor:\n  remind_after_private_messages: {off}\n"));
+            assert_eq!(read.remind_after_private_messages, 0, "{off}");
+        }
+        let block = "remind_after_private_messages: -1\nlessons_at_start: 0.5\ntypo: 1\n\
+                     remind_after_working_minutes: 60";
+        let (read, problems) = FloorConfig::read(&serde_yaml::from_str(block).unwrap());
+        assert_eq!(read.remind_after_private_messages, 1);
+        assert_eq!(read.lessons_at_start, 5);
+        assert_eq!(read.remind_after_working_minutes, 60);
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems[0].contains("floor.remind_after_private_messages"));
+        assert!(problems[0].contains("default of 1"), "{problems:?}");
+    }
+
+    /// Delegation is read from the same file, so a slip here must not switch
+    /// it off.
+    #[test]
+    fn a_bad_floor_value_does_not_cost_the_rest_of_the_file() {
+        let config: LocusConfig = serde_yaml::from_str(
+            "platforms: [claude-code]\ndelegation: {enabled: true}\nfloor: {lessons_at_start: -1}",
+        )
+        .unwrap();
+        assert!(config.delegation.enabled);
+        assert_eq!(config.floor, FloorConfig::default());
+        let again: LocusConfig = serde_yaml::from_str(&config.to_yaml().unwrap()).unwrap();
+        assert_eq!(again.floor, config.floor);
     }
 }

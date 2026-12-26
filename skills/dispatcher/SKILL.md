@@ -166,6 +166,9 @@ does not subdivide per mode, per ticket or per dispatch — and a brief whose li
      set nobody has decided on is the intended behaviour; before DEV-794 this was keyed on the
      state file instead, which made it fire once per instance ever and never again.
 5. Tell your principal, in three lines: what's running, what's queued, and what you're watching.
+6. If `../measure/measure.py` exists beside this skill, run `python3` on it with `collect`: it saves token
+   counts and pull request links before old transcripts expire. Report a failure in one line; it
+   never blocks your start.
 
 ## Capacity
 
@@ -251,8 +254,8 @@ Four things follow, and three of them are ways to get it wrong:
   that way. Conditioning it on a working status fails open on exactly the states that produce a
   stray trigger: `discarded` and `lost` are both redispatchable, and `done` is not a working
   status either, so a finished child re-labelled by hand sails straight through. Worse,
-  `~/.allele/state.json` lags — measured 40 minutes against a 300s poll — and `liveness()` reads
-  it, so a freshly dispatched child can look lost, get its trigger label re-applied, and be
+  Allele's saved state lags — measured 40 minutes against a 300s poll — and `liveness()` falls back
+  to it when Allele's socket does not answer, so a freshly dispatched child can look lost, get its trigger label re-applied, and be
   dispatched a second time onto its own live branch. A status-conditioned guard cannot catch
   that; a `parent`-conditioned one can.
 - **A coordinator relays, it does not answer.** Its children's `needs-input` reaches you through
@@ -294,7 +297,7 @@ again however GitHub answers afterwards. `review_request_closed` carries the rev
 was written and `null` when none was, so you can say which it is without asking.
 
 **A review GitHub asks for again is a new round, even on a key your ledger says is `done`.**
-Your principal decided this on 15 October 2026, after #9404: GitHub requested a review again, the
+Your principal decided this on 15 October 2026, after #7404: GitHub requested a review again, the
 ledger said "done, round 2", and nothing was dispatched and nothing said. It now reaches you as an
 ordinary `review_request` carrying `"rerequested": true` and a `new_request` field saying which
 evidence it rests on, and you dispatch it exactly as you dispatch any other — a second round on
@@ -506,7 +509,7 @@ a worker posts when Review Desk reports the draft approved, and not when anybody
 | `review_request_closed` | **A review request was dropped because its pull request is merged or closed**, and `pr_state` says which — read live from GitHub, not from the search. Nothing was dispatched: there is nothing left to revise, approve or post. **`review_desk_id` says whether the request made it onto the Reviews list** — a number means this was a pull request Review Desk had never held a review of and it is now recorded as a first review (`review` links the page); `null` means a review already existed and was deliberately left alone, or the store could not be asked. Report it once, one line, naming the pull request, the state and which of those two it was, and **offer nobody for it** — GitHub goes on requesting the review after a merge, which is why you can still see the request. A `merged` one is over. A `closed` one can be reopened, and if it is, the request comes back round on its own as a `review_request`. One line per pull request per `reemit_after_secs`; a key a live session holds arrives as `review_cleared` instead, which names the session. |
 | `review_request_undated` | **The poller could not read from GitHub WHEN a review was requested**, so review requests are not being recorded in Review Desk — your principal's Reviews list will show fewer pull requests than GitHub does, which is the gap DEV-996 was opened about. Nothing about dispatching, reviewing or posting is affected. Report it once and name the pull request and the `detail`: the usual causes are a token without the scope the timeline needs, an enterprise host, or a sustained secondary rate limit. One line an hour while it lasts. |
 | `session_blocked` | **PushNotification**: "`<KEY>` worker is waiting on a prompt in allele." A blocked worker gets nowhere until a human acts. |
-| `session_suspended` | Report it. If it's still suspended an hour later, treat it as `session_lost`. |
+| `session_suspended` | Report it. The session may be in an Allele workspace whose window is closed: say so, and that opening it brings the session back. If it's still suspended an hour later, treat it as `session_lost`. |
 | `session_lost` | **First, confirm it** (DEV-1056): unless `witness` is `allele_socket`, call `allele_sessions_status` on `session_id`. If Allele answers with a state, **the session is there and the state file was behind: do nothing**, not a re-label and not a re-queue. Only an answer that it does not exist, or a `suspended`/`done` state, is lost. **Then: `D ledger get <KEY>`. A `blocked` entry is never re-queued** — a coordinator already reached that conclusion, and re-triggering buys a second session that reaches it again. Leave the label, report it, and let your principal change the work. Same for any entry carrying a `parent` field: that is a coordinator's child, and the fan-out section above says why. Otherwise — Linear: count the prior `lost` notes in the ledger history. Under `limits.max_lost_retries`: `D label <KEY> <trigger>`, comment "Session lost — re-queued", `D ledger put <KEY> status=lost --note "attempt N"`. The poller re-emits it and the replacement reads what the lost one left. Otherwise: `D label <KEY> failed`, comment, `status=failed`, PushNotification. Review: `status=lost`, and it re-dispatches on the next `review_request`. |
 | `session_archived` | Someone discarded it outside you. `D ledger put <KEY> status=discarded`. If the ticket still carries a working label, ask whether to clear it. |
 | `poller_started` | One per poller process, before anything else it finds. `"backlog_suppressed": true` means that run was started with `--no-backlog`, so its review requests read `backlog: false` and will auto-dispatch — if you did not intend that, you are on the wrong side of the flag and should re-run without it. |
@@ -519,7 +522,36 @@ a worker posts when Review Desk reports the draft approved, and not when anybody
 | `review_desk_unavailable` | Review Desk could not be used, and `state` says how. `absent` (only under `mode: on`) is an install that is not there; `broken` is one that is there and failing; `refused` is one that understood a request and said no — a review request it would not record, where `repo` and `number` name **one example** rather than the extent of it (`"example": true` says so, and one cause refuses a whole repository's worth); `unknown_liveness` means allele's state file could not be read, so nothing was dispatched rather than risk two sessions on one review. `call` says which Review Desk command failed, when it was one command rather than the install: a Review Desk can fail a write while answering a read, so **a hung install may say one line per call** — that is two facts, not one repeated. Tell your principal once per line, naming `detail`, the `repo` and the `call`, and carry on — **reviews still run the way they did before Review Desk existed.** On a `refused`, what is lost is the record of those requests on the Reviews list, not the reviewing: they are still dispatched and still reviewed, and the poller tries again every tick. |
 | `harvest_failed` | The harvest could not run, and `state` says how — `absent` (only under `mode: on`), `broken`, or `refused` by Review Desk itself. Tell your principal once, naming `detail` and the `repo`. **What is lost is only the recording of what became of findings on reviews already posted**; dispatching, reviewing and posting are all untouched. It retries on the next interval by itself. |
 | `harvest_recorded` | A harvest put something new in the record about a posted review — replies, resolved threads, or lines changed since it was posted. **Nothing to dispatch.** Report it if your principal is waiting on that review; otherwise it is one line in the log. |
+| `land_broken` | **Two ready pull requests clash, or one clashes with the base branch**, though GitHub may call each mergeable. `pr` is the one that has to change, `clashes_with` is what it clashes with (empty means the base branch), `files` are the conflicting files. `owner` and `other_owners` are the likely sessions. If `owner.sure` and its `state` shows it is open: SendMessage it the clash, the files and `base_sha`, and ask it to agree the fix with the other owner. **`sure: false` may be a reviewer, so ask that session whether the branch is theirs before you give it work.** No session: tell your principal. Do not merge, push or label anything yourself. It comes once per pair of head commits, so it will not be repeated. |
 | `error` | A single one is fine. The same error across several ticks, or any auth error: report it. |
+
+## Do the open pull requests work together?
+
+GitHub checks each pull request alone. `land` tries them together, and only reads GitHub: it never
+pushes, merges, labels or comments.
+
+- `D land plan OWNER/REPO` orders the ready pull requests, blockers first and then oldest,
+  trial-merges them in that order and prints each clash. It takes seconds and runs no code. Run it
+  before your principal merges several. `--drafts` looks further ahead.
+- `D land check OWNER/REPO` runs the repository's tests on the combined tree and finds the first
+  pull request that breaks them. **It runs unmerged code on this machine**, so run it when your
+  principal asks. It never runs a fork's code, and a bot's only with `--include-bots`. The command
+  comes from `--cmd` or `land.checks`.
+- `land.repos` in `config.json` lists where the poller looks by itself. It is empty until your
+  principal fills it in.
+
+## Did the real checks pass?
+
+`D ci-green OWNER/REPO#N` says whether the CI checks that matter ran and passed. Coordinators use it
+before they call a stack done. The names come from `ci.required_checks` in `config.json`, for each
+repository, spelled exactly as GitHub shows them:
+
+```json
+"ci": { "required_checks": { "acme/storefront": ["Unit Tests", "Lint", "Type Check"] } }
+```
+
+Your principal chooses the names. `NOT SET` means the repository has none: ask for them, never guess
+them.
 
 ## Messages from workers
 

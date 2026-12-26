@@ -521,7 +521,7 @@ Right shape.
 
 **in diff** · `Open — needs a decision`
 
-Portal 404s the transition route, so the delete rolls back ([E-14](https://claude.ai/artifact/x#E-14)). E-15 shows the log line.
+Bakery 404s the transition route, so the delete rolls back ([E-14](https://claude.ai/artifact/x#E-14)). E-15 shows the log line.
 EOF2
 printf '{"schema":"evidence-run/v1","evidence":[{"id":"E-14"},{"id":"E-15"}]}' > "$work/ev.json"
 printf '{"schema":"evidence-run/v1","evidence":[{"id":"E-14"}]}' > "$work/ev-short.json"

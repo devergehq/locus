@@ -379,10 +379,15 @@ fn opencode_binary_present() -> bool {
 }
 
 fn program_on_path(program: &str) -> bool {
-    let Some(paths) = std::env::var_os("PATH") else {
-        return false;
-    };
-    std::env::split_paths(&paths).any(|dir| is_executable_file(&dir.join(program)))
+    std::env::var_os("PATH").is_some_and(|paths| program_in(&paths, program))
+}
+
+/// True when an executable called `program` sits in one of `paths`.
+///
+/// Looks and never runs, so nothing about the program itself can slow the
+/// caller down or fail it.
+pub(crate) fn program_in(paths: &std::ffi::OsStr, program: &str) -> bool {
+    std::env::split_paths(paths).any(|dir| is_executable_file(&dir.join(program)))
 }
 
 #[cfg(unix)]

@@ -177,7 +177,7 @@ than saying "shorten it".
 is the top layer — the headline, and each problem's was-wrong and now line. A problem's detail, an
 option's arguments and the blind pass's answer are unbounded, because depth is allowed and it is
 the top that is read at a glance. And there is no limit keyed on how many lines the pull request
-changes, by Patrick's ruling of 9 October 2026.
+changes, by the maintainer's ruling of 9 October 2026.
 
 **A part's two lines are the one exception**, from 11 October 2026: the `one_line` the Solution
 page draws on the row at 12 words, the summary behind it at 30, and both held to the same
@@ -272,7 +272,7 @@ title and the supporting table's row count are checked too, both slots `understa
 DEV-884's rule table did not reach. A brief written the old way is reported as "not structured"
 once, rather than as the four failures it would otherwise collect about slots the brief has never
 had. `understand.md` owns every per-slot limit, which made two of them tighter than DEV-884
-proposed — and settled the headline at the 20 words Patrick ruled on, where the file had said
+proposed — and settled the headline at the 20 words the maintainer ruled on, where the file had said
 "under 20" and the ticket 25. The disagreements are named in `--limits`, next to the numbers.
 
 **10 October 2026.** `understand.md` is new, and the three understanding steps now come first:

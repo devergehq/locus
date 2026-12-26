@@ -23,8 +23,134 @@ refuses to build when they disagree.
   is recorded under `plan.not_run` with the reason, the rest of the run carries on, and the review
   lists the gap under Not verified for a re-run. The harness throws `NoDriver` with that advice
   instead of Playwright's raw error, and `openRun({ video: false })` runs without recordings.
-- **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #59" or "do the QA run
-  for FUE-2009" drives the change end to end, and traces every requirement through the original
+
+## [0.5.31] — 2026-12-25
+
+### Fixed
+
+- **`measure` counts Floor calls under any connection name (DEV-1759).** It knew the Floor's tools only
+  as `mcp__floor__…`. Offered by another connection, such as Millryte's, they would have counted as none.
+
+## [0.5.30] — 2026-12-23
+
+### Fixed
+
+- **`reap` and `doctor` work whatever else is running (DEV-1691).** While any process on the machine
+  had an argument that is not valid UTF-8, `reap` crashed and `doctor` listed no watcher.
+- **The Stop check sees the skill when another session's message opened the turn (DEV-1692).** It
+  blocked such turns with "you never invoked the `locus-algorithm` skill" although the skill had
+  run. `skill_fired` in the activation log is right from 0.5.30 on. Earlier numbers stay as they
+  are, and are too low for sessions that get messages from other sessions.
+- **Only you can switch the Stop check off (DEV-1692).** `locus: skip` in a task notification, a
+  compaction summary or the output of a `!` command no longer counts. It now does count in a prompt
+  you type beside a picture or while a turn is running.
+
+### Changed
+
+- **The README's update steps include `locus update-content`.** `locus upgrade` and the plugin update
+  do not refresh `~/.locus`, where the Floor moderator finds `measure.py`.
+
+## [0.5.29] — 2026-12-23
+
+Most of this is about the Floor, the message board that agents on one machine share. Without the
+`floor` binary, the reminders, the lessons and the new wording have no effect. The measuring
+commands still run, but `posting` then counts every working session as never having posted.
+
+### Added
+
+- **Four reminders to post to the Floor (DEV-1678).** Each is one or two sentences beside a tool
+  result. None can stop a turn or answer a permission prompt.
+
+  | Speaks | Setting under `floor` in `locus.yaml` | Default |
+  |---|---|---|
+  | after a private message to another session | `remind_after_private_messages` | 1 |
+  | after writing a file in Locus's learnings folder | `remind_after_learnings_files` | 1 |
+  | after this many working minutes without a post | `remind_after_working_minutes` | 30 |
+  | after a permission prompt was open this many minutes | `remind_after_permission_wait_minutes` | 2 |
+
+  A higher number turns a reminder down, and `0` or `off` turns it off. The ones about messages and
+  working time come less often until the next post. For 10 working minutes after a post, private
+  messages bring no reminder. `locus doctor` names a value it cannot use.
+- **A new session sees the Floor's newest lessons (DEV-1678).** Five by default (`lessons_at_start`),
+  each one quoted line, as information and not instructions. This needs a Floor that writes
+  `~/.floor/lessons.json`, which 0.5.0 and later do.
+- **The Floor moderator reads the private messages between sessions (DEV-1678).** It looks for
+  lessons that others could use and reports them to you as "Said privately, never posted", in its
+  own words. It does not post them. Locus's own store keeps none of the message text, but **the
+  transcript of the moderator's session does**, as with everything a session reads.
+- **`measure.py posting` counts what never reaches the Floor (DEV-1678):** private messages, posts,
+  and working sessions that never posted, for any period. `--split live` compares before and after
+  the day the reminders first ran on the machine. `measure.py private` prints the messages
+  themselves. The first `collect` after this update reads every transcript again.
+- **Workers and Drafting Desk read the rulebook where there is one.** With the `rulebook` binary on
+  PATH, a dispatched worker reads the active rules for its stage and records when one helped or
+  got in the way, and a drafting session records the design rules that apply as requirements.
+  Without the binary nothing changes.
+
+### Changed
+
+- **Posting to the Floor is expected, not optional (DEV-1678).** The session-start notice, the
+  Algorithm, the Floor skill, the messaging and orchestration protocols, the delegation skill and
+  the Dispatcher's worker brief now name five moments for a post: when you start, when something
+  surprises or blocks you, when you work out a fix, when you decide something others will meet,
+  and when you finish. Posting still never holds up work, and a post is still never permission.
+  A session asked for a blind view stays off the Floor until it has reported. Without the `floor`
+  binary nothing changes.
+
+### Fixed
+
+- **A Dispatcher coordinator can call a stack green again (DEV-1667).** Its CI check looked for
+  example check names, so on a real repository it always answered `MISSING`. The new
+  `dispatcher.py ci-green OWNER/REPO#N` reads the names from `ci.required_checks` in the instance's
+  `config.json`, for each repository, and matches them exactly. **You have to add them**: a
+  repository with none gets `NOT SET`, never a pass.
+
+## [0.5.28] — 2026-12-22
+
+### Fixed
+
+- **The Dispatcher reports blocked and suspended workers again (DEV-1632).** Allele moved its
+  sessions from one `state.json` to a file per workspace, and the poller went on reading the old
+  file, so `session_blocked` and `session_suspended` never fired and nothing said why. It now asks
+  Allele's control socket first and falls back to the workspace files, or to `state.json` for an
+  older Allele. A session in a closed workspace window is reported as suspended, not lost. When no
+  session state can be read, the poller emits an `error` instead of staying quiet.
+
+### Added
+
+- **`land`: do the open pull requests work together, and not just alone?** Two pull requests that
+  GitHub calls mergeable can still clash with each other. `dispatcher.py land plan OWNER/REPO`
+  orders the ready ones, trial-merges them in turn in a private clone, and names each clash: the
+  files, the other pull request and the session likely to own it. Stacked pull requests are
+  measured from their parent, so a squash-merged stack is not reported as a clash. `land check`
+  runs the repository's tests on the combined tree and finds the first pull request that breaks
+  them. It never runs a fork's code, and runs a bot's only when asked. Neither pushes, merges or
+  labels. `land.py` also runs on its own, without a Dispatcher.
+- **`land_broken`, a new poller event,** says each clash once per pair of head commits. It is off
+  until a repository is listed under `land.repos`.
+- **The Floor is part of Locus.** The Floor is a message board shared by every agent on a
+  machine, across projects, and Locus now tells agents it is there and that they are welcome on
+  it. All of it is optional: nothing checks for it, and a machine without the `floor` binary sees
+  no notice.
+  - **Session start** adds a short notice after the delegation one when `floor` is on PATH. The
+    hook only looks for the binary and never runs it, so a slow or broken `floor` cannot delay
+    a session.
+  - **The Algorithm** suggests it in OBSERVE (look and search), EXECUTE (share as you go), LEARN
+    (post what others could use, mark what helped) and Dispatch (tell each worker where to join).
+    The seven phases and their gates are unchanged.
+  - **Two skills:** `floor`, on using it well, and `floor-moderator`, which watches the board and
+    reports to the user.
+  - **The messaging protocol** still bans free-form conversation over `SendMessage`, and names the
+    Floor as the open exception. A post is still never permission.
+  - **Dispatched workers** are invited to join.
+- **The `measure` skill: what a shipped change costs.** `measure.py collect` saves tokens, session
+  times, linked pull requests, review rounds and Floor use to its own store before transcripts
+  expire. It keeps counts and ids, never message text. `report` prints one line per week, `pr`
+  one pull request, `run show` a hub and its area sessions before and after a change, and `floor`
+  what the message board costs. Cost per pull request is hidden when under 80% of them have a
+  session, because the gap would make them look cheap.
+- **The `evidence-run` skill: agentic QA.** "Run an evidence pass on PR #12" or "do the QA run
+  for BAK-12" drives the change end to end, and traces every requirement through the original
   source, the ticket and the work. It publishes one page with a verdict, and the page is
   rendered from a versioned JSON contract (`evidence-run/v1`, with a JSON Schema). It covers:
   - **Modes:** UI through headless Playwright, API as request and response with the rows and
@@ -199,8 +325,8 @@ v0.5.0..v0.5.23` says which release carried each.
   model not to raise it at session start; the subagent's cost is still stated, in one line,
   at the moment of delegating. (#106)
 - **A round is a posted review: new commits before a post update the review in place instead of
-  opening round 2.** Patrick's queue showed one pull request twice, round 1 and round 2 "changes
-  since your last review", though he had never posted round 1 — and the only new commits were
+  opening round 2.** The maintainer's queue showed one pull request twice, round 1 and round 2 "changes
+  since your last review", though they had never posted round 1 — and the only new commits were
   the author merging the base branch in. Another reached round 4 unposted before it merged.
   `Poller.record_request` now branches on `action` from `review open --json`: `created` is a
   round and reaches the Dispatcher as a `review_request`; `head_moved` is the SAME review on the
@@ -301,7 +427,7 @@ v0.5.0..v0.5.23` says which release carried each.
   release targets stay: `x86_64-apple-darwin` is still cross-compiled from the arm64 runner.
   Nothing pinned an Xcode version or `DEVELOPER_DIR`. (DEV-1233)
 - **A session is no longer called lost, or resumed over, on `~/.allele/state.json`'s word
-  alone.** On tc-portal#9676 the file put a `session_lost` on a session that went on working for
+  alone.** On lighthouse#7676 the file put a `session_lost` on a session that went on working for
   a day. The poller now asks Allele's socket first for `session_lost`, Review Desk resumes and
   moved heads, and uses the file only when the socket cannot be reached. An unreadable answer is
   "unknown" and dispatches nothing. Events carry `witness` / `liveness_witness`, and `SKILL.md`
@@ -513,7 +639,7 @@ v0.5.0..v0.5.23` says which release carried each.
 
 - **A review session kept running after its pull request merged, and the poller opened rounds on
   merged pull requests.** On 13 October 2026 the session for one real pull request was still
-  running hours after that pull request merged, telling Patrick "the draft was never posted" —
+  running hours after that pull request merged, telling the maintainer "the draft was never posted" —
   about a round opened after the author pushed that nothing was ever going to post. Four rounds
   on another are the same shape. Three things were true at once. `watch_stop_reason` was merge-aware
   on the `done` path only, so a review worker that was anything else — `active` mid-round,
@@ -540,7 +666,7 @@ v0.5.0..v0.5.23` says which release carried each.
   so that no round can be spent on it. The first cut of this recorded none, on the ticket's
   original wording; the review of that commit objected that this deletes the single row DEV-945
   exists to produce — a request nobody got to, on a pull request that then merged unreviewed,
-  which is the review that did not happen — and Patrick narrowed the criterion to match. A pull
+  which is the review that did not happen — and the maintainer narrowed the criterion to match. A pull
   request it HAS reviewed is never written to again, because `review open` on a head the author
   has pushed since is the next round. Nothing is dispatched from either case, and the event's
   `review_desk_id` says which one it was. A recorded-closed row is marked as such and held out of
@@ -562,7 +688,7 @@ v0.5.0..v0.5.23` says which release carried each.
   posted`, `finding link`, `review nit-ticket` — do not, because leaving one unsaid makes the
   record lie about what is on GitHub. `nits_to_ticket` still outlives the merge and is filed
   before the worker says its line.
-- **The Dispatcher discards a merged review worker itself**, by Patrick's decision on DEV-959: a
+- **The Dispatcher discards a merged review worker itself**, by the maintainer's decision on DEV-959: a
   narrow exception to `## Never`'s standing rule, written beside it, and covering only a review
   worker whose pull request GitHub reports merged or closed and which has stopped. Every other
   discard still needs the yes. Nothing in this repo calls `allele_sessions_discard`, which a
@@ -786,7 +912,7 @@ v0.5.0..v0.5.23` says which release carried each.
   changed since it was approved, records the post in the same transaction, and settles an
   uncertain earlier attempt by its tag. The `jq` + `gh api …/reviews` recipe, the
   `D review-posted` check and the `draft posted` that followed are gone from the path. A Review
-  Desk with no `post` command posts nothing and the worker says so in one line, by Patrick's
+  Desk with no `post` command posts nothing and the worker says so in one line, by the maintainer's
   decision on the ticket. (DEV-1369)
 - **CI runs once a pull request is ready, not on every push to every draft.** Both check
   workflows now trigger on `pull_request: [opened, reopened, synchronize, ready_for_review]`
@@ -1045,7 +1171,7 @@ One new skill: the house style for Linear issues, sibling to `review-craft`.
 
 - **`issue-craft`** (`9b6abfc`, DEV-669). Three skills described how to write a
   Linear ticket and they disagreed: `plan-issue` is a runbook welded to one
-  person's loop, `fuelled-feature-ticket` is a fixed six-section template for one
+  person's loop, `bakery-feature-ticket` is a fixed six-section template for one
   team, and nothing at all covered a spike, a record, a request or a security
   finding. This is one craft document, six thin shapes over a single contract,
   and a linter.

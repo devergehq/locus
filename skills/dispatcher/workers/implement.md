@@ -17,6 +17,9 @@ back with no blockers and CI is green **on the ready PR**. Not a draft, not "mos
    names. Read the repo's CLAUDE.md and follow it — its testing, formatting, static analysis, PR
    and branch rules are the standard. If the requirements don't pin down a business rule, use the
    Needs Input protocol now, before building.
+   If `rulebook` is on PATH, read `rulebook for OWNER/REPO build` now, and `rulebook for OWNER/REPO
+   integrate` before you mark the PR ready. Name each rule that changed what you did in the PR's
+   `## Working notes` comment (`R7: what it changed`).
 3. **Branch** per the repo's convention — its CLAUDE.md names the pattern and the branch to cut
    from; do not assume `main`. If that branch already exists on the remote, a previous session
    started it: check it out and continue.

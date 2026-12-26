@@ -166,7 +166,7 @@ DESK
 }
 
 # done_entry <key> <updated_at>: a ledger entry marked `done`, with the stamp DEV-996's second
-# test of "new" compares against. `entry` above writes no `updated_at`, and that half of Patrick's
+# test of "new" compares against. `entry` above writes no `updated_at`, and that half of the maintainer's
 # definition is a comparison against it -- so an entry without one tests the fallback, not the rule.
 done_entry () {
   mkdir -p "$work/inst/runtime/ledger"
@@ -187,7 +187,7 @@ os.environ["DISPATCHER_INSTANCE"] = os.environ["INST"]
 PRS = [{"number": n, "title": f"PR {n}", "url": f"https://github.com/o/r/pull/{n}",
         "isDraft": False, "headRefOid": f"sha{n}", "createdAt": "2026-09-24T00:00:00Z",
         "author": {"login": "someone"}, "repository": {"nameWithOwner": "o/r"}}
-       for n in (9481, 9464, 9435, 9432, 9431, 9430, 9429, 9428, 9426, 9394)]
+       for n in (7481, 7464, 7435, 7432, 7431, 7430, 7429, 7428, 7426, 7394)]
 
 def offline(review_nodes=PRS, gh_raises=None, live=None, live_raises=False):
     """No network: `linear` and `gh` are module globals, so replacing them is enough.
@@ -346,7 +346,7 @@ elif scenario == "truncated":
     # not stable, so two keys leave `present` with no change in the world.
     ALL = [{"number": n, "title": "t", "url": "u", "isDraft": False, "headRefOid": "s",
             "createdAt": "2026-09-24T00:00:00Z", "author": {"login": "x"},
-            "repository": {"nameWithOwner": "o/r"}} for n in range(9400, 9452)]
+            "repository": {"nameWithOwner": "o/r"}} for n in range(7400, 7452)]
     # Tick 1 must NOT be truncated, or there is no committed `prs_present` for tick 2 to protect:
     # on a truncated tick nothing is committed, so the key keeps whatever it already held -- which
     # on a first-ever tick is None. 50 open and issueCount 50 first, then 52 with the page rotated.
@@ -360,8 +360,8 @@ elif scenario == "truncated":
     m.gh = gh_t
     p = m.Poller(); p.tick()
     print(json.dumps({"phase": "settled", "present": len(p.state["prs_present"]),
-                      "9400_present": "gh-r-9400" in p.state["prs_present"]}))
-    # Rotate the page so two keys LEAVE it (9400, 9401) and two ARRIVE (9450, 9451). The arriving
+                      "7400_present": "gh-r-7400" in p.state["prs_present"]}))
+    # Rotate the page so two keys LEAVE it (7400, 7401) and two ARRIVE (7450, 7451). The arriving
     # pair is the one that can trip the ungated emits, and an earlier version of this scenario gave
     # ledger entries only to the leaving pair -- so it stayed green over a live Blocker (#63 S8).
     page.update(nodes=ALL[2:52], count=52)
@@ -377,7 +377,7 @@ elif scenario == "truncated":
     print(json.dumps({"phase": "growth", "stable": len(set(sizes)) == 1,
                       "no_duplicates": sizes[-1] == len(set(p.state["review_backlog"]))}))
     print(json.dumps({"phase": "rotated", "present": len(p.state["prs_present"]),
-                      "9400_still_present": "gh-r-9400" in p.state["prs_present"]}))
+                      "7400_still_present": "gh-r-7400" in p.state["prs_present"]}))
 
 elif scenario == "backlog_flag":
     offline()
@@ -392,7 +392,7 @@ elif scenario == "trunc_runs":
     # commit the prune that would dedupe it never runs. Four runs against one state file.
     ALL = [{"number": n, "title": "t", "url": "u", "isDraft": False, "headRefOid": "s",
             "createdAt": "2026-09-24T00:00:00Z", "author": {"login": "x"},
-            "repository": {"nameWithOwner": "o/r"}} for n in range(9400, 9452)]
+            "repository": {"nameWithOwner": "o/r"}} for n in range(7400, 7452)]
     m.linear = lambda cfg, q, v=None: {"issues": {"nodes": []}}
     m.allele_state = lambda cfg: ({}, set())
     m.gh = lambda *a: ({"data": {"search": {"issueCount": 52, "nodes": ALL[:50]}}}
@@ -473,15 +473,15 @@ elif scenario == "pr_state_rows":
         if state is not None:
             r["state"] = state
         return r
-    # 9607 is the one that matters most: the search says MERGED and the LIVE read says OPEN.
+    # 7607 is the one that matters most: the search says MERGED and the LIVE read says OPEN.
     # The search's `state` only narrows, so this row must be dispatched like any other.
-    offline(review_nodes=[row(9601, "OPEN"), row(9602, "MERGED"), row(9603, "CLOSED"),
-                          row(9604, None), row(9605, "merged"), row(9607, "MERGED")],
-            live={9602: "MERGED", 9603: "CLOSED", 9605: "MERGED", 9607: "OPEN"})
+    offline(review_nodes=[row(7601, "OPEN"), row(7602, "MERGED"), row(7603, "CLOSED"),
+                          row(7604, None), row(7605, "merged"), row(7607, "MERGED")],
+            live={7602: "MERGED", 7603: "CLOSED", 7605: "MERGED", 7607: "OPEN"})
     # Both write paths are replaced rather than let through to the stand-in: what is under test
     # is which call is made for which row, and either one reaching a `review-desk` on PATH would
     # be a write. `record_request` is the OPEN path; `open_request` behind a clean `find_request`
-    # is the closed path's narrowed one (DEV-959 as Patrick amended it: a closed pull request
+    # is the closed path's narrowed one (DEV-959 as the maintainer amended it: a closed pull request
     # Review Desk has never held a review of is still recorded, once).
     asked, opened = [], []
     # `(action, previous)` since DEV-962: a mock that hands back one value makes the
@@ -513,8 +513,8 @@ elif scenario == "closed_held":
              "headRefOid": f"sha{n}", "createdAt": "2026-10-01T00:00:00Z", "state": state,
              "author": {"login": "someone"}, "repository": {"nameWithOwner": "o/r"}}
         return r
-    offline(review_nodes=[row(9631, "MERGED"), row(9632, "CLOSED")],
-            live={9631: "MERGED", 9632: "CLOSED"})
+    offline(review_nodes=[row(7631, "MERGED"), row(7632, "CLOSED")],
+            live={7631: "MERGED", 7632: "CLOSED"})
     opened = []
     m.Poller.record_request = lambda self, rd, key, *a, **k: (None, None)
     # A dict is `review find` saying "here is the newest round", which is a review that exists.
@@ -537,7 +537,7 @@ elif scenario == "closed_unlookable":
                 "headRefOid": f"sha{n}", "createdAt": "2026-10-01T00:00:00Z", "state": "MERGED",
                 "author": {"login": "someone"}, "repository": {"nameWithOwner": "o/r"}}
     flag = sys.argv[2]
-    offline(review_nodes=[row(9641)], live={9641: "MERGED"})
+    offline(review_nodes=[row(7641)], live={7641: "MERGED"})
     opened = []
     def looked(self, rd, repo, number, every):
         if flag == "refused":
@@ -562,7 +562,7 @@ elif scenario == "closed_unreadable":
         return {"number": n, "title": f"PR {n}", "url": f"u{n}", "isDraft": False,
                 "headRefOid": f"sha{n}", "createdAt": "2026-10-01T00:00:00Z", "state": state,
                 "author": {"login": "someone"}, "repository": {"nameWithOwner": "o/r"}}
-    offline(review_nodes=[row(9611, "MERGED")], live_raises=True)
+    offline(review_nodes=[row(7611, "MERGED")], live_raises=True)
     asked, opened = [], []
     # `(action, previous)` since DEV-962: a mock that hands back one value makes the
     # caller's unpacking a TypeError and takes the whole GitHub section with it.
@@ -590,8 +590,8 @@ elif scenario == "merged_rerequest":
         if state is not None:
             r["state"] = state
         return r
-    page = {"nodes": [row(9601, "OPEN")]}
-    live = {9602: "MERGED"}
+    page = {"nodes": [row(7601, "OPEN")]}
+    live = {7602: "MERGED"}
     m.linear = lambda cfg, q, v=None: {"issues": {"nodes": []}}
     m.allele_state = lambda cfg: ({"s9": {"last_known_status": "Idle"}}, set())
     def gh_rr(*args):
@@ -604,9 +604,9 @@ elif scenario == "merged_rerequest":
     p = m.Poller()
     p.tick()
     print(json.dumps({"phase": "one", "keys": sorted(p.state["prs_present"])}))
-    # 9602 arrives merged against a session that is mid-round, and 9606 arrives open against one
+    # 7602 arrives merged against a session that is mid-round, and 7606 arrives open against one
     # too -- the control, so "nothing was emitted" cannot pass because the branch was unreachable.
-    page["nodes"] = [row(9601, "OPEN"), row(9602, "MERGED"), row(9606, "OPEN")]
+    page["nodes"] = [row(7601, "OPEN"), row(7602, "MERGED"), row(7606, "OPEN")]
     p.tick()
     print(json.dumps({"phase": "two", "keys": sorted(p.state["prs_present"])}))
 
@@ -621,7 +621,7 @@ elif scenario == "merged_clears":
         if state is not None:
             r["state"] = state
         return r
-    page = {"nodes": [row(9621, None), row(9622, None)]}
+    page = {"nodes": [row(7621, None), row(7622, None)]}
     live = {}
     m.linear = lambda cfg, q, v=None: {"issues": {"nodes": []}}
     m.allele_state = lambda cfg: ({"s1": {"last_known_status": "Idle"}}, set())
@@ -635,8 +635,8 @@ elif scenario == "merged_clears":
     p = m.Poller()
     p.tick()
     print(json.dumps({"phase": "one", "keys": sorted(p.state["prs_present"])}))
-    page["nodes"] = [row(9621, "MERGED"), row(9622, None)]
-    live[9621] = "MERGED"
+    page["nodes"] = [row(7621, "MERGED"), row(7622, None)]
+    live[7621] = "MERGED"
     p.tick()
     print(json.dumps({"phase": "two", "keys": sorted(p.state["prs_present"])}))
     # A third tick: the row is still returned by a search with no `is:open`, and must not
@@ -654,7 +654,7 @@ elif scenario == "status_sources":
 
 elif scenario.startswith("redispatch"):
     # DEV-996 part 1. The fixtures all share one page shape and one `gh`, because what differs
-    # between them is only which half of Patrick's definition of "new" is in play.
+    # between them is only which half of the maintainer's definition of "new" is in play.
     #
     # 9999 is the control and it NEVER leaves the page. Without it the withdrawal tick would be an
     # empty search, `trust_empty` would refuse to believe it, and the key would never leave
@@ -677,7 +677,7 @@ elif scenario.startswith("redispatch"):
               # about the first test of "new", and an event after the ledger would hand it the
               # second one and prove nothing. A date is needed at all because Review Desk is
               # never told about a request this file cannot date.
-              9404: ("2026-09-20T00:00:00Z", "tester"),
+              7404: ("2026-09-20T00:00:00Z", "tester"),
               9999: ("2026-09-20T00:00:00Z", "tester"),
               # Sixty seconds after the ledger write, which is the author pushing a fix and
               # asking again. A guard band on the comparison masked exactly this, and at a
@@ -707,15 +707,15 @@ elif scenario.startswith("redispatch"):
     m.gh = gh_rd
     p = m.Poller()
     if mode == "returned":
-        # The #9404 shape: present, present, withdrawn, requested again, and again.
-        page["nodes"] = [row(9404), row(9999)]
+        # The #7404 shape: present, present, withdrawn, requested again, and again.
+        page["nodes"] = [row(7404), row(9999)]
         p.tick(); print(json.dumps({"phase": "present_1"}))
         p.tick(); print(json.dumps({"phase": "present_2"}))
         page["nodes"] = [row(9999)]
         p.tick(); print(json.dumps({"phase": "gone", "present": sorted(p.state["prs_present"]),
                                     "marks": sorted(p.state["redispatched"]),
                                     "withdrawn": sorted(p.state["withdrawn"])}))
-        page["nodes"] = [row(9404), row(9999)]
+        page["nodes"] = [row(7404), row(9999)]
         p.tick(); print(json.dumps({"phase": "again", "marks": sorted(p.state["redispatched"])}))
         p.tick(); print(json.dumps({"phase": "still", "marks": sorted(p.state["redispatched"])}))
     elif mode in ("team", "spent"):
@@ -731,12 +731,12 @@ elif scenario.startswith("redispatch"):
         if mode == "spent":
             m.round_started = lambda held, entry: True
             m.Poller.head_moved = lambda self, *a, **k: None
-        page["nodes"] = [row(9404), row(9999)]
+        page["nodes"] = [row(7404), row(9999)]
         p.tick()
         page["nodes"] = [row(9999)]
         p.tick()
         print(json.dumps({"phase": "left", "withdrawn": sorted(p.state["withdrawn"])}))
-        page["nodes"] = [row(9404), row(9999)]
+        page["nodes"] = [row(7404), row(9999)]
         if mode == "spent":
             # A push landed between the withdrawal and the re-request, so this tick wakes a
             # session and returns before the test for a new request is ever made.
@@ -751,10 +751,10 @@ elif scenario.startswith("redispatch"):
     elif mode in ("draft", "index", "reopen"):
         # THE BLOCKER, three ways. Each of these takes the row off the poller's page with the
         # request still live on GitHub, and `returned` alone read every one of them as a
-        # withdrawal-and-remake — a second session on a review that is finished, which is #9404's
+        # withdrawal-and-remake — a second session on a review that is finished, which is #7404's
         # own harm inverted. The live reason is the discriminator, and each mode drives a
         # different one.
-        page["nodes"] = [row(9404), row(9999)]
+        page["nodes"] = [row(7404), row(9999)]
         p.tick(); p.tick()
         if mode == "draft":
             # The author converts to draft. `skip_drafts` filters the row before it can join
@@ -771,12 +771,12 @@ elif scenario.startswith("redispatch"):
             # Closed, then reopened. `request_closed` takes the row out of `present` before the
             # sweep, which the file documents as deliberate.
             view["state"] = "CLOSED"
-            page["nodes"] = [row(9404, "CLOSED"), row(9999)]
+            page["nodes"] = [row(7404, "CLOSED"), row(9999)]
         p.tick()
         print(json.dumps({"phase": "left", "present": sorted(p.state["prs_present"]),
                           "withdrawn": sorted(p.state["withdrawn"])}))
         view.update({"state": "OPEN", "isDraft": False, "reviewRequests": []})
-        page["nodes"] = [row(9404), row(9999)]
+        page["nodes"] = [row(7404), row(9999)]
         p.tick()
         print(json.dumps({"phase": "back", "marks": sorted(p.state["redispatched"])}))
     elif mode == "statuses":
@@ -824,14 +824,14 @@ elif scenario == "spoken_for":
     # source could offer the same review a second time.
     offline()
     p = m.Poller()
-    item = {"kind": "review_requested", "ledger_id": "gh-r-9404", "repo": "o/r", "pr": 9404}
+    item = {"kind": "review_requested", "ledger_id": "gh-r-7404", "repo": "o/r", "pr": 7404}
     done = {"status": "done", "session_id": "s1"}
-    before = p.request_spoken_for("gh-r-9404", done, item)
+    before = p.request_spoken_for("gh-r-7404", done, item)
     # The PERSISTED mark, which is what the pass writes and what the next tick still carries. A
     # tick-scoped set closed only the same-tick case: the red team measured the GitHub pass
     # offering the key on tick 3 and the Review Desk pass offering it on tick 4.
-    p.state["redispatched"]["gh-r-9404"] = {"at": m.now_iso(), "why": "test"}
-    after = p.request_spoken_for("gh-r-9404", done, item)
+    p.state["redispatched"]["gh-r-7404"] = {"at": m.now_iso(), "why": "test"}
+    after = p.request_spoken_for("gh-r-7404", done, item)
     # And the spelling the two sources disagree about, which is the whole reason `requested_key`
     # exists: GitHub hands back `nameWithOwner` as registered, Review Desk lower-cases it.
     p.state["redispatched"]["gh-Locus-86"] = {"at": m.now_iso(), "why": "test"}
@@ -850,12 +850,12 @@ elif scenario.startswith("tell"):
         return r
     mode = sys.argv[2] if len(sys.argv) > 2 else "told"
     rdwork = pathlib.Path(os.environ["RDWORK"])
-    page = {"nodes": [row(9481), row(9464)]}
-    # One review-requested event per pull request, as GitHub's timeline carries them. 9470 has
+    page = {"nodes": [row(7481), row(7464)]}
+    # One review-requested event per pull request, as GitHub's timeline carries them. 7470 has
     # NONE, which is Review Desk's first rule: `--requested-at` is when GitHub made the request,
     # so a request this file cannot date is not recorded at all rather than stamped with the
-    # sighting time. A second event appears on 9481 between two ticks in the `renew` mode.
-    events = {9481: ["2026-10-14T00:00:00Z"], 9464: ["2026-10-13T00:00:00Z"], 9470: []}
+    # sighting time. A second event appears on 7481 between two ticks in the `renew` mode.
+    events = {7481: ["2026-10-14T00:00:00Z"], 7464: ["2026-10-13T00:00:00Z"], 7470: []}
     # How many times GitHub was asked for each pull request's request date. An undated request
     # has no record to stop the asking, so without a bound it is one GraphQL query per tick for
     # ever -- and the bound must NOT also rate-limit a key whose Review Desk call failed.
@@ -889,7 +889,7 @@ elif scenario.startswith("tell"):
     m.Poller.record_if_never_reviewed = lambda self, rd, recording, key, *a, **k: None
     if mode == "told":
         # The third row is the undated one, added here so the other modes' pages are unchanged.
-        page["nodes"] = [row(9481), row(9464), row(9470)]
+        page["nodes"] = [row(7481), row(7464), row(7470)]
     if mode == "date_flake":
         boom["dates"] = True
     if mode == "timeout":
@@ -901,26 +901,26 @@ elif scenario.startswith("tell"):
     p = m.Poller()
     if mode != "renew":
         p.tick()
-    at_9481 = (p.state["requests"].get("gh-r-9481") or {}).get("at")
+    at_7481 = (p.state["requests"].get("gh-r-7481") or {}).get("at")
     print(json.dumps({"phase": "first", "requests": sorted(p.state["requests"]),
                       # The stamp Review Desk is given is GitHub's own, and nothing else may
                       # stand in for it. Asserted as a comparison rather than as a literal,
                       # because a literal would pin the fixture's date in two files.
-                      "dated_from_github": at_9481 == int(m.parse_iso("2026-10-14T00:00:00Z")),
-                      "at_9481": at_9481}))
+                      "dated_from_github": at_7481 == int(m.parse_iso("2026-10-14T00:00:00Z")),
+                      "at_7481": at_7481}))
     if mode == "told":
         p.tick()
-        print(json.dumps({"phase": "asked", "asked_9470": asked.get(9470),
-                          "asked_9481": asked.get(9481)}))
+        print(json.dumps({"phase": "asked", "asked_7470": asked.get(7470),
+                          "asked_7481": asked.get(7481)}))
     if mode in ("told", "timeout"):
         p.tick()
         print(json.dumps({"phase": "second", "requests": sorted(p.state["requests"])}))
     elif mode == "withdrawn":
-        # 9481's request is withdrawn -- GitHub stops listing it, the pull request is still open.
-        # 9464 MERGES, which GitHub goes on listing: it leaves `present` by this file's own merge
+        # 7481's request is withdrawn -- GitHub stops listing it, the pull request is still open.
+        # 7464 MERGES, which GitHub goes on listing: it leaves `present` by this file's own merge
         # guard, and its request is not a withdrawal.
-        page["nodes"] = [row(9464, "MERGED")]
-        live[9464] = "MERGED"
+        page["nodes"] = [row(7464, "MERGED")]
+        live[7464] = "MERGED"
         p.tick()
         print(json.dumps({"phase": "withdrawn", "requests": sorted(p.state["requests"])}))
     elif mode == "renew":
@@ -931,11 +931,11 @@ elif scenario.startswith("tell"):
         # the two events, so tick 1 records and dispatches nothing and tick 2 does both.
         p.tick()
         print(json.dumps({"phase": "renew_1", "requests": sorted(p.state["requests"]),
-                          "at_9481": (p.state["requests"].get("gh-r-9481") or {}).get("at")}))
-        events[9481].append("2026-10-16T00:00:00Z")
+                          "at_7481": (p.state["requests"].get("gh-r-7481") or {}).get("at")}))
+        events[7481].append("2026-10-16T00:00:00Z")
         p.tick()
         print(json.dumps({"phase": "renew_2",
-                          "at_9481": (p.state["requests"].get("gh-r-9481") or {}).get("at"),
+                          "at_7481": (p.state["requests"].get("gh-r-7481") or {}).get("at"),
                           "marks": sorted(p.state["redispatched"])}))
     elif mode == "date_flake":
         # One `gh` failure takes the date for every key on the page, and the undated bound must
@@ -949,7 +949,7 @@ elif scenario.startswith("tell"):
     elif mode == "stopped_withdraw":
         # Two requests clear on one tick against a broken store. The per-tick bound covers the
         # withdrawal path too, so the first one asks and the second takes the debt.
-        page["nodes"] = [row(9470)]
+        page["nodes"] = [row(7470)]
         (rdwork / "rd.mode").write_text("broken")
         p.tick()
         print(json.dumps({"phase": "stopped",
@@ -960,10 +960,10 @@ elif scenario.startswith("tell"):
         # reason is then `CANNOT_READ_PR`, which is NOT a withdrawal -- nothing may be written on
         # a call that did not answer -- so the record has to survive until something can ask
         # again. `settle_requests` is that something.
-        page["nodes"] = [row(9464)]
+        page["nodes"] = [row(7464)]
         boom["on"] = True
         p.tick()
-        held = p.state["requests"].get("gh-r-9481") or {}
+        held = p.state["requests"].get("gh-r-7481") or {}
         print(json.dumps({"phase": "unresolved", "unresolved": held.get("unresolved"),
                           "requests": sorted(p.state["requests"])}))
         boom["on"] = False
@@ -974,22 +974,22 @@ elif scenario.startswith("tell"):
         # The debt, and then the request coming BACK before it could be collected. Withdrawing
         # then would be a lie this file would have to take back, so the request is told again
         # with its own timestamp and the debt is cleared instead.
-        page["nodes"] = [row(9464)]
+        page["nodes"] = [row(7464)]
         (rdwork / "rd.mode").write_text("broken")
         p.tick()
         print(json.dumps({"phase": "owed",
-                          "withdraw": (p.state["requests"].get("gh-r-9481") or {}).get("withdraw")}))
+                          "withdraw": (p.state["requests"].get("gh-r-7481") or {}).get("withdraw")}))
         (rdwork / "rd.mode").write_text("ok")
-        page["nodes"] = [row(9481), row(9464)]
+        page["nodes"] = [row(7481), row(7464)]
         p.tick()
-        print(json.dumps({"phase": "back", "held": p.state["requests"].get("gh-r-9481")}))
+        print(json.dumps({"phase": "back", "held": p.state["requests"].get("gh-r-7481")}))
     elif mode == "owed":
         # The withdrawal meets a broken store, and the next tick collects the debt. `prs_present`
         # is overwritten every trusted tick, so without the retry this withdrawal is lost for good.
-        page["nodes"] = [row(9464)]
+        page["nodes"] = [row(7464)]
         (rdwork / "rd.mode").write_text("broken")
         p.tick()
-        held = p.state["requests"].get("gh-r-9481") or {}
+        held = p.state["requests"].get("gh-r-7481") or {}
         print(json.dumps({"phase": "owed", "withdraw": held.get("withdraw"),
                           "requests": sorted(p.state["requests"])}))
         (rdwork / "rd.mode").write_text("ok")
@@ -1061,12 +1061,12 @@ ok "\`status\` reports the last poller error"          "$(says 'last poller erro
 printf '\nDEV-799 -- an empty result is not an empty world\n'
 
 instance "2026-09-11T13:18:11+00:00"
-entry gh-r-9481 skipped
-entry gh-r-9464 active s2
+entry gh-r-7481 skipped
+entry gh-r-7464 active s2
 rc=$(run "$disp" empty_guard)
-ok "a full tick records the backlog"                 "$(sed -n '/"phase": "after_full"/p' "$work/out" | grep -c "gh-r-9435" || true)" "1"
-ok "an empty search leaves prs_present alone"        "$(sed -n '/after_empty_present/p' "$work/out" | grep -c "gh-r-9481" || true)" "1"
-ok "an empty search keeps the backlog NON-empty"     "$(sed -n '/"phase": "after_empty"/p' "$work/out" | grep -c "gh-r-9435" || true)" "1"
+ok "a full tick records the backlog"                 "$(sed -n '/"phase": "after_full"/p' "$work/out" | grep -c "gh-r-7435" || true)" "1"
+ok "an empty search leaves prs_present alone"        "$(sed -n '/after_empty_present/p' "$work/out" | grep -c "gh-r-7481" || true)" "1"
+ok "an empty search keeps the backlog NON-empty"     "$(sed -n '/"phase": "after_empty"/p' "$work/out" | grep -c "gh-r-7435" || true)" "1"
 ok "an empty search emits no review_cleared"         "$(grep -c '"event": "review_cleared"' "$work/out" || true)" "0"
 ok "it says so with a source_empty event"            "$(says '"event": "source_empty"')"   "yes"
 ok "the source_empty is not believed"                "$(says '"believed": false')"         "yes"
@@ -1074,7 +1074,7 @@ ok "the fault names matched vs returned"             "$(says 'matched 3 and retu
 ok "the zero streak is recorded"                     "$(says '"streak": 1')"              "yes"
 ok "no skipped PR is resurrected as rerequested"     "$(grep -c '"rerequested": true' "$work/out" || true)" "0"
 ok "no false review_rerequested on recovery"         "$(grep -c '"event": "review_rerequested"' "$work/out" || true)" "0"
-ok "the start-up item keeps its backlog flag"        "$(sed -n '/after_recovery/p' "$work/out" | grep -c "gh-r-9435" || true)" "1"
+ok "the start-up item keeps its backlog flag"        "$(sed -n '/after_recovery/p' "$work/out" | grep -c "gh-r-7435" || true)" "1"
 ok "the guarded tick exits clean"                    "$rc"                                 "0"
 
 # B1 (#63): an affirmative `issueCount: 0` used to be believed at once. It must not be --
@@ -1097,11 +1097,11 @@ ok "\`status\` reports per-source counts"             "$(says 'sources: github 2
 
 # S1 (#63): truncation is a third shape -- a NON-empty response that still loses keys.
 instance "2026-09-11T13:18:11+00:00"
-# 9400/9401 LEAVE the rotated page; 9450/9451 ARRIVE on it. Only an arriving key can reach the two
+# 7400/7401 LEAVE the rotated page; 7450/7451 ARRIVE on it. Only an arriving key can reach the two
 # ungated emits, so the entries go there -- the leaving pair is what made this fixture blind (S8).
-entry gh-r-9400 active s2
-entry gh-r-9450 skipped
-entry gh-r-9451 active s2
+entry gh-r-7400 active s2
+entry gh-r-7450 skipped
+entry gh-r-7451 active s2
 rc=$(run "$disp" truncated)
 ok "52 open behind first:50 is called out"           "$(says 'page one of')"               "yes"
 ok "truncation clears nothing"                       "$(grep -c '"event": "review_cleared"' "$work/out" || true)" "0"
@@ -1113,7 +1113,7 @@ ok "and stays stable across truncated ticks"         "$(says '"phase": "trunc4",
 ok "review_backlog does not grow per tick"           "$(says '"stable": true')"            "yes"
 ok "and carries no duplicates"                       "$(says '"no_duplicates": true')"     "yes"
 ok "the settled tick committed all 50"               "$(says '"phase": "settled", "present": 50')" "yes"
-ok "the rotated-out key stays in prs_present"        "$(says '"9400_still_present": true')" "yes"
+ok "the rotated-out key stays in prs_present"        "$(says '"7400_still_present": true')" "yes"
 ok "the truncated tick exits clean"                  "$rc"                                 "0"
 
 # A SEPARATE run, so it goes after every assertion that reads the previous one. `$work/out` is
@@ -1176,41 +1176,41 @@ instance "2026-09-11T13:18:11+00:00"
 rc=$(run "$disp" pr_state_rows)
 # `record_request` is the OPEN path. A closed row must never take it: it re-asks on a moved head,
 # which on a review that exists is the next ROUND -- a round spent on a shipped pull request.
-ok "a MERGED row never takes the open path"          "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9602' || true)" "0"
-ok "a CLOSED row never takes it either"              "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9603' || true)" "0"
-ok "a lower-case \`merged\` is read the same way"     "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9605' || true)" "0"
-ok "an OPEN row still takes it"                      "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9601' || true)" "1"
+ok "a MERGED row never takes the open path"          "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-7602' || true)" "0"
+ok "a CLOSED row never takes it either"              "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-7603' || true)" "0"
+ok "a lower-case \`merged\` is read the same way"     "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-7605' || true)" "0"
+ok "an OPEN row still takes it"                      "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-7601' || true)" "1"
 # But a closed pull request Review Desk has never held a review of IS recorded, exactly once, by
-# the narrow path. Patrick amended the criterion for this: a request nobody got to, on a pull
+# the narrow path. The maintainer amended the criterion for this: a request nobody got to, on a pull
 # request that then merged unreviewed, is the row DEV-945 exists to produce.
-ok "a never-reviewed MERGED row is still recorded"   "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9602' || true)" "1"
-ok "  and a never-reviewed CLOSED one too"           "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9603' || true)" "1"
-ok "  while an OPEN row does not take that path"     "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9601' || true)" "0"
-ok "  and the event carries the review it wrote"     "$(grep -c '"event": "review_request_closed".*9602.*"review_desk_id": 77' "$work/out" || true)" "1"
+ok "a never-reviewed MERGED row is still recorded"   "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7602' || true)" "1"
+ok "  and a never-reviewed CLOSED one too"           "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7603' || true)" "1"
+ok "  while an OPEN row does not take that path"     "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7601' || true)" "0"
+ok "  and the event carries the review it wrote"     "$(grep -c '"event": "review_request_closed".*7602.*"review_desk_id": 77' "$work/out" || true)" "1"
 # The row with no `state` at all. Every other fixture in this file is that shape, so reading it
 # as closed would silently empty the rest of the harness -- which is the failure this pins.
-ok "a row with no state reads as open"               "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9604' || true)" "1"
+ok "a row with no state reads as open"               "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-7604' || true)" "1"
 # The search's `state` only NARROWS. Nothing establishes that GitHub resolves it from the live
 # record rather than from the same index snapshot that produced the row, and `trust_empty` has a
 # captured measurement saying the adjacent field is index-derived -- so a stale MERGED must not
 # drop a live request.
-ok "a stale MERGED is overruled by the live read"    "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9607' || true)" "1"
-ok "a MERGED row offers no review_request"           "$(grep -c '"event": "review_request",.*9602' "$work/out" || true)" "0"
-ok "a CLOSED row offers no review_request"           "$(grep -c '"event": "review_request",.*9603' "$work/out" || true)" "0"
-ok "an OPEN row still offers one"                    "$(grep -c '"event": "review_request",.*9601' "$work/out" || true)" "1"
-ok "the stale-MERGED row is offered too"             "$(grep -c '"event": "review_request",.*9607' "$work/out" || true)" "1"
+ok "a stale MERGED is overruled by the live read"    "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-7607' || true)" "1"
+ok "a MERGED row offers no review_request"           "$(grep -c '"event": "review_request",.*7602' "$work/out" || true)" "0"
+ok "a CLOSED row offers no review_request"           "$(grep -c '"event": "review_request",.*7603' "$work/out" || true)" "0"
+ok "an OPEN row still offers one"                    "$(grep -c '"event": "review_request",.*7601' "$work/out" || true)" "1"
+ok "the stale-MERGED row is offered too"             "$(grep -c '"event": "review_request",.*7607' "$work/out" || true)" "1"
 # It LEAVES prs_present, like a row that went draft. Keeping it would make the merge reportable
 # only when the search index drops the row -- two ticks under the shipped query and never under
 # one without `is:open`, which is the configuration this guard exists for.
-ok "a merged row leaves prs_present"                 "$(sed -n '/"phase": "present"/p' "$work/out" | grep -c 'gh-r-9602' || true)" "0"
-ok "an open row stays in it"                         "$(sed -n '/"phase": "present"/p' "$work/out" | grep -c 'gh-r-9601' || true)" "1"
+ok "a merged row leaves prs_present"                 "$(sed -n '/"phase": "present"/p' "$work/out" | grep -c 'gh-r-7602' || true)" "0"
+ok "an open row stays in it"                         "$(sed -n '/"phase": "present"/p' "$work/out" | grep -c 'gh-r-7601' || true)" "1"
 # And the drop is not silent. Every other refusal to act in this poller says itself once with a
 # reason; a request the Dispatcher can SEE on GitHub, dropped in silence, is DEV-934's lesson
 # with a merge in front of it.
-ok "the drop says itself once, with the state"       "$(grep -c '"event": "review_request_closed".*9602' "$work/out" || true)" "1"
-ok "  naming the live state, not the search's"       "$(grep -c '"event": "review_request_closed".*9602.*"pr_state": "merged"' "$work/out" || true)" "1"
-ok "  and a CLOSED one says closed"                  "$(grep -c '"event": "review_request_closed".*9603.*"pr_state": "closed"' "$work/out" || true)" "1"
-ok "nothing was said about the open rows"            "$(grep -c '"event": "review_request_closed".*9601' "$work/out" || true)" "0"
+ok "the drop says itself once, with the state"       "$(grep -c '"event": "review_request_closed".*7602' "$work/out" || true)" "1"
+ok "  naming the live state, not the search's"       "$(grep -c '"event": "review_request_closed".*7602.*"pr_state": "merged"' "$work/out" || true)" "1"
+ok "  and a CLOSED one says closed"                  "$(grep -c '"event": "review_request_closed".*7603.*"pr_state": "closed"' "$work/out" || true)" "1"
+ok "nothing was said about the open rows"            "$(grep -c '"event": "review_request_closed".*7601' "$work/out" || true)" "0"
 ok "the tick exits clean"                            "$rc"                                 "0"
 
 # `pr_state` answers None when GitHub cannot be asked, and this file refuses to read that as
@@ -1218,30 +1218,30 @@ ok "the tick exits clean"                            "$rc"                      
 # can read the pull request than dropped silently.
 instance "2026-09-11T13:18:11+00:00"
 rc=$(run "$disp" closed_unreadable)
-ok "an unreadable PR is not read as closed"          "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9611' || true)" "1"
-ok "  and takes the open path, not the narrow one"   "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9611' || true)" "0"
-ok "  and stays in prs_present"                      "$(sed -n '/"phase": "present"/p' "$work/out" | grep -c 'gh-r-9611' || true)" "1"
-ok "  and is offered for dispatch"                   "$(grep -c '"event": "review_request",.*9611' "$work/out" || true)" "1"
+ok "an unreadable PR is not read as closed"          "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-7611' || true)" "1"
+ok "  and takes the open path, not the narrow one"   "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7611' || true)" "0"
+ok "  and stays in prs_present"                      "$(sed -n '/"phase": "present"/p' "$work/out" | grep -c 'gh-r-7611' || true)" "1"
+ok "  and is offered for dispatch"                   "$(grep -c '"event": "review_request",.*7611' "$work/out" || true)" "1"
 ok "  and says nothing about being closed"           "$(grep -c '"event": "review_request_closed"' "$work/out" || true)" "0"
 ok "  and exits clean"                               "$rc"                                 "0"
 
 instance "2026-09-11T13:18:11+00:00"
-entry gh-r-9602 active s9
-entry gh-r-9606 active s9
+entry gh-r-7602 active s9
+entry gh-r-7606 active s9
 rc=$(run "$disp" merged_rerequest)
-ok "a merged row sends no review_rerequested"        "$(grep -c '"event": "review_rerequested".*9602' "$work/out" || true)" "0"
+ok "a merged row sends no review_rerequested"        "$(grep -c '"event": "review_rerequested".*7602' "$work/out" || true)" "0"
 # The control, in the same run: an open PR arriving against a mid-round session DOES re-request,
 # so "nothing was emitted" cannot pass because the branch was never reached.
-ok "an open row arriving does re-request"            "$(grep -c '"event": "review_rerequested".*9606' "$work/out" || true)" "1"
+ok "an open row arriving does re-request"            "$(grep -c '"event": "review_rerequested".*7606' "$work/out" || true)" "1"
 ok "and it exits clean"                              "$rc"                                 "0"
 
 printf '\n  a review that already exists is never written to\n'
 instance "2026-09-11T13:18:11+00:00"
 rc=$(run "$disp" closed_held)
-ok "a held review blocks the recording"              "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9631' || true)" "0"
-ok "  on a closed pull request as well"              "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9632' || true)" "0"
-ok "  and the drop is still said"                    "$(grep -c '"event": "review_request_closed".*9631' "$work/out" || true)" "1"
-ok "  with no review id, because none was written"   "$(grep -c '"event": "review_request_closed".*9631.*"review_desk_id": null' "$work/out" || true)" "1"
+ok "a held review blocks the recording"              "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7631' || true)" "0"
+ok "  on a closed pull request as well"              "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7632' || true)" "0"
+ok "  and the drop is still said"                    "$(grep -c '"event": "review_request_closed".*7631' "$work/out" || true)" "1"
+ok "  with no review id, because none was written"   "$(grep -c '"event": "review_request_closed".*7631.*"review_desk_id": null' "$work/out" || true)" "1"
 ok "  and it exits clean"                            "$rc" "0"
 
 printf '\n  and an install that could not be asked is never written to blindly\n'
@@ -1251,25 +1251,25 @@ printf '\n  and an install that could not be asked is never written to blindly\n
 for flag in record_stopped look_stopped refused; do
   instance "2026-09-11T13:18:11+00:00"
   rc=$(run "$disp" closed_unlookable "$flag")
-  ok "'$flag': nothing is written"                   "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9641' || true)" "0"
+  ok "'$flag': nothing is written"                   "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7641' || true)" "0"
   ok "  and the tick exits clean"                    "$rc" "0"
 done
 
 printf '\n  the merge reaches the Dispatcher on the tick it is seen\n'
 instance "2026-09-11T13:18:11+00:00"
-entry gh-r-9621 active s1
-entry gh-r-9622 active s1
+entry gh-r-7621 active s1
+entry gh-r-7622 active s1
 rc=$(run "$disp" merged_clears)
-ok "tick 1 holds both keys"                          "$(sed -n '/"phase": "one"/p' "$work/out" | grep -c 'gh-r-9621' || true)" "1"
-ok "the merged key leaves on tick 2"                 "$(sed -n '/"phase": "two"/p' "$work/out" | grep -c 'gh-r-9621' || true)" "0"
-ok "  and the sweep names it for the session"        "$(grep -c '"event": "review_cleared".*gh-r-9621' "$work/out" || true)" "1"
+ok "tick 1 holds both keys"                          "$(sed -n '/"phase": "one"/p' "$work/out" | grep -c 'gh-r-7621' || true)" "1"
+ok "the merged key leaves on tick 2"                 "$(sed -n '/"phase": "two"/p' "$work/out" | grep -c 'gh-r-7621' || true)" "0"
+ok "  and the sweep names it for the session"        "$(grep -c '"event": "review_cleared".*gh-r-7621' "$work/out" || true)" "1"
 ok "  with the live reason, not a guess"             "$(grep -c '"reason": "PR merged"' "$work/out" || true)" "1"
 ok "  and names the session to discard"              "$(grep -c '"event": "review_cleared".*"session_id": "s1"' "$work/out" || true)" "1"
 # The sweep is the better event for a live session -- it names the session -- so the blunter
 # `review_request_closed` must stay out of its way rather than double up.
-ok "  and does not also say request_closed"          "$(grep -c '"event": "review_request_closed".*9621' "$work/out" || true)" "0"
-ok "a third tick repeats neither"                    "$(grep -c '"event": "review_cleared".*gh-r-9621' "$work/out" || true)" "1"
-ok "the open key is untouched"                       "$(sed -n '/"phase": "three"/p' "$work/out" | grep -c 'gh-r-9622' || true)" "1"
+ok "  and does not also say request_closed"          "$(grep -c '"event": "review_request_closed".*7621' "$work/out" || true)" "0"
+ok "a third tick repeats neither"                    "$(grep -c '"event": "review_cleared".*gh-r-7621' "$work/out" || true)" "1"
+ok "the open key is untouched"                       "$(sed -n '/"phase": "three"/p' "$work/out" | grep -c 'gh-r-7622' || true)" "1"
 ok "and it exits clean"                              "$rc"                                 "0"
 
 printf '\n  the query itself must ask for the state\n'
@@ -1282,9 +1282,9 @@ ok "REVIEWS_Q asks for each row's state"             "$(grep -c 'number title ur
 
 # ---- DEV-996: a new request re-dispatches, and Review Desk hears about the request -----------
 #
-# #9404 on 15 October 2026: GitHub requested a review again, the ledger said "done, round 2", and
-# nothing was dispatched and nothing said. Patrick's decision on the ticket is that a NEW request
-# starts a new round, and his definition of new is two tests -- it went away and came back, or the
+# #7404 on 15 October 2026: GitHub requested a review again, the ledger said "done, round 2", and
+# nothing was dispatched and nothing said. The maintainer's decision on the ticket is that a NEW request
+# starts a new round, and their definition of new is two tests -- it went away and came back, or the
 # request event postdates the ledger. A request that never went away is not new.
 
 printf '\nDEV-996 -- a new request on a `done` entry\n'
@@ -1293,23 +1293,23 @@ printf '\nDEV-996 -- a new request on a `done` entry\n'
 # re-dispatch is a decision about this instance's own ledger, and `mode: off` must make no call.
 instance "2026-09-11T13:18:11+00:00"
 desk off
-done_entry gh-r-9404 "2026-10-01T00:00:00+00:00"
+done_entry gh-r-7404 "2026-10-01T00:00:00+00:00"
 echo ok > "$work/rd.mode"
 rc=$(runrd "$disp" redispatch returned)
-ok "the withdrawn-and-remade request is offered"     "$(grep -c '"event": "review_request",.*9404' "$work/out" || true)" "1"
-ok "  flagged as a re-request, like a skipped one"   "$(grep -c '"rerequested": true.*"key": "gh-r-9404"' "$work/out" || true)" "1"
-ok "  and as something that happened, not backlog"   "$(grep -c '"backlog": false, "rerequested": true.*"key": "gh-r-9404"' "$work/out" || true)" "1"
+ok "the withdrawn-and-remade request is offered"     "$(grep -c '"event": "review_request",.*7404' "$work/out" || true)" "1"
+ok "  flagged as a re-request, like a skipped one"   "$(grep -c '"rerequested": true.*"key": "gh-r-7404"' "$work/out" || true)" "1"
+ok "  and as something that happened, not backlog"   "$(grep -c '"backlog": false, "rerequested": true.*"key": "gh-r-7404"' "$work/out" || true)" "1"
 ok "  saying which half of \"new\" it was"             "$(says 'the request was withdrawn and made again')" "yes"
-# The pre-fix behaviour, and the whole of #9404: `done` is ALIVE, so a returned request fell into
+# The pre-fix behaviour, and the whole of #7404: `done` is ALIVE, so a returned request fell into
 # `review_rerequested` -- a message to a session that posted its review and was then discarded.
-ok "  and never as a message to a dead session"      "$(grep -c '"event": "review_rerequested".*9404' "$work/out" || true)" "0"
+ok "  and never as a message to a dead session"      "$(grep -c '"event": "review_rerequested".*7404' "$work/out" || true)" "0"
 # Two ticks with the request present, before it was ever withdrawn. A request that never went
 # away is not new, and dispatching one would put a second session on every finished review.
-ok "a request that never went away is not new"       "$(sed -n '1,/"phase": "present_2"/p' "$work/out" | grep -c '"event": "review_request",.*9404' || true)" "0"
+ok "a request that never went away is not new"       "$(sed -n '1,/"phase": "present_2"/p' "$work/out" | grep -c '"event": "review_request",.*7404' || true)" "0"
 # The two ticks AFTER it came back. One `review_request`, not one per tick: the count above is
 # over the whole run, so this is what says the second tick added none.
-ok "the same request dispatches once, not per tick"  "$(sed -n '/"phase": "again"/,$p' "$work/out" | grep -c '"event": "review_request",.*9404' || true)" "0"
-ok "the mark is kept while the request is open"      "$(sed -n '/"phase": "still"/p' "$work/out" | grep -c 'gh-r-9404' || true)" "1"
+ok "the same request dispatches once, not per tick"  "$(sed -n '/"phase": "again"/,$p' "$work/out" | grep -c '"event": "review_request",.*7404' || true)" "0"
+ok "the mark is kept while the request is open"      "$(sed -n '/"phase": "still"/p' "$work/out" | grep -c 'gh-r-7404' || true)" "1"
 ok "  and dropped when the request goes away"        "$(sed -n '/"phase": "gone"/p' "$work/out" | grep -c '"marks": \[\]' || true)" "1"
 # The control, in the same run: a request with no ledger entry at all is offered as it always was,
 # so "nothing was emitted" cannot pass by the pass having died.
@@ -1324,28 +1324,28 @@ ok "and the run exits clean"                         "$rc" "0"
 # the re-dispatch is the same with Review Desk on as with it off.
 instance "2026-09-11T13:18:11+00:00"
 desk auto
-done_entry gh-r-9404 "2026-10-01T00:00:00+00:00"
+done_entry gh-r-7404 "2026-10-01T00:00:00+00:00"
 echo ok > "$work/rd.mode"
 rc=$(runrd "$disp" redispatch returned)
 ok "  while \`auto\` on the same PATH does call it"    "$([ "$(calls 'review requested')" -gt 0 ] && echo yes || echo no)" "yes"
-ok "  and the re-dispatch is unchanged by it"        "$(grep -c '"event": "review_request",.*9404' "$work/out" || true)" "1"
+ok "  and the re-dispatch is unchanged by it"        "$(grep -c '"event": "review_request",.*7404' "$work/out" || true)" "1"
 ok "  and that run exits clean"                      "$rc" "0"
 
-ok "  and the withdrawal itself was recorded"        "$(sed -n '/"phase": "gone"/p' "$work/out" | grep -c '"withdrawn": \["gh-r-9404"\]' || true)" "1"
+ok "  and the withdrawal itself was recorded"        "$(sed -n '/"phase": "gone"/p' "$work/out" | grep -c '"withdrawn": \["gh-r-7404"\]' || true)" "1"
 
 printf '\n  and a row leaving the page WITHOUT a withdrawal is not a new request\n'
 # The blocker a red team of this branch found and executed. `returned` says the row left this
 # poller's PAGE, and three things do that with the request still live on GitHub: a conversion to
 # draft (filtered by `skip_drafts`), a stale search index on a tick `trust_empty` believes, and a
 # close that is later reopened. Each one dispatched a second session onto a finished review --
-# #9404's own harm inverted. The live reason read as the row leaves is the discriminator, and the
+# #7404's own harm inverted. The live reason read as the row leaves is the discriminator, and the
 # reversal at the bottom of this file brings all three back.
 for leaving in draft index reopen; do
   instance "2026-09-11T13:18:11+00:00"
   desk off
-  done_entry gh-r-9404 "2026-10-01T00:00:00+00:00"
+  done_entry gh-r-7404 "2026-10-01T00:00:00+00:00"
   rc=$(run "$disp" redispatch "$leaving")
-  ok "'$leaving': the return is not a new request"   "$(grep -c '"event": "review_request",.*9404' "$work/out" || true)" "0"
+  ok "'$leaving': the return is not a new request"   "$(grep -c '"event": "review_request",.*7404' "$work/out" || true)" "0"
   ok "  nothing was recorded as withdrawn"           "$(sed -n '/"phase": "left"/p' "$work/out" | grep -c '"withdrawn": \[\]' || true)" "1"
   ok "  and nothing is marked re-dispatched"         "$(sed -n '/"phase": "back"/p' "$work/out" | grep -c '"marks": \[\]' || true)" "1"
   ok "  while the ordinary request is still offered" "$(grep -c '"event": "review_request",.*9999' "$work/out" || true)" "1"
@@ -1360,12 +1360,12 @@ printf '\n  and a request it cannot attribute is never read as answered\n'
 # withdrawal: a live request taken off the Reviews list, and the review re-dispatched.
 instance "2026-09-11T13:18:11+00:00"
 desk auto
-done_entry gh-r-9404 "2026-10-01T00:00:00+00:00"
+done_entry gh-r-7404 "2026-10-01T00:00:00+00:00"
 echo ok > "$work/rd.mode"
 rc=$(runrd "$disp" redispatch team)
 ok "a team-held request is not read as answered"     "$(grep -c 'could not tell whether it still is' "$work/out" || true)" "1"
 ok "  so nothing is recorded as withdrawn"           "$(sed -n '/"phase": "left"/p' "$work/out" | grep -c '"withdrawn": \[\]' || true)" "1"
-ok "  the return is not a new request"               "$(grep -c '"event": "review_request",.*9404' "$work/out" || true)" "0"
+ok "  the return is not a new request"               "$(grep -c '"event": "review_request",.*7404' "$work/out" || true)" "0"
 ok "  and Review Desk is told of no withdrawal"      "$(calls '--withdrawn')" "0"
 ok "  while the ordinary request is still offered"   "$(grep -c '"event": "review_request",.*9999' "$work/out" || true)" "1"
 ok "and the run exits clean"                         "$rc" "0"
@@ -1376,12 +1376,12 @@ printf '\n  and the evidence is spent when it is read, not when the row returns\
 # the record because the key is present again discards it unread.
 instance "2026-09-11T13:18:11+00:00"
 desk auto
-done_entry gh-r-9404 "2026-10-01T00:00:00+00:00"
+done_entry gh-r-7404 "2026-10-01T00:00:00+00:00"
 echo ok > "$work/rd.mode"
 rc=$(runrd "$disp" redispatch spent)
-ok "a wake does not dispatch"                        "$(sed -n '/"phase": "left"/,/"phase": "back"/p' "$work/out" | grep -c '"event": "review_request",.*9404' || true)" "0"
-ok "  and the withdrawal survives that tick"         "$(sed -n '/"phase": "back"/p' "$work/out" | grep -c '"withdrawn": \["gh-r-9404"\]' || true)" "1"
-ok "  so the next tick dispatches it"                "$(sed -n '/"phase": "later"/p' "$work/out" | grep -c '"marks": \["gh-r-9404"\]' || true)" "1"
+ok "a wake does not dispatch"                        "$(sed -n '/"phase": "left"/,/"phase": "back"/p' "$work/out" | grep -c '"event": "review_request",.*7404' || true)" "0"
+ok "  and the withdrawal survives that tick"         "$(sed -n '/"phase": "back"/p' "$work/out" | grep -c '"withdrawn": \["gh-r-7404"\]' || true)" "1"
+ok "  so the next tick dispatches it"                "$(sed -n '/"phase": "later"/p' "$work/out" | grep -c '"marks": \["gh-r-7404"\]' || true)" "1"
 ok "and the run exits clean"                         "$rc" "0"
 
 printf '\n  and every other status is left exactly as it was\n'
@@ -1422,7 +1422,7 @@ ok "  and the event says the date it read"           "$(says '"new_request": "re
 ok "an event before it is not"                       "$(grep -c '"event": "review_request",.*9802' "$work/out" || true)" "0"
 # A minute after the ledger write, which is the author pushing a fix and asking again. A guard
 # band on this comparison masked it, and at the shipped 300-second poll no tick lands in the gap
-# for the other test to see -- so the band reintroduced #9404 about seven times in eight.
+# for the other test to see -- so the band reintroduced #7404 about seven times in eight.
 ok "an event a minute after the ledger IS new"       "$(grep -c '"event": "review_request",.*9805' "$work/out" || true)" "1"
 ok "a review requested of somebody else is not"      "$(grep -c '"event": "review_request",.*9803' "$work/out" || true)" "0"
 ok "a review requested of a team is not"             "$(grep -c '"event": "review_request",.*9804' "$work/out" || true)" "0"
@@ -1490,24 +1490,24 @@ stamp=$(python3 -c 'import datetime as d; print(int(d.datetime(2026,10,14,tzinfo
 instance "2026-09-11T13:18:11+00:00"
 desk auto
 echo ok > "$work/rd.mode"
-# A session is already working 9464, so "told about every open request whatever the ledger says"
+# A session is already working 7464, so "told about every open request whatever the ledger says"
 # is exercised rather than asserted in a comment. GitHub asking is a fact about GitHub.
-entry gh-r-9464 active s1
+entry gh-r-7464 active s1
 rc=$(runrd "$disp" tell told)
-ok "a first sighting records the request"            "$(calls "review requested --repo o/r --pr 9481 --requested-at $stamp --json")" "1"
+ok "a first sighting records the request"            "$(calls "review requested --repo o/r --pr 7481 --requested-at $stamp --json")" "1"
 ok "  in unix seconds, off GitHub's own clock"       "$(says '"dated_from_github": true')"  "yes"
-ok "  and so is one a session is already working"    "$(calls 'review requested --repo o/r --pr 9464')" "1"
+ok "  and so is one a session is already working"    "$(calls 'review requested --repo o/r --pr 7464')" "1"
 # Review Desk's first rule, and the one this file got wrong until review-desk#63 pinned the
 # field: the stamp is GitHub's or there is no row. Their store is last-write-wins on (repo, pr)
 # and a later timestamp resets `satisfied_by_review_id`, so a sighting time standing in for a
 # request made hours earlier would report a reviewed pull request as waiting again.
-ok "  while a request GitHub will not date is not"   "$(calls 'review requested --repo o/r --pr 9470')" "0"
-ok "  and is not recorded as told either"            "$(sed -n '/"phase": "first"/p' "$work/out" | grep -c 'gh-r-9470' || true)" "0"
+ok "  while a request GitHub will not date is not"   "$(calls 'review requested --repo o/r --pr 7470')" "0"
+ok "  and is not recorded as told either"            "$(sed -n '/"phase": "first"/p' "$work/out" | grep -c 'gh-r-7470' || true)" "0"
 # ...and the asking for it is bounded: three ticks, one query. The bound must not touch a key
 # whose Review Desk call failed, which is what "asks once a tick, not once per request" below
 # pins from the other side.
-ok "  and GitHub is asked for its date once"         "$(sed -n '/"phase": "asked"/p' "$work/out" | grep -c '"asked_9470": 1' || true)" "1"
-ok "  while a dated one is asked once and recorded"  "$(sed -n '/"phase": "asked"/p' "$work/out" | grep -c '"asked_9481": 1' || true)" "1"
+ok "  and GitHub is asked for its date once"         "$(sed -n '/"phase": "asked"/p' "$work/out" | grep -c '"asked_7470": 1' || true)" "1"
+ok "  while a dated one is asked once and recorded"  "$(sed -n '/"phase": "asked"/p' "$work/out" | grep -c '"asked_7481": 1' || true)" "1"
 # Two ticks, two requests, two calls: the second tick must not touch `last_activity_at` on a row
 # nothing has happened to, which is what every repeat call in this file is careful about.
 # Three ticks and two dated requests: one call each, and no call at all for the undated one or
@@ -1520,10 +1520,10 @@ instance "2026-09-11T13:18:11+00:00"
 desk auto
 echo ok > "$work/rd.mode"
 rc=$(runrd "$disp" tell withdrawn)
-ok "a withdrawn request is withdrawn in the record"  "$(calls "review requested --repo o/r --pr 9481 --requested-at $stamp --withdrawn --json")" "1"
+ok "a withdrawn request is withdrawn in the record"  "$(calls "review requested --repo o/r --pr 7481 --requested-at $stamp --withdrawn --json")" "1"
 # GitHub goes on listing a merged pull request's review request, so nothing was withdrawn. The
 # finished state is `request_closed`'s and the harvest's.
-ok "a merged pull request is not a withdrawal"       "$(calls '--pr 9464 --requested-at [0-9]* --withdrawn')" "0"
+ok "a merged pull request is not a withdrawal"       "$(calls '--pr 7464 --requested-at [0-9]* --withdrawn')" "0"
 ok "  and the request's record is dropped"           "$(sed -n '/"phase": "withdrawn"/p' "$work/out" | grep -c '"requests": \[\]' || true)" "1"
 ok "and the run exits clean"                         "$rc" "0"
 
@@ -1536,9 +1536,9 @@ desk auto 0
 echo ok > "$work/rd.mode"
 rc=$(runrd "$disp" tell owed)
 ok "a failed withdrawal is remembered as owed"       "$(says '"withdraw": true')"           "yes"
-ok "  and the next tick collects it"                 "$(calls '--pr 9481 --requested-at [0-9]* --withdrawn')" "2"
-ok "  and the owed record is held until it is"       "$(sed -n '/"phase": "owed"/p' "$work/out" | grep -c 'gh-r-9481' || true)" "1"
-ok "  then dropped once it is delivered"             "$(sed -n '/"phase": "collected"/p' "$work/out" | grep -c 'gh-r-9481' || true)" "0"
+ok "  and the next tick collects it"                 "$(calls '--pr 7481 --requested-at [0-9]* --withdrawn')" "2"
+ok "  and the owed record is held until it is"       "$(sed -n '/"phase": "owed"/p' "$work/out" | grep -c 'gh-r-7481' || true)" "1"
+ok "  then dropped once it is delivered"             "$(sed -n '/"phase": "collected"/p' "$work/out" | grep -c 'gh-r-7481' || true)" "0"
 ok "and the run exits clean"                         "$rc" "0"
 
 printf '\n  and told again when a NEW request appears on a row that never left\n'
@@ -1550,16 +1550,16 @@ instance "2026-09-11T13:18:11+00:00"
 desk auto
 # The ledger stamp sits BETWEEN the two request events, so tick 1 is an ordinary sighting and
 # tick 2 is a new request that never left GitHub's list.
-done_entry gh-r-9481 "2026-10-15T00:00:00+00:00"
+done_entry gh-r-7481 "2026-10-15T00:00:00+00:00"
 echo ok > "$work/rd.mode"
 t1=$(python3 -c 'import datetime as d; print(int(d.datetime(2026,10,14,tzinfo=d.timezone.utc).timestamp()))')
 t2=$(python3 -c 'import datetime as d; print(int(d.datetime(2026,10,16,tzinfo=d.timezone.utc).timestamp()))')
 rc=$(runrd "$disp" tell renew)
-ok "the first sighting carries the first stamp"      "$(calls "review requested --repo o/r --pr 9481 --requested-at $t1 --json")" "1"
-ok "  and dispatches nothing"                        "$(sed -n '1,/"phase": "renew_1"/p' "$work/out" | grep -c '"event": "review_request",.*9481' || true)" "0"
-ok "the new request is told with ITS own stamp"      "$(calls "review requested --repo o/r --pr 9481 --requested-at $t2 --json")" "1"
-ok "  and is dispatched, once"                       "$(sed -n '/"phase": "renew_1"/,$p' "$work/out" | grep -c '"event": "review_request",.*9481' || true)" "1"
-ok "  and the record carries the new stamp"          "$(sed -n '/"phase": "renew_2"/p' "$work/out" | grep -c "\"at_9481\": $t2" || true)" "1"
+ok "the first sighting carries the first stamp"      "$(calls "review requested --repo o/r --pr 7481 --requested-at $t1 --json")" "1"
+ok "  and dispatches nothing"                        "$(sed -n '1,/"phase": "renew_1"/p' "$work/out" | grep -c '"event": "review_request",.*7481' || true)" "0"
+ok "the new request is told with ITS own stamp"      "$(calls "review requested --repo o/r --pr 7481 --requested-at $t2 --json")" "1"
+ok "  and is dispatched, once"                       "$(sed -n '/"phase": "renew_1"/,$p' "$work/out" | grep -c '"event": "review_request",.*7481' || true)" "1"
+ok "  and the record carries the new stamp"          "$(sed -n '/"phase": "renew_2"/p' "$work/out" | grep -c "\"at_7481\": $t2" || true)" "1"
 ok "and the run exits clean"                         "$rc" "0"
 
 printf '\n  and one flaky `gh` does not cost the page a window\n'
@@ -1574,7 +1574,7 @@ rc=$(runrd "$disp" tell date_flake)
 ok "a failed date read records nothing"              "$(sed -n '/"phase": "flaked"/p' "$work/out" | grep -c '"requests": \[\]' || true)" "1"
 ok "  and takes no undated bound with it"            "$(sed -n '/"phase": "flaked"/p' "$work/out" | grep -c '"undated": \[\]' || true)" "1"
 ok "  and says so once"                              "$(grep -c '"event": "review_request_undated"' "$work/out" || true)" "1"
-ok "the very next tick records them"                 "$(sed -n '/"phase": "recovered"/p' "$work/out" | grep -c 'gh-r-9481' || true)" "1"
+ok "the very next tick records them"                 "$(sed -n '/"phase": "recovered"/p' "$work/out" | grep -c 'gh-r-7481' || true)" "1"
 ok "and the run exits clean"                         "$rc" "0"
 
 printf '\n  and one broken store is one call, on the withdrawal path too\n'
@@ -1586,7 +1586,7 @@ desk auto
 echo ok > "$work/rd.mode"
 rc=$(runrd "$disp" tell stopped_withdraw)
 ok "two clearances against a broken store ask once"  "$(calls '--withdrawn')" "1"
-ok "  and the other is owed, not dropped"            "$(sed -n '/"phase": "stopped"/p' "$work/out" | grep -c '"debts": \["gh-r-9464", "gh-r-9481"\]' || true)" "1"
+ok "  and the other is owed, not dropped"            "$(sed -n '/"phase": "stopped"/p' "$work/out" | grep -c '"debts": \["gh-r-7464", "gh-r-7481"\]' || true)" "1"
 ok "and the run exits clean"                         "$rc" "0"
 
 printf '\n  and a reason that could not be read is asked again, not thrown away\n'
@@ -1601,8 +1601,8 @@ rc=$(runrd "$disp" tell unresolved)
 ok "an unreadable reason keeps the record"           "$(sed -n '/"phase": "unresolved"/p' "$work/out" | grep -c '"unresolved": true' || true)" "1"
 # One withdrawal across both ticks, not two: nothing was written on the strength of a call that
 # did not answer, and the settle delivered exactly one once it could.
-ok "  withdraws exactly once, on the later tick"     "$(calls '--pr 9481 --requested-at [0-9]* --withdrawn')" "1"
-ok "  and the record is gone afterwards"             "$(sed -n '/"phase": "settled"/p' "$work/out" | grep -c 'gh-r-9481' || true)" "0"
+ok "  withdraws exactly once, on the later tick"     "$(calls '--pr 7481 --requested-at [0-9]* --withdrawn')" "1"
+ok "  and the record is gone afterwards"             "$(sed -n '/"phase": "settled"/p' "$work/out" | grep -c 'gh-r-7481' || true)" "0"
 ok "and the run exits clean"                         "$rc" "0"
 
 printf '\n  and a request that comes back is told again, not withdrawn\n'
@@ -1612,11 +1612,11 @@ echo ok > "$work/rd.mode"
 rc=$(runrd "$disp" tell owed_back)
 ok "the debt is taken when the store is broken"      "$(sed -n '/"phase": "owed"/p' "$work/out" | grep -c '"withdraw": true' || true)" "1"
 ok "  and the return clears it rather than paying"   "$(sed -n '/"phase": "back"/p' "$work/out" | grep -c '"withdraw"' || true)" "0"
-ok "  so no withdrawal is ever delivered"            "$(calls '--pr 9481 --requested-at [0-9]* --withdrawn')" "1"
+ok "  so no withdrawal is ever delivered"            "$(calls '--pr 7481 --requested-at [0-9]* --withdrawn')" "1"
 # And no second write for it: GitHub's stamp has not moved, so this is the same request Review
 # Desk already holds -- it is the DEBT that was wrong, not the row. A repeat write would move
 # `last_activity_at` on a row nothing happened to, which is what every call in this file avoids.
-ok "  and the unchanged request needs no new write"  "$(calls 'review requested --repo o/r --pr 9481 --requested-at [0-9]* --json')" "1"
+ok "  and the unchanged request needs no new write"  "$(calls 'review requested --repo o/r --pr 7481 --requested-at [0-9]* --json')" "1"
 ok "and the run exits clean"                         "$rc" "0"
 
 printf '\n  and nothing it can answer stops the tick\n'
@@ -1695,9 +1695,9 @@ sed 's/^            if matched and nodes:$/            if False:  # UNION REVERS
     "$disp" > "$work/nounion.py"
 ok "the union reversal changed one line"             "$(grep -c 'UNION REVERSED' "$work/nounion.py" || true)" "1"
 instance "2026-09-11T13:18:11+00:00"
-entry gh-r-9400 active s2
-entry gh-r-9450 skipped
-entry gh-r-9451 active s2
+entry gh-r-7400 active s2
+entry gh-r-7450 skipped
+entry gh-r-7451 active s2
 rc=$(run "$work/nounion.py" truncated)
 ok "no union: the skipped PR is re-offered thrice"   "$(grep -c '"rerequested": true' "$work/out" || true)" "3"
 ok "no union: prs_present stays frozen at 50"        "$(says '"phase": "trunc4", "present": 50')" "yes"
@@ -1706,14 +1706,14 @@ rc=$(run "$work/nounion.py" trunc_runs)
 ok "no union: the backlog grows a page per run"      "$(says '"stable": false')"           "yes"
 
 instance "2026-09-11T13:18:11+00:00"
-entry gh-r-9481 skipped
-entry gh-r-9464 active s2
+entry gh-r-7481 skipped
+entry gh-r-7464 active s2
 rc=$(run "$work/noguard.py" empty_guard)
 ok "no guard: an empty search clears a live review"  "$(grep -c '"event": "review_cleared"' "$work/out" || true)" "1"
-ok "no guard: prs_present is wiped"                  "$(sed -n '/after_empty/p' "$work/out" | grep -c 'gh-r-9481' || true)" "0"
+ok "no guard: prs_present is wiped"                  "$(sed -n '/after_empty/p' "$work/out" | grep -c 'gh-r-7481' || true)" "0"
 ok "no guard: the skipped PR is resurrected"         "$(grep -c '"rerequested": true' "$work/out" || true)" "1"
 ok "no guard: a false review_rerequested fires"      "$(grep -c '"event": "review_rerequested"' "$work/out" || true)" "1"
-ok "no guard: the start-up item loses its flag"      "$(sed -n '/after_recovery/p' "$work/out" | grep -c 'gh-r-9435' || true)" "0"
+ok "no guard: the start-up item loses its flag"      "$(sed -n '/after_recovery/p' "$work/out" | grep -c 'gh-r-7435' || true)" "0"
 
 instance "2026-09-11T13:18:11+00:00"
 rc=$(run "$work/noguard.py" two_zeroes)
@@ -1727,14 +1727,14 @@ ok "the state reversal changed one line"             "$(grep -c 'STATE CHECK REV
 
 instance "2026-09-11T13:18:11+00:00"
 rc=$(run "$work/nostate.py" pr_state_rows)
-ok "no state check: a merged row IS recorded"        "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-9602' || true)" "1"
-ok "no state check: a merged row IS offered"         "$(grep -c '"event": "review_request".*9602' "$work/out" || true)" "1"
+ok "no state check: a merged row IS recorded"        "$(sed -n '/"phase": "recorded"/p' "$work/out" | grep -c 'gh-r-7602' || true)" "1"
+ok "no state check: a merged row IS offered"         "$(grep -c '"event": "review_request".*7602' "$work/out" || true)" "1"
 
 instance "2026-09-11T13:18:11+00:00"
-entry gh-r-9602 active s9
-entry gh-r-9606 active s9
+entry gh-r-7602 active s9
+entry gh-r-7606 active s9
 rc=$(run "$work/nostate.py" merged_rerequest)
-ok "no state check: a merged row IS re-requested"    "$(grep -c '"event": "review_rerequested".*9602' "$work/out" || true)" "1"
+ok "no state check: a merged row IS re-requested"    "$(grep -c '"event": "review_rerequested".*7602' "$work/out" || true)" "1"
 
 # The OTHER half of DEV-959's poller change, which `nostate.py` cannot isolate: keep the guard
 # but put the merged key back in `present`, which is how the first version of this shipped. The
@@ -1754,10 +1754,10 @@ PYREVERSAL
 ok "the present reversal changed one line"           "$(grep -c '# PRESENT REVERSED' "$work/keptpresent.py" || true)" "1"
 
 instance "2026-09-11T13:18:11+00:00"
-entry gh-r-9621 active s1
-entry gh-r-9622 active s1
+entry gh-r-7621 active s1
+entry gh-r-7622 active s1
 rc=$(run "$work/keptpresent.py" merged_clears)
-ok "kept in present: the merged key never leaves"    "$(sed -n '/"phase": "two"/p' "$work/out" | grep -c 'gh-r-9621' || true)" "1"
+ok "kept in present: the merged key never leaves"    "$(sed -n '/"phase": "two"/p' "$work/out" | grep -c 'gh-r-7621' || true)" "1"
 ok "kept in present: the sweep says nothing"         "$(grep -c '"event": "review_cleared"' "$work/out" || true)" "0"
 
 # DEV-959's amendment has two halves and each needs its own control. First: delete the test that
@@ -1774,7 +1774,7 @@ PYCARVE
 ok "the carve-out reversal changed one line"          "$(grep -c 'CARVE-OUT REVERSED' "$work/anyreview.py" || true)" "1"
 instance "2026-09-11T13:18:11+00:00"
 rc=$(run "$work/anyreview.py" closed_held)
-ok "no carve-out: a held review IS written to"       "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9631' || true)" "1"
+ok "no carve-out: a held review IS written to"       "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7631' || true)" "1"
 
 # Second: delete the carve-out entirely, which is the commit before the amendment, and the row
 # DEV-945 exists to produce goes missing.
@@ -1789,13 +1789,13 @@ PYNOREC
 ok "the no-recording reversal changed one line"       "$(grep -c 'CARVE-OUT REMOVED' "$work/noreview.py" || true)" "1"
 instance "2026-09-11T13:18:11+00:00"
 rc=$(run "$work/noreview.py" pr_state_rows)
-ok "no carve-out: the never-reviewed row is lost"     "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-9602' || true)" "0"
-ok "  and the event carries no review either"         "$(grep -c '"event": "review_request_closed".*9602.*"review_desk_id": null' "$work/out" || true)" "1"
+ok "no carve-out: the never-reviewed row is lost"     "$(sed -n '/"phase": "opened"/p' "$work/out" | grep -c 'gh-r-7602' || true)" "0"
+ok "  and the event carries no review either"         "$(grep -c '"event": "review_request_closed".*7602.*"review_desk_id": null' "$work/out" || true)" "1"
 
 # DEV-996's four controls. Each one is the state of this file before a specific line of the
 # commit, and each must invert a specific assertion above -- not merely fail somewhere.
 
-# 1. No test for a new request at all, which is #9404 exactly: `done` is ALIVE, so a returned
+# 1. No test for a new request at all, which is #7404 exactly: `done` is ALIVE, so a returned
 #    request falls into `review_rerequested` and is relayed to a session that no longer exists.
 python3 - "$disp" "$work/nonew.py" <<'PYNONEW'
 import sys
@@ -1808,10 +1808,10 @@ PYNONEW
 ok "the new-request reversal changed one line"       "$(grep -c 'NEW REQUEST REVERSED' "$work/nonew.py" || true)" "1"
 instance "2026-09-11T13:18:11+00:00"
 desk off
-done_entry gh-r-9404 "2026-10-01T00:00:00+00:00"
+done_entry gh-r-7404 "2026-10-01T00:00:00+00:00"
 rc=$(run "$work/nonew.py" redispatch returned)
-ok "no new-request test: the done entry is not dispatched" "$(grep -c '"event": "review_request",.*9404' "$work/out" || true)" "0"
-ok "  and the re-request is relayed to a dead session"     "$(grep -c '"event": "review_rerequested".*9404' "$work/out" || true)" "1"
+ok "no new-request test: the done entry is not dispatched" "$(grep -c '"event": "review_request",.*7404' "$work/out" || true)" "0"
+ok "  and the re-request is relayed to a dead session"     "$(grep -c '"event": "review_rerequested".*7404' "$work/out" || true)" "1"
 
 # 2. The test, without the mark that makes it fire once. The fifth tick re-offers the same
 #    request, and nothing downstream can tell that from a second asking.
@@ -1852,7 +1852,7 @@ instance "2026-09-11T13:18:11+00:00"
 desk auto
 echo ok > "$work/rd.mode"
 rc=$(runrd "$work/anyclear.py" tell withdrawn)
-ok "any reason: the merged PR is withdrawn too"      "$(calls '--pr 9464 --requested-at [0-9]* --withdrawn')" "1"
+ok "any reason: the merged PR is withdrawn too"      "$(calls '--pr 7464 --requested-at [0-9]* --withdrawn')" "1"
 
 # 4. THE BLOCKER's control: the first test of "new" reading the row's absence rather than the
 #    recorded withdrawal, which is how this branch shipped to its first review. A draft toggle
@@ -1873,9 +1873,9 @@ ok "the withdrawal-record reversal changed one line" "$(grep -c '# REASON IGNORE
 for leaving in draft index reopen; do
   instance "2026-09-11T13:18:11+00:00"
   desk off
-  done_entry gh-r-9404 "2026-10-01T00:00:00+00:00"
+  done_entry gh-r-7404 "2026-10-01T00:00:00+00:00"
   rc=$(run "$work/anyreturn.py" redispatch "$leaving")
-  ok "no record: '$leaving' re-dispatches a finished review" "$(grep -c '"event": "review_request",.*9404' "$work/out" || true)" "1"
+  ok "no record: '$leaving' re-dispatches a finished review" "$(grep -c '"event": "review_request",.*7404' "$work/out" || true)" "1"
 done
 
 # 5. Without the fifth shape, the Review Desk source speaks for a key the GitHub pass has

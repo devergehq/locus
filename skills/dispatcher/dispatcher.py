@@ -29,6 +29,13 @@ one instance installed. `doctor` prints both roots.
   review-posted KEY --approved-at N --body-file P
                                          Read-only: is the principal's approved review already
                                          on that pull request? What makes posting once safe.
+  land plan|check|where OWNER/REPO       Do the open pull requests work together? `plan` trial-merges
+                                         them in order and names each clash; `check` runs the tests
+                                         on the combined tree. Lives in land.py, which also runs
+                                         on its own. Never pushes, merges or labels.
+  ci-green OWNER/REPO#N                  Read-only: did the checks named in config.json's
+                                         `ci.required_checks` run and pass on that pull request?
+                                         Says ok, FAILING, MISSING or NOT SET; exits 0 only on ok.
   status                                 Ledger vs allele, as a table.
   doctor                                 Check env, auth, labels, paths.
 
@@ -436,10 +443,82 @@ def gh(*args: str):
 
 
 def allele_state(cfg: dict) -> tuple[dict, set]:
-    state = json.loads(Path(cfg["allele"]["state_file"]).expanduser().read_text())
-    live = {s["id"]: s for s in state.get("sessions", [])}
-    archived = {s["id"] for s in state.get("archived_sessions", [])}
-    return live, archived
+    """Allele's sessions by id, and the ids it has archived. Raises when neither can be read.
+
+    Allele is asked first, over its control socket, because where it saves its sessions has moved
+    once already (DEV-1632): they went from one `state.json` to a file per workspace under
+    `state/`, the old file stayed behind holding none, and this went on reading it. No sessions
+    and no error, so `session_blocked` and `session_suspended` never fired.
+
+    The files still matter for three things:
+
+      * no socket, or an Allele too old to list its sessions: the files decide, as they always did.
+      * the archived ids, which the socket does not list.
+      * a workspace whose window is closed. Allele lists no session of it, though they are all
+        still there and come back with the window. Nothing in it is running, so whatever status
+        was saved, it is suspended. Read as gone, it would be reported lost and replaced.
+
+    A workspace is taken as closed when Allele lists none of its sessions. In one it does list
+    from, a session that is missing is really gone and only the file is behind.
+    """
+    listed = allele_listed(cfg)
+    folders, archived, unread = [], set(), []
+    old = Path(cfg["allele"]["state_file"]).expanduser()
+    workspaces = sorted((old.parent / "state").glob("*.json"))
+    for path in [old, *workspaces]:
+        try:
+            state = json.loads(path.read_text())
+            sessions = {s["id"]: s for s in state["sessions"]}
+            archived |= {s["id"] for s in state.get("archived_sessions") or []}
+        except FileNotFoundError:
+            if path == old and not workspaces:
+                unread.append(f"{path}: not there")
+            continue
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            unread.append(f"{path}: {type(exc).__name__}: {exc}")
+            continue
+        # Once there are workspace files the old one is a leftover, and what it holds is history.
+        if path != old or not workspaces:
+            folders.append((path, sessions))
+    if listed is None:
+        if unread:
+            # One missing workspace is enough: its sessions would read as lost.
+            raise RuntimeError("Allele's control socket did not list its sessions, and its saved "
+                               "state could not be read: " + "; ".join(unread))
+        return {sid: s for _, sessions in folders for sid, s in sessions.items()}, archived
+    live = {}
+    for path, sessions in folders:
+        if path != old and not sessions.keys() & listed.keys():
+            live.update({sid: {**s, "last_known_status": "Suspended"}
+                         for sid, s in sessions.items()})
+    return {**live, **listed}, archived
+
+
+def allele_listed(cfg: dict) -> dict | None:
+    """Every session Allele lists right now, in the shape its state files use. None if it cannot
+    say: no socket, no answer, or an Allele that does not know the question."""
+    try:
+        answer = allele_ask(cfg, {"op": "sessions_list"})
+        if answer.get("result") != "sessions":
+            return None
+        return {s["session_id"]: {
+            "id": s["session_id"], "label": s.get("name"),
+            # `awaiting_input` on the socket is `AwaitingInput` in the files.
+            "last_known_status": "".join(w.capitalize() for w in s["state"].split("_")),
+            "origin": {"kind": "dispatched" if s.get("dispatched") else "human"},
+        } for s in answer["sessions"]}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def allele_ask(cfg: dict, request: dict, timeout: float = 2.0):
+    """One question to Allele's control socket, and its answer. Raises OSError or ValueError."""
+    import socket as _socket
+    with _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM) as conn:
+        conn.settimeout(timeout)
+        conn.connect(str(allele_socket(cfg)))
+        conn.sendall((json.dumps(request) + "\n").encode())
+        return json.loads(conn.makefile("r").readline())
 
 
 def allele_socket(cfg: dict) -> Path:
@@ -474,18 +553,10 @@ def allele_session_status(cfg: dict, session_id: str, timeout: float = 2.0) -> t
     Allele answers an unknown id with `bad_request` and "no session with id …" today, and a
     `session_not_found` code is to come; both read as gone.
     """
-    import socket as _socket
-    path = allele_socket(cfg)
     try:
-        with _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM) as conn:
-            conn.settimeout(timeout)
-            conn.connect(str(path))
-            conn.sendall((json.dumps({"op": "sessions_status", "session_id": session_id})
-                          + "\n").encode())
-            line = conn.makefile("r").readline()
-        answer = json.loads(line)
+        answer = allele_ask(cfg, {"op": "sessions_status", "session_id": session_id}, timeout)
     except (OSError, ValueError) as exc:
-        return "unreachable", f"Allele's socket at {path} did not answer: {exc}"
+        return "unreachable", f"Allele's socket at {allele_socket(cfg)} did not answer: {exc}"
     if answer.get("result") == "status":
         state = str((answer.get("session") or {}).get("state") or "unknown")
         return ("gone" if state in ("suspended", "done") else "there"), state
@@ -1384,9 +1455,9 @@ query($owner: String!, $name: String!, $number: Int!) {
   }
 }"""
 
-# The ledger status a NEW review request re-dispatches, and the whole of it. DEV-996, Patrick's
+# The ledger status a NEW review request re-dispatches, and the whole of it. DEV-996, the maintainer's
 # decision of 15 October 2026: "If GitHub requests a review on a pull request the dispatcher has
-# marked done, that starts a new round." #9404 is the report it came from — ledger `done, round
+# marked done, that starts a new round." #7404 is the report it came from — ledger `done, round
 # 2`, GitHub asking again, nothing dispatched and nothing said.
 #
 # A set of one, because the absences are the behaviour and belong written down beside it rather
@@ -1417,7 +1488,7 @@ REDISPATCH_ON_REQUEST = {"done"}
 # At the shipped `poll_interval_secs` of 300 no tick lands inside that 35-second gap, so the
 # first test sees nothing — it is measured against the COMMITTED `prs_present`, which only moves
 # between ticks — and a 120-second band made the second test say no as well. Nothing dispatched
-# and nothing said: #9404 verbatim, and reachable about seven times in eight at that cadence.
+# and nothing said: #7404 verbatim, and reachable about seven times in eight at that cadence.
 #
 # The claim the band rested on was that "what the margin hides, the other test sees". That is
 # true only when a tick lands in the gap, and the band's own window is wider than its name
@@ -1548,7 +1619,7 @@ class Poller:
         # every `reemit_after_secs` for ever.
         #
         # **Pruned when the key leaves GitHub's list, which is exactly the right moment and not a
-        # convenience.** A request that goes away and comes back is a NEW request by Patrick's own
+        # convenience.** A request that goes away and comes back is a NEW request by the maintainer's own
         # definition, so forgetting the mark on the tick the old request ends is what makes the
         # next one dispatchable. See the prune beside `recorded`'s.
         #
@@ -1906,9 +1977,10 @@ class Poller:
         # `harvest` is LAST, and deliberately. It is the only section that makes a call off this
         # machine to anything but an API — it asks GitHub about every review a repository has
         # posted — so a slow one delays nothing but the heartbeat, and every event a human might
-        # act on has already been emitted by the time it starts.
+        # act on has already been emitted by the time it starts. (`land` now follows it, for the
+        # same reason: its first run on a repository clones it.)
         for section in (self.linear_triggers, self.review_requests, self.review_desk,
-                        self.liveness, self.harvest):
+                        self.liveness, self.harvest, self.land):
             try:
                 section(cfg, ledger, backlog)
             except Exception as exc:  # one failing source must never kill the poller
@@ -2063,7 +2135,7 @@ class Poller:
             # review request nobody got to, on a pull request that then merged unreviewed, is the
             # single most informative row the Reviews list can carry, because it is the review
             # that did not happen — and it is exactly the row DEV-945 was built to produce.
-            # Patrick narrowed the criterion to match (`request_closed` has the full argument).
+            # The maintainer narrowed the criterion to match (`request_closed` has the full argument).
             # Recording it creates a first review and cannot spend a round, because there is no
             # review for a round to be added to.
             #
@@ -2237,7 +2309,7 @@ class Poller:
             # here rather than in the chain below because it decides which branch is taken: `done`
             # is ALIVE, so without it a re-request on a finished review falls into
             # `review_rerequested` — a message to a session that posted its review and has very
-            # likely been discarded, which is #9404 exactly. `new_request` is where Patrick's
+            # likely been discarded, which is #7404 exactly. `new_request` is where the maintainer's
             # definition of "new" lives, and it answers None for every status but `done`.
             new = self.new_request(cfg, key, repo, pr["number"], entry)
             if status == "skipped":
@@ -2254,7 +2326,7 @@ class Poller:
                 # `skipped` key is.** That branch is the precedent in both directions: the
                 # principal had decided about the key, the decision was spent when the request
                 # was withdrawn, and a fresh request re-offers it automatically — SKILL.md says
-                # "and is automatic" of it in so many words. Patrick's decision here is the same
+                # "and is automatic" of it in so many words. The maintainer's decision here is the same
                 # sentence about `done`, so the event is the same event.
                 #
                 # `backlog: false` for that reason and not by omission. A re-request is something
@@ -2329,7 +2401,7 @@ class Poller:
                 # for a key a session held, because a clearance nobody was working asked nothing
                 # of the Dispatcher. DEV-962 gives it a second reader: the record has to say a
                 # draft or withdrawn pull request is out of play whether or not anybody was
-                # working it, or Patrick's Reviews list goes on showing it as live work. So the
+                # working it, or the maintainer's Reviews list goes on showing it as live work. So the
                 # read is made for a key that either of those two wants it for, and for no other
                 # — the condition below names both rather than leaving a reader to infer them.
                 # One `gh pr view` per clearance, once: a key is in `previous` and out of
@@ -2378,7 +2450,7 @@ class Poller:
                     self.request_left(rd, key, where, reason, every)
                 if not alive_here:
                     # Nobody to discard, so no `review_cleared` — but the record moved, and a row
-                    # leaving Patrick's queue with a reason is the whole of what he asked for.
+                    # leaving the maintainer's queue with a reason is the whole of what they asked for.
                     # Said once per key and reason, through `once` rather than `due`, because a
                     # pull request that goes draft and comes back and goes draft again is two
                     # decisions about it and both are worth a line.
@@ -2505,7 +2577,7 @@ class Poller:
                                               and (v.get("withdraw") or v.get("unresolved"))))]:
             self.forget_request(gone)
         # **And the re-dispatch marks, where the prune IS the behaviour rather than housekeeping.**
-        # A request that left GitHub's list has ended, so the next one is new by Patrick's own
+        # A request that left GitHub's list has ended, so the next one is new by the maintainer's own
         # definition and must be dispatchable. Keeping the mark would make a review re-dispatchable
         # exactly once in the life of the instance; dropping it on a tick that is trusted to say
         # the request is gone is what makes the second withdrawal-and-remake behave like the first.
@@ -2844,7 +2916,7 @@ class Poller:
         # commit. `pr_diff_digest` refuses on truncation, on a file it cannot fingerprint and on
         # a `gh` that failed, and every refusal omits the flag — which moves the head and wakes
         # a session that need not have woken. That is the cheap failure; the expensive one is a
-        # change of Patrick's that nothing told him about.
+        # change of the maintainer's that nothing told them about.
         # Computed once for the whole of this key's tick, and read twice: here, to decide the
         # flag, and below, to be recorded against the commit it was taken at. `pr_diff_digest`
         # caches per `(repo, number)` so the second read costs nothing.
@@ -2990,7 +3062,7 @@ class Poller:
 
         **This is the whole of DEV-962 item 6, and the conservative direction is the only one
         that is safe.** Review Desk reads neither git nor GitHub — it takes this file's word for
-        it — so a wrong "unchanged" is a change of Patrick's that nothing woke anybody for, and
+        it — so a wrong "unchanged" is a change of the maintainer's that nothing woke anybody for, and
         a wrong "changed" is one session reading a delta that turns out to be empty. The second
         costs a wake. Every uncertainty therefore answers False.
 
@@ -3478,7 +3550,7 @@ class Poller:
         precisely the row DEV-945 exists to produce — the review that never happened — and that
         the two halves of the criterion are separable: "dispatches no worker" is the fix, and
         "records no request" buys nothing, because recording is a write to Review Desk and
-        cannot start a session. Patrick agreed and narrowed it, so:
+        cannot start a session. The maintainer agreed and narrowed it, so:
 
           | What Review Desk holds for this pull request | What happens here |
           |---|---|
@@ -4255,7 +4327,7 @@ class Poller:
                           truth, never one that is missing.
           `new_request`   declines to call the request new. The cost of the other direction is a
                           review that is finished being dispatched again, which is the one thing
-                          Patrick's definition of "new" was written to prevent.
+                          the maintainer's definition of "new" was written to prevent.
 
         **The login filter is the whole of the correctness here**; `REQUESTED_Q`'s own comment
         carries the argument, and what belongs on this side is the shape it reads. A
@@ -4321,8 +4393,8 @@ class Poller:
                     entry: dict) -> str | None:
         """Is GitHub making a NEW request for a review this instance's ledger says is finished?
 
-        Returns the evidence, for the event to carry, or None. DEV-996, Patrick's decision of
-        15 October 2026, and the two halves below are his words rather than this file's reading
+        Returns the evidence, for the event to carry, or None. DEV-996, the maintainer's decision of
+        15 October 2026, and the two halves below are their words rather than this file's reading
         of them:
 
           1. **It went away and came back.** GitHub drops a review request when the review is
@@ -4430,7 +4502,7 @@ class Poller:
         **A closed pull request is never told about here**, because the call site is past
         `request_closed` — the row never joins `present`. That case already has its own narrow
         recording (a first review for a pull request Review Desk has never held one of, which is
-        DEV-959 as Patrick amended it) and its own event, and a request row drawn as "requested,
+        DEV-959 as the maintainer amended it) and its own event, and a request row drawn as "requested,
         not started" against a pull request that shipped would be the one row on that list nobody
         can act on.
 
@@ -4605,7 +4677,7 @@ class Poller:
         **The cost, stated rather than hidden: one small dict entry per request that could never
         be withdrawn or placed, for as long as the instance lives.** That is the same bargain
         `recorded` takes for a dismissal, and it is taken for the same reason — the fact is held
-        nowhere else, and dropping it leaves a row on Patrick's queue that nothing will clear.
+        nowhere else, and dropping it leaves a row on the maintainer's queue that nothing will clear.
         """
         for key in sorted(self.state["requests"]):
             if self.tell_stopped:
@@ -4763,7 +4835,7 @@ class Poller:
             session = live.get(sid)
             if session is None:
                 # **The state file says absent; ask Allele before saying so** (DEV-1056). The
-                # #9676 `session_lost` was for a session the ledger shows writing for a day after
+                # #7676 `session_lost` was for a session the ledger shows writing for a day after
                 # it. There and unknown both say nothing: the next tick asks again, and a
                 # session that really went is reported then.
                 verdict, said = allele_session_status(cfg, str(sid))
@@ -4833,7 +4905,7 @@ class Poller:
             # recoverable direction: the next tick tries again.
             if self.due("review_desk|liveness", every):
                 emit("review_desk_unavailable", state="unknown_liveness", mode=rd["mode"],
-                     detail=f"allele's state file could not be read, so whether a session is "
+                     detail=f"allele's session state could not be read, so whether a session is "
                             f"still working a review is unknown and nothing was dispatched: "
                             f"{str(exc)[:200]}")
             return
@@ -5138,6 +5210,27 @@ class Poller:
                     f"`review_desk_id` are one example of where it was seen, not the extent of "
                     f"it — this is said once per kind, not once per repository.")
 
+    def land(self, cfg: dict, ledger: dict, backlog: bool) -> None:
+        """Say which ready pull requests clash with each other, in the repositories named in
+        `land.repos`. Absent means none, so no existing instance starts cloning anything.
+
+        One GitHub query per repository when nothing moved. Each clash is told once per pair of
+        head commits, and `seen` is kept in poll state so a restart does not repeat it.
+        """
+        repos = (cfg.get("land") or {}).get("repos") or []
+        if not repos:
+            return
+        import land as land_program
+        held = self.state.setdefault("land", {})
+        for repo in repos:
+            # Per repository, so one that cannot be read does not hide a clash in the next.
+            try:
+                for event in land_program.broken_events(repo, str(instance()),
+                                                        held.setdefault(repo, {})):
+                    emit("land_broken", **event)
+            except Exception as exc:
+                self.error(f"land {repo}", exc)
+
     def harvest(self, cfg: dict, ledger: dict, backlog: bool) -> None:
         """Read posted reviews' outcomes back from GitHub, one repository a tick.
 
@@ -5314,7 +5407,7 @@ class Poller:
 
         **Every uncertainty answers None, and None omits the flag.** The caller's own docstring
         has the argument: an omitted flag moves the head and wakes a session that need not have
-        woken, where a wrongly-asserted one hides a real change of Patrick's from him. So a
+        woken, where a wrongly-asserted one hides a real change of the maintainer's from them. So a
         broken `gh`, a page that is not a list, a diff at GitHub's 3000-file cap and a file with
         no content identity all answer the same way.
 
@@ -5442,6 +5535,92 @@ def cmd_poll(args) -> None:
         if args.once:
             return
         time.sleep(load_config()["limits"]["poll_interval_secs"])
+
+
+def required_checks(cfg: dict, repo: str) -> list[str]:
+    """The check names `ci.required_checks` holds for one repository. Raises when it has none.
+
+    There is deliberately no default. The names differ per repository and are private, and a gate
+    that made some up would answer about checks nobody runs. An empty or malformed list raises as
+    well: "nothing was required, so nothing failed" must never read as a pass.
+    """
+    block = cfg.get("ci")
+    repos = block.get("required_checks") if isinstance(block, dict) else None
+    found = [v for k, v in repos.items() if k.lower() == repo.lower()] \
+        if isinstance(repos, dict) else []
+    where = f"ci.required_checks in {instance() / 'config.json'}"
+    if not found or found == [[]]:
+        raise ValueError(f"no required check names for {repo} — add them to {where}")
+    names = found[0]
+    if len(found) > 1:
+        raise ValueError(f"{repo} is listed more than once, in different case, under {where}")
+    if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
+        raise ValueError(f"the entry for {repo} is not a list of check names — fix {where}")
+    return list(dict.fromkeys(n.strip() for n in names))
+
+
+def pr_checks(repo: str, number: str) -> list[dict]:
+    """Every check on a pull request. `gh` exits 1 when there are none, which is an answer here."""
+    result = subprocess.run(["gh", "pr", "checks", number, "--repo", repo, "--json", "name,state"],
+                            capture_output=True, text=True, timeout=60)
+    if result.returncode == 1 and "no checks reported" in result.stderr:
+        return []
+    if result.returncode not in (0, 8):  # 8 is "some are still pending"
+        raise RuntimeError(f"gh pr checks: {result.stderr.strip()[:300]}")
+    return json.loads(result.stdout)
+
+
+def ci_verdict(names: list[str], checks: list[dict]) -> tuple[bool, str]:
+    """Judge each name by itself. Counting matches instead lets shards stand in for a missing job."""
+    states: dict[str, list[str]] = {}
+    for check in checks:
+        states.setdefault(check["name"], []).append(check["state"])
+    missing = [n for n in names if n not in states]
+    failing = [f"{n}={s}" for n in names for s in states.get(n, []) if s != "SUCCESS"]
+    if missing:
+        also = f"; FAILING: {', '.join(failing)}" if failing else ""
+        return False, (f"MISSING: only {len(names) - len(missing)} of {len(names)} required checks "
+                       f"exist, no {', '.join(missing)}{also}")
+    if failing:
+        return False, f"FAILING: {', '.join(failing)}"
+    return True, f"ok: {len(names)} of {len(names)} required checks passed"
+
+
+def no_repeats(pairs: list[tuple]) -> dict:
+    """Refuse a key written twice. JSON keeps the last one in silence, so the checks listed under
+    the first would be dropped and the shorter list could pass."""
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        keys = [k for k, _ in pairs]
+        raise ValueError(f"{next(k for k in keys if keys.count(k) > 1)!r} is written twice")
+    return found
+
+
+def cmd_ci_green(args) -> None:
+    match = re.fullmatch(r"([\w.-]+/[\w.-]+)#(\d+)", args.pr)
+    if not match:
+        raise SystemExit(f"'{args.pr}' is not OWNER/REPO#N")
+    repo, number = match.groups()
+    try:
+        cfg = json.loads((instance() / "config.json").read_text(), object_pairs_hook=no_repeats)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"UNKNOWN: {instance() / 'config.json'} could not be read: {exc}")
+    try:
+        names = required_checks(cfg if isinstance(cfg, dict) else {}, repo)
+    except ValueError as exc:
+        raise SystemExit(f"NOT SET: {exc}. This is not a pass: nothing was checked.")
+    try:
+        ok, verdict = ci_verdict(names, pr_checks(repo, number))
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError,
+            subprocess.SubprocessError) as exc:
+        raise SystemExit(f"UNKNOWN: the checks on {args.pr} could not be read: {exc}")
+    print(verdict)
+    sys.exit(0 if ok else 1)
+
+
+def cmd_land(args) -> None:
+    import land as land_program  # here, so an install missing the file loses only this command
+    sys.exit(land_program.main(args.rest, instance=args.root_instance, prog="dispatcher.py land"))
 
 
 # --------------------------------------------------------------------------- watch
@@ -6456,7 +6635,7 @@ def allele_dispatched(live: dict) -> int:
     """Sessions allele counts against its own cap.
 
     The discriminator is `origin.kind == "dispatched"`, verified against a live
-    ~/.allele/state.json — an earlier proposal for this line read a boolean `origin.dispatched`
+    state file, and carried over from the socket's `dispatched` by `allele_listed` — an earlier proposal for this line read a boolean `origin.dispatched`
     that does not exist, and would have printed 0 forever.
 
     No state filter, deliberately: allele's `live_dispatched_count` filters on
@@ -6612,7 +6791,7 @@ def cmd_status(args) -> None:
 # --------------------------------------------------------------------------- watchers on the box
 
 # Flags of `watch` that consume the next token. Needed because the tokeniser below has to know
-# which bare word is the ledger key: `watch --pr Acme-Corp/acme-portal#9395 ACME-614` is a real
+# which bare word is the ledger key: `watch --pr Acme-Corp/acme-portal#7395 ACME-614` is a real
 # command line off this machine (repository and key renamed), and a walker that skipped only
 # `--instance`'s value would read the repo#number as the key, look it up, find no entry, and
 # report the wrong thing.
@@ -6727,7 +6906,7 @@ VERSION_SEGMENT = re.compile(r"^\d+(?:\.\d+)+$")
 def script_version(script: str) -> str | None:
     """The plugin version a watcher is *running*, read out of its own script path.
 
-    Not cosmetic. `gh-acme-portal-9395`'s watcher was executing locus 0.5.2 while every other
+    Not cosmetic. `gh-acme-portal-7395`'s watcher was executing locus 0.5.2 while every other
     watcher on the box ran 0.5.4: an orphan outlives the install that started it, because the
     plugin cache keeps a directory per version and a running process holds the path it was
     launched with. So `reap` must never key on one `dispatcher.py` location — it matches any argv
@@ -6779,7 +6958,10 @@ def live_watchers() -> list[dict]:
     two instances can hold the same key with different statuses.
     """
     try:
-        out = subprocess.run(["ps", "-Ao", "pid=,etime=,args="], capture_output=True, text=True, timeout=30)
+        # `errors="replace"`: this list holds every process on the machine, and one of them with an
+        # argument that is not UTF-8 raised UnicodeDecodeError out of `reap` and `doctor` (DEV-1691).
+        out = subprocess.run(["ps", "-Ao", "pid=,etime=,args="], capture_output=True, text=True,
+                             errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError(f"cannot run ps: {exc}") from None
     here = instance().resolve()
@@ -6897,7 +7079,8 @@ def still_watching(pid: int, key: str) -> bool:
     orphan on a dead key too, and terminating it is the correct outcome rather than an accident.
     """
     try:
-        out = subprocess.run(["ps", "-p", str(pid), "-o", "args="], capture_output=True, text=True, timeout=15)
+        out = subprocess.run(["ps", "-p", str(pid), "-o", "args="], capture_output=True, text=True,
+                             errors="replace", timeout=15)
     except (OSError, subprocess.SubprocessError):
         return False
     parsed = parse_watch_argv(out.stdout.strip().split())
@@ -7686,6 +7869,16 @@ def main() -> None:
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_review_posted)
 
+    p = sub.add_parser("land", add_help=False,
+                       help="do the open pull requests work together? plan | check | where")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p.set_defaults(fn=cmd_land)
+
+    p = sub.add_parser("ci-green", parents=[common],
+                       help="did the checks named in ci.required_checks run and pass? read-only")
+    p.add_argument("pr", help="OWNER/REPO#N")
+    p.set_defaults(fn=cmd_ci_green)
+
     p = sub.add_parser("status", parents=[common])
     p.add_argument("--all", action="store_true")
     p.set_defaults(fn=cmd_status)
@@ -7700,7 +7893,8 @@ def main() -> None:
     # so exiting here would make it useless in exactly that case. It used to be handled with a
     # `try` around this line that printed two checks and stopped; `doctor` now carries on with
     # every check that needs neither the instance nor the config (DEV-979).
-    if args.cmd not in ("init", "doctor"):
+    # `land` finds its own too: it must work for a repository no instance serves.
+    if args.cmd not in ("init", "doctor", "land"):
         global _instance
         _instance = resolve_instance(getattr(args, "instance", None) or args.root_instance)
     args.fn(args)

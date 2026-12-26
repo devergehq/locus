@@ -54,6 +54,7 @@ pub fn run() -> Result<DoctorOutcome, LocusError> {
     // 2. Check config file.
     let config_path = home.join("locus.yaml");
     let config = check_config(&config_path, &mut issues);
+    check_floor_settings(&config_path, &mut warnings);
 
     // 3. Check data directories.
     output::section("Data Directories");
@@ -372,6 +373,20 @@ fn check_config(path: &Path, issues: &mut Vec<String>) -> Option<LocusConfig> {
             issues.push(format!("Invalid config: {}", e));
             None
         }
+    }
+}
+
+/// Name a `floor` setting that the hooks cannot use. They fall back to the
+/// default without a word, and somebody who wrote it meant something else.
+fn check_floor_settings(path: &Path, warnings: &mut Vec<String>) {
+    let block = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|content| serde_yaml::from_str::<serde_yaml::Value>(&content).ok())
+        .and_then(|file| file.get("floor").cloned());
+    let Some(block) = block else { return };
+    for problem in locus_core::config::FloorConfig::read(&block).1 {
+        output::warn(&problem);
+        warnings.push(format!("locus.yaml: {problem}"));
     }
 }
 

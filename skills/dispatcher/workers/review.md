@@ -119,7 +119,9 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    to your principal if `review-desk repo pr-assets --repo <owner/repo>` does not already show
    it: setting it is theirs.
 9. **Get a second lens on the code, blind.** Dispatch an independent reviewer (see "Independent
-   help") with different traits. Give it the ticket and the diff, but not your findings. Merge its
+   help") with different traits. Give it the ticket and the diff, but not your findings, and tell it
+   not to search or read the Floor until it has reported, and to say so if a lesson it was shown at
+   the start touches this change. Merge its
    findings with yours, and mark where you disagree rather than smoothing it over. This is a second
    session and a different job from step 3's: that one never sees the diff, this one starts from it.
 10. **Only then** — not before, so it doesn't anchor you — run through the `review-craft` skill's
@@ -1519,7 +1521,7 @@ changed-draft refusal. A Review Desk too old to post is one `cargo install` away
 Say it **once, in one line**, to the Dispatcher and in the ledger note — a review has no Linear
 ticket of its own, so the ledger is its record:
 
-`gh-acme-portal-9585 review: approved draft not posted — Review Desk has no post command and has to be updated first.`
+`gh-acme-portal-7585 review: approved draft not posted — Review Desk has no post command and has to be updated first.`
 
 Name the version too if `review-desk --version` answers. Then go back to waiting: the draft
 stays approved and unposted in the record, which is the true account, and once Review Desk is
@@ -1617,7 +1619,7 @@ So, in this order and nothing else:
    * **whether your draft was posted** — `yes`, with the review's URL, or `no`, with the reason
      in four or five words.
 
-   `gh-acme-portal-9585 review: PR merged — round 2 draft was waiting on approval, not posted.`
+   `gh-acme-portal-7585 review: PR merged — round 2 draft was waiting on approval, not posted.`
 
    Then two or three lines at most: what the round had found, and whether any of it is worth
    raising another way. Do not propose posting it anywhere.

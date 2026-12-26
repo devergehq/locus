@@ -3,7 +3,7 @@
 #
 #   usage: via-locus-binary.sh <locus hook subcommand>
 #
-# All six hooks are implemented in the `locus` binary. This script exists for
+# All seven hooks are implemented in the `locus` binary. This script exists for
 # exactly one reason that the binary cannot serve: detecting that the binary is
 # missing. It must therefore stay dependency-free — sh only, no python3, no jq —
 # because the whole point of DEV-610 was removing an interpreter dependency that
@@ -29,6 +29,17 @@ event="${1:-}"
 
 # Deliberate opt-out stays completely quiet.
 [ "${LOCUS_HOOKS:-on}" = "off" ] && exit 0
+
+# What a hook prints on this event can allow or deny the call. Ours only notes
+# the time, so whatever the binary says or returns is dropped here. That
+# includes an older `locus`, which does not know the event and exits 2 with an
+# error. A missing binary is reported by every other event.
+if [ "$event" = "permission-request" ]; then
+  # The shell's own words too, such as its report of a killed binary.
+  exec >/dev/null 2>&1
+  command -v locus && locus hook permission-request
+  exit 0
+fi
 
 if command -v locus >/dev/null 2>&1; then
   exec locus hook "$event"

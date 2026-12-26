@@ -1056,7 +1056,7 @@ dependencies = [
 
 [[package]]
 name = "locus-adapter-claude"
-version = "0.5.27"
+version = "0.5.31"
 dependencies = [
  "async-trait",
  "dirs",
@@ -1070,7 +1070,7 @@ dependencies = [
 
 [[package]]
 name = "locus-adapter-opencode"
-version = "0.5.27"
+version = "0.5.31"
 dependencies = [
  "async-trait",
  "dirs",
@@ -1085,7 +1085,7 @@ dependencies = [
 
 [[package]]
 name = "locus-cli"
-version = "0.5.27"
+version = "0.5.31"
 dependencies = [
  "chrono",
  "clap",
@@ -1109,20 +1109,21 @@ dependencies = [
 
 [[package]]
 name = "locus-core"
-version = "0.5.27"
+version = "0.5.31"
 dependencies = [
  "async-trait",
  "dirs",
  "serde",
  "serde_json",
  "serde_yaml",
+ "tempfile",
  "thiserror",
  "tokio",
 ]
 
 [[package]]
 name = "locus-index"
-version = "0.5.27"
+version = "0.5.31"
 dependencies = [
  "locus-core",
  "serde",
@@ -1133,7 +1134,7 @@ dependencies = [
 
 [[package]]
 name = "locus-tools"
-version = "0.5.27"
+version = "0.5.31"
 dependencies = [
  "locus-core",
  "serde",

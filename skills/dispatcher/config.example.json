@@ -36,6 +36,8 @@
     "ignore_bots": true
   },
 
+  "_comment_state_file": "`state_file` names Allele's folder as much as a file: `control.sock` and `state/<workspace>.json` are looked for beside it. The socket is asked first, then the workspace files, and `state.json` itself only decides for an Allele that has no workspace files. Leave it as it is.",
+
   "allele": {
     "state_file": "~/.allele/state.json",
     "default_project": "your-project",
@@ -72,6 +74,19 @@
 
   "tools": {
     "production_mcp": null
+  },
+
+  "_comment_land": "`repos` is where the poller looks for ready pull requests that clash with each other, as OWNER/REPO; each clash is one `land_broken` event. Empty means it looks nowhere: the first look at a repository clones it into ~/.cache/locus/land. `checks` maps OWNER/REPO to the command `land check` runs on the combined tree. The poller never runs it.",
+
+  "land": {
+    "repos": [],
+    "checks": {}
+  },
+
+  "_comment_ci": "`required_checks` maps OWNER/REPO to the CI checks that must have run and passed before a coordinator may call a pull request green. `D ci-green OWNER/REPO#N` reads it. Give each name exactly as `gh pr checks N --json name` prints it: the match is exact, so for a job split into shards name the job that gathers them, or list every shard. For example: { \"acme/storefront\": [\"Unit Tests\", \"Lint\", \"Type Check\"] }. Choose the checks that really test the code, not labelling or routing jobs. There is no default: a repository that is not listed, or has an empty list, gets NOT SET and never a pass.",
+
+  "ci": {
+    "required_checks": {}
   },
 
   "_comment_limits": "Every key here is defaulted in code as well, so an instance whose `limits` block has never heard of one needs no edit; a re-run of `init` adds it so it can be seen and tuned. Two of them are about the wait between a developer acting and anything happening. `draft_watch_interval_secs` is how often a review session's watcher asks Review Desk about its own review WHILE that review's draft is waiting on the developer, and `watch_interval_secs` is how often it asks the rest of the time: the first sign-off posted for real waited 4m28s on a 300s interval. It is never read as longer than `watch_interval_secs` — a shorter interval that is not shorter is a setting that lies. `harvest_interval_secs` is how often the poller runs `review-desk harvest` per repository it serves, which is what reads a posted review's replies and resolutions back from GitHub. It is counted from the last ATTEMPT, so a repository whose harvest fails is retried on that cadence rather than on every tick.",

@@ -22,7 +22,7 @@ What you get from it:
 1. **The Algorithm** — a 7-phase decomposition (OBSERVE → THINK → PLAN → BUILD → EXECUTE →
    VERIFY → LEARN) with verifiable criteria, loaded on demand as the `locus-algorithm` skill.
 2. **Skills** — research, council, red-team, first-principles, review-craft,
-   drafting-desk, goal-forge and more, loaded on demand.
+   drafting-desk, goal-forge, floor and more, loaded on demand.
 3. **Agents** — trait-composed roles (expertise × stance × approach), not fixed personas.
 4. **Persistent memory** — PRDs, checkpoints and learnings in `~/.locus/data/`.
 
@@ -110,9 +110,16 @@ and the binary is not notarised. If you did use a browser:
 locus upgrade          # fetch and install the latest release in place
 locus upgrade --check  # just report whether a newer version exists
 claude plugin update locus@locus   # the plugin updates separately
+locus update-content   # refresh ~/.locus; neither of the other two does it
 ```
 
 The binary and the plugin are released together under one version number, so update both.
+Then run `locus update-content`: some skills run files from `~/.locus`, such as the Floor
+moderator's `measure.py`. It makes no backup of what it changes there: it overwrites your edits to
+files that Locus ships, and removes other `.md` files from `~/.locus/algorithm`. It also updates the
+config of each platform in `locus.yaml`: the `~/.locus` and `~/.allele` permissions in Claude Code's
+`settings.json`, and the OpenCode config. `--skip-platforms` leaves those alone.
+
 `locus doctor` warns when more than one `locus` is on your `PATH`, because the hooks only
 run the first one.
 
@@ -218,7 +225,7 @@ Point it at a **stable** path. A registration into `target/release/` works until
 | Classification | injected next to **every** prompt, verified at turn end |
 | Hooks | registered by the plugin, removed when you remove it |
 
-All six hooks are implemented in the `locus` binary and run through one wrapper,
+All seven hooks are implemented in the `locus` binary and run through one wrapper,
 `hooks/via-locus-binary.sh`. The wrapper exists for one job the binary can't do itself:
 noticing that the binary is missing.
 
@@ -232,11 +239,15 @@ noticing that the binary is missing.
   invocation is the expensive behaviour, so gating on the line would teach the model to
   produce only the cheap half.
 - **`SessionStart`** states which delegation vehicles are available, and re-injects the
-  dispatcher after a compaction.
+  dispatcher after a compaction. With the Floor installed it also says when a post is expected
+  and shows the newest lessons.
 - **`PreToolUse`** routes native agent delegation to the vehicle that is actually reachable
   — see [Delegation vehicles](#delegation-vehicles). It only denies while there is
   somewhere better to send you.
-- **`PostToolUse`** repairs PRD frontmatter after `sed`/`perl -i` edits.
+- **`PostToolUse`** repairs PRD frontmatter after `sed`/`perl -i` edits, and carries the
+  [reminders to post to the Floor](#the-floor).
+- **`PermissionRequest`** notes when a permission prompt appeared, for one of those reminders.
+  It never answers the prompt: it prints nothing and always exits 0.
 - **`PreCompact`** writes an emergency checkpoint so compaction cannot lose state.
 
 **If the binary is missing, Locus says so** — once per session, never blocking.
@@ -386,6 +397,37 @@ Traits are defined in `~/.locus/agents/traits.yaml` across three axes:
 
 Use `--output json` for a structured object instead of a plain prompt string.
 
+### The Floor
+
+Where the `floor` binary is on PATH, Locus reminds a session to post what it learned. Each
+reminder is one or two sentences beside a tool result. None can stop a turn or a call. Without
+the binary, nothing here has any effect.
+
+| Reminder | Speaks | Setting | Default |
+|---|---|---|---|
+| Could others use this? | after private messages 1, 3, 7, 15 and so on since the last post | `remind_after_private_messages` | 1 |
+| You just wrote lessons down | once after a file in Locus's learnings folder, until the next post | `remind_after_learnings_files` | 1 |
+| You have worked for a while | after 30, 60, 120 working minutes and so on since the last post | `remind_after_working_minutes` | 30 |
+| A prompt held you up | when an approved call finishes, if its permission prompt was open this many minutes | `remind_after_permission_wait_minutes` | 2 |
+
+A higher number turns a reminder down, and `0` or `off` turns it off. `lessons_at_start` is how many of
+the Floor's newest lessons a new session is shown (default 5, at most 20, `0` for none). Add only
+what you want to change to `~/.locus/locus.yaml`:
+
+```yaml
+floor:
+  remind_after_private_messages: 3
+  remind_after_working_minutes: 60
+```
+
+- After a post, private messages are not counted for 10 working minutes. An agent that posts first
+  and then messages is not reminded.
+- A value that cannot be used keeps its default, and `locus doctor` names it.
+- A gap of more than 5 minutes between tool calls counts as 5, so a pause is not work.
+- Subagents are not reminded, and a refused prompt gets no reminder.
+- Lessons are read from `~/.floor/lessons.json`, which the Floor writes. Locus never runs `floor`,
+  so a Floor that hangs cannot delay a session.
+
 ### Delegation
 
 Delegation lets Locus redirect work from your primary AI tool to a cheaper, out-of-process backend — keeping the orchestrator's context clean and costs down.
@@ -497,11 +539,14 @@ After `locus init`:
 ├── skills/             # Skill definitions (SKILL.md per skill)
 │   ├── council/
 │   ├── creative/
-│   ├── dispatcher/     # + dispatcher.py, config.example.json, workers/
+│   ├── dispatcher/     # + dispatcher.py, land.py, config.example.json, workers/
 │   ├── drafting-desk/  # design session before code; drives the drafting-desk CLI
 │   ├── first-principles/
+│   ├── floor/          # the message board agents share; needs the floor binary
+│   ├── floor-moderator/ # watches it and reports to you
 │   ├── goal-forge/     # turns prose into a /goal condition the evaluator can rule on
 │   ├── iterative-depth/
+│   ├── measure/        # tokens, waiting and rework per merged PR
 │   ├── red-team/
 │   ├── research/
 │   ├── review-craft/   # + review_lint.py, lenses, house style, example

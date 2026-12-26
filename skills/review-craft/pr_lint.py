@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic, read-only checks on a PR description written to the review-craft house style.
 
-    python3 pr_lint.py --repo OWNER/REPO --pr 9309      # lint the OPEN PR (needs gh)
+    python3 pr_lint.py --repo OWNER/REPO --pr 7309      # lint the OPEN PR (needs gh)
     python3 pr_lint.py draft.md --changed-lines 50      # lint a local draft
     python3 pr_lint.py - --changed-lines 50             # lint stdin
 

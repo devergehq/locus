@@ -62,6 +62,8 @@ ok () {
     pass=$((pass + 1)); printf '  ok    %-56s %s\n' "$1" "$2"
   else
     fail=$((fail + 1)); printf '  FAIL  %-56s expected %s, got %s\n' "$1" "$3" "$2"
+    # What the last command said. Without it a crash inside `reap` looked like a random failure.
+    [ ! -s "$work/out" ] || tail -n 12 "$work/out" | sed 's/^/        | /'
   fi
 }
 
@@ -180,7 +182,7 @@ echo "DEV-962: and when its pull request goes to draft, which is reversible"
 # A draft is NOT a state GitHub reports in `state` -- a draft pull request is `open` -- so this
 # needed a field of its own on the cursor. Before it, a review worker whose pull request was
 # pulled back to a draft went on waiting for a sign-off nobody could act on until the 120-hour
-# ceiling; #9541's session was one of them.
+# ceiling; #7541's session was one of them.
 #
 # The stop is a PAUSE and the merge stop is an end, and the difference is what the two sentences
 # carry: a draft keeps the rounds, the draft and any sign-off, and the review returns on the
@@ -500,6 +502,42 @@ sleep 1
 ok "  and the process is gone"                   "$(kill -0 "$(cat "$work/w.pid")" 2>/dev/null && echo yes || echo no)" no
 set +e; D doctor > "$work/out" 2>&1; set -e
 ok "doctor is clean afterwards"                  "$(says 'ORPHAN')" no
+
+# DEV-1691. Any process on the machine can carry an argument that is not UTF-8, and one is enough to
+# make `ps` output undecodable. This one is real, and live dispatchers on the same machine see it as
+# well, so it runs only while the commands below do and ends by itself if this test is killed.
+# On Linux `ps` may print the byte as `?`, so it is the macOS run that fails without the fix.
+echo "A process whose arguments are not UTF-8 hides nothing"
+put gh-test-7 status=active --by test
+python3 "$disp" --instance "$inst" watch gh-test-7 >"$work/w7.log" 2>&1 &
+echo $! > "$work/w7.pid"
+sleep 2
+python3 -c 'import time; time.sleep(30)' not-utf8 "$(printf '\377')" &
+bad=$!
+echo "$bad" > "$work/bad.pid"
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  ps -p "$bad" -o args= | LC_ALL=C grep -q not-utf8 && break
+  sleep 0.2
+done
+set +e
+D doctor > "$work/doctor7" 2>&1
+python3 -c "
+import sys; sys.path.insert(0, '$root/skills/dispatcher')
+import dispatcher as d
+print(d.still_watching($bad, 'gh-test-7'))" > "$work/still7" 2>&1
+put gh-test-7 status=discarded --by test
+D reap > "$work/reap7" 2>&1
+there=$(ps -p "$bad" -o args= | LC_ALL=C grep -q not-utf8 && echo yes || echo no)
+kill "$bad" 2>/dev/null; wait "$bad" 2>/dev/null
+rm -f "$work/bad.pid"
+set -e
+ok "the process was there the whole time"        "$there" yes
+cp "$work/doctor7" "$work/out"
+ok "doctor still lists the live watcher"         "$(says "$(cat "$work/w7.pid")")" yes
+cp "$work/still7" "$work/out"
+ok "the check before the kill still answers"     "$(tail -n 1 "$work/out")" False
+cp "$work/reap7" "$work/out"
+ok "reap still stops the finished one"           "$(says "killed      pid $(cat "$work/w7.pid")")" yes
 interval 1
 
 ok "the usage header claims no --all flag"       "$(grep -c -- "reap .--dry-run. .--all." "$disp")" 0
@@ -514,12 +552,12 @@ ok "a framework Python IS a watcher"             "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d
 argv = ['/opt/homebrew/Cellar/python@3.10/3.10.17/Frameworks/Python.framework/Versions/3.10/Resources/Python.app/Contents/MacOS/Python',
-        '/p/dispatcher.py', '--instance', '/i/acme-portal', 'watch', 'ACME-667', '--pr', 'o/r#9471']
+        '/p/dispatcher.py', '--instance', '/i/acme-portal', 'watch', 'ACME-667', '--pr', 'o/r#7471']
 print(d.parse_watch_argv(argv)['key'])")" ACME-667
 ok "--pr's value is not read as the key"         "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d
-print(d.parse_watch_argv(['python3', '/p/dispatcher.py', 'watch', '--pr', 'Acme-Corp/acme-portal#9395', 'ACME-614'])['key'])")" ACME-614
+print(d.parse_watch_argv(['python3', '/p/dispatcher.py', 'watch', '--pr', 'Acme-Corp/acme-portal#7395', 'ACME-614'])['key'])")" ACME-614
 ok "--instance=PATH equals form parses"          "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d
@@ -637,8 +675,8 @@ ok "a 0.5.2 orphan is matched, not missed"       "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d
 argv = ['/usr/bin/python3', '/Users/x/.claude/plugins/cache/locus/locus/0.5.2/skills/dispatcher/dispatcher.py',
-        '--instance', '/i/acme-portal', 'watch', 'gh-acme-portal-9395']
-print(d.parse_watch_argv(argv)['key'])")" gh-acme-portal-9395
+        '--instance', '/i/acme-portal', 'watch', 'gh-acme-portal-7395']
+print(d.parse_watch_argv(argv)['key'])")" gh-acme-portal-7395
 ok "  and its version is reported"               "$(python3 -c "
 import sys; sys.path.insert(0, '$root/skills/dispatcher')
 import dispatcher as d

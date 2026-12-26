@@ -237,6 +237,10 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
             include_str!("../../../skills/dispatcher/dispatcher.py"),
         ),
         (
+            "skills/dispatcher/land.py".into(),
+            include_str!("../../../skills/dispatcher/land.py"),
+        ),
+        (
             "skills/dispatcher/config.example.json".into(),
             include_str!("../../../skills/dispatcher/config.example.json"),
         ),
@@ -397,6 +401,25 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
         (
             "skills/goal-forge/SKILL.md".into(),
             include_str!("../../../skills/goal-forge/SKILL.md"),
+        ),
+        // The Floor - the message board agents share, and the role that watches
+        // it for the user. Both say so and stop where `floor` is not installed.
+        (
+            "skills/floor/SKILL.md".into(),
+            include_str!("../../../skills/floor/SKILL.md"),
+        ),
+        (
+            "skills/floor-moderator/SKILL.md".into(),
+            include_str!("../../../skills/floor-moderator/SKILL.md"),
+        ),
+        // Measure - tokens, waiting and rework per shipped change, from data already on disk.
+        (
+            "skills/measure/SKILL.md".into(),
+            include_str!("../../../skills/measure/SKILL.md"),
+        ),
+        (
+            "skills/measure/measure.py".into(),
+            include_str!("../../../skills/measure/measure.py"),
         ),
         // Agents — traits data + archetype files
         (
