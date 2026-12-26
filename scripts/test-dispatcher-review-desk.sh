@@ -2591,7 +2591,8 @@ ok "  and warns off the command that does not exist"   "$(grep -c 'Not .finding 
 ok "  it never tells a worker to run one"              "$(grep -c 'review-desk finding list' "$worker_md")" 0
 ok "  it names the command that reports the id"        "$(grep -c 'review nit-ticket --review <id> --ticket <NEW-ID>' "$worker_md")" 1
 ok "  and the style the ticket is written in"          "$(grep -c 'issue-craft. skill' "$worker_md")" 1
-ok "  with the linter's installed path, not a bare name" "$(grep -c 'python3 ~/.locus/skills/issue-craft/issue_lint.py --key' "$worker_md")" 1
+ok "  with the linter's installed path, not a bare name" "$(grep -c 'python3 $LOCUS_SKILLS/issue-craft/issue_lint.py --key' "$worker_md")" 1
+ok "  and LOCUS_SKILLS defaults to the installed skills" "$(grep -c 'LOCUS_SKILLS=${LOCUS_SKILLS:-${CLAUDE_PLUGIN_ROOT:-$HOME/.locus}/skills}' "$worker_md")" 1
 ok "  one ticket, not one per finding"                 "$(grep -c 'never one per finding' "$worker_md")" 1
 ok "  the team comes from the review's own ticket"     "$(grep -c 'ticket_id. is null, ask the' "$worker_md")" 1
 ok "  and it checks for a filing before filing"        "$(grep -c 'review.nit_ticket_status' "$worker_md")" 1

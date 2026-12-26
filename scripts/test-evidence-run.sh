@@ -449,5 +449,18 @@ python3 "$sk/render.py" page "$ev6" >/dev/null 2>&1 || true
 ok "a close-up gets no blurry thumbnail"           "$(python3 -c "import json;d=json.load(open('$ev6/site/evidence.json'));i=open('$ev6/shot-id').read();print(bool(next(e for e in d['evidence'] if e['id']==i).get('thumb')))")" False
 ok "a home directory becomes ~ in Python"           "$(python3 -c "import sys;sys.path.insert(0,'$sk');import evidence_common as ec;print(ec.strip_home({'t':['at /Users/someone/app/x.php:3 and /home/ci/w']}))")" "{'t': ['at ~/app/x.php:3 and ~/w']}"
 ok "and in the harness, secrets still redacted"    "$(cd "$sk/harness" && node -e "import('./capture.mjs').then(m=>console.log(m.redactText('{\"file\":\"/Users/someone/a.php\",\"password\":\"x\"}')))")" '{"file":"~/a.php","password":"[REDACTED]"}'
+# --- No browser: the run says so once and carries on -------------------------------------------
+nd="$work/nodriver"; mkdir -p "$nd"; cp "$sk/harness/capture.mjs" "$nd/"
+cat > "$nd/t.mjs" <<'EOF'
+import { openRun } from './capture.mjs';
+const run = await openRun({ outDir: 'out', baseURL: 'http://127.0.0.1:9' });
+const api = await run.flow({ id: 'f1-api', title: 'API', mode: 'api' }); await api.finish();
+let caught = 'none';
+try { await run.flow({ id: 'f2-ui', title: 'UI' }); } catch (e) { caught = `${e.name}:${e.noDriver}:${/never globally/.test(e.message)}`; }
+await run.close();
+console.log(caught);
+EOF
+ok "a UI flow with no browser throws NoDriver, saying what to do" "$(cd "$nd" && node t.mjs 2>&1 | tail -1)" "NoDriver:true:true"
+ok "and the API flow before it was still recorded"  "$([ -f "$nd/out/runs/1/fragments/f1-api.json" ] && echo yes || echo no)" yes
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
