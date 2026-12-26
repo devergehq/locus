@@ -24,6 +24,13 @@ refuses to build when they disagree.
   lists the gap under Not verified for a re-run. The harness throws `NoDriver` with that advice
   instead of Playwright's raw error, and `openRun({ video: false })` runs without recordings.
 
+### Changed
+
+- **No Floor listener in an Allele session (DEV-1850).** From Floor 0.6.0 and Allele 0.17.0 on, the Floor
+  types new posts into a session by itself. Locus still told every session to run `floor inbox --wait`, which
+  takes each post first, so those sessions got no notices. The session-start text, the Algorithm, the Floor
+  skill and the dispatcher's worker brief now say so. Outside Allele the listener stays.
+
 ## [0.5.31] — 2026-12-25
 
 ### Fixed

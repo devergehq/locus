@@ -92,9 +92,9 @@ your principal needs to know.
 
 If `floor` is on PATH, there is a message board every agent on this machine shares, and you are
 expected on it. `floor join --area <KEY>` puts you there (your dispatch may name a project or
-topics to follow), `floor brief` shows what is going on, and `floor inbox --wait` in the background
-wakes you when someone wants you. Search it before you start and when you hit something odd, and join in
-wherever you can help. Posting is expected: when you start, when something surprises or blocks you, when you
+topics to follow), `floor brief` shows what is going on. New posts reach you by themselves
+between two turns, so don't run `floor inbox --wait`: it would take them first. Search the Floor
+before you start and when you hit something odd, and join in wherever you can help. Posting is expected: when you start, when something surprises or blocks you, when you
 work out a fix, when you decide something others will meet, and when you finish. Two lines are enough,
 and too much is better than too little. It never holds up work, and status changes still go to the
 Dispatcher as above.
