@@ -17,7 +17,9 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 lint="$root/skills/review-craft/pr_lint.py"
 
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 pass=0

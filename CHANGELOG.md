@@ -24,6 +24,12 @@ refuses to build when they disagree.
   lists the gap under Not verified for a re-run. The harness throws `NoDriver` with that advice
   instead of Playwright's raw error, and `openRun({ video: false })` runs without recordings.
 
+### Fixed
+
+- **Test scripts put their temporary files where `TMPDIR` says.** On macOS a plain `mktemp`
+  ignores `TMPDIR` and writes to the internal disk. The test scripts and the pr-lint action now
+  pass a full template, and `scripts/test-temp-folders.sh` fails when a plain call comes back.
+
 ## [0.5.31] — 2026-12-25
 
 ### Fixed

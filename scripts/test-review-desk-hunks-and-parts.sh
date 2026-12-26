@@ -29,7 +29,9 @@ brief="$root/skills/dispatcher/workers/review.md"
 style="$root/skills/review-craft/house-style.md"
 lint="$root/skills/review-craft/review_lint.py"
 
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 server=
 cleanup () {
   if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; fi

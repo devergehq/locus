@@ -36,7 +36,9 @@ export PATH
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 disp="$root/skills/dispatcher/dispatcher.py"
 
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 # Belt as well as braces. The narrowed PATH above is what keeps `review-desk` out of reach, and
 # nothing here sets `review_desk_id` on a ledger entry so `Watcher.review_desk` returns before it
 # asks anything. But DEV-959 added a block that puts `$work/bin` on the front of PATH for a `gh`

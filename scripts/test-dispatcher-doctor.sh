@@ -48,7 +48,9 @@ disp="$root/skills/dispatcher/dispatcher.py"
 # /private/var, and `instance_path` resolves what it is given. Without this the fixture and the
 # path `doctor` prints are the same directory spelled two ways, and every assertion that names
 # the directory would be comparing them.
-work=$(CDPATH= cd -- "$(mktemp -d)" && pwd -P)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(CDPATH= cd -- "$(mktemp -d "${tmp%/}/locus.XXXXXX")" && pwd -P)
 inst="$work/inst"
 export DISPATCHER_HOME="$work/home"
 # Belt as well as braces: nothing here asks Review Desk anything, and `review_desk_work` is

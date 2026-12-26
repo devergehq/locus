@@ -39,7 +39,9 @@ export PATH
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 disp="$root/skills/dispatcher/dispatcher.py"
 
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 # A temporary database, for the one case the narrowed PATH above does not cover: since DEV-945
 # the poller WRITES a review request into Review Desk as it sees one, and the search pages below

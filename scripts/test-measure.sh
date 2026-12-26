@@ -4,7 +4,9 @@
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 export MEASURE_DB="$work/store/measure.db" MEASURE_TRANSCRIPTS="$work/projects"
 export MEASURE_REVIEW_DESK="$work/rd.db" MEASURE_FLOOR="$work/floor.db" MEASURE_LIVE="$work/live.json"

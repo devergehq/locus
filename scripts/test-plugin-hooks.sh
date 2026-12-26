@@ -15,7 +15,9 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 export CLAUDE_PLUGIN_ROOT="$root"
 
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 export CLAUDE_PLUGIN_DATA="$work/plugindata"
 export CLAUDE_CODE_SESSION_ID="test-session"
