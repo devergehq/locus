@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.32] — 2026-12-27
+
 ### Added
 
 - **A session says what it is for and where it is** (DEV-1915). When its work record changes, a
