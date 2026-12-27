@@ -11,6 +11,16 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- **The skills use the desks' agent tools where a session has them** (DEV-1766). The drafting-desk
+  skill and the review worker each have one table of job, tool and command. A session without the
+  tools, or with an older Millryte that has none for Drafting Desk, uses the commands as before.
+  Posting a review, saving its brief, `inbox --wait`, rules, rulings and links stay commands. No tool
+  signs off, chooses, answers or closes for the user, and the skills say so.
+- **The drafting-desk skill notes an answer given in the conversation** with `drafting-desk point
+  heard`. The question stays open until the user confirms the answer on the desk.
+
 ## [0.5.32] — 2026-12-27
 
 ### Added

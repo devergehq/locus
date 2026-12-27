@@ -321,7 +321,7 @@ Nothing goes to GitHub from you. Ever.
 [Review Desk](https://github.com/devergehq/review-desk) keeps the record of a review — the
 brief, the options, the findings, what became of each one, and the draft — and it is where your
 principal confirms a brief and approves a draft. **Only they can do either**, in the dashboard;
-its command line has no command for it and neither do you.
+it has no command or tool for it, and neither do you.
 
 It is optional, and the `review_desk` block in the instance config says how optional:
 

@@ -164,9 +164,43 @@ dashboard**: **confirming the brief**, **deciding the draft** — approving it o
 back — and **asking for the findings they held back to be filed as one ticket**. The first two
 are the decisions only they may make. The third is not a decision about the draft at all: it is
 work they have handed you, dealt with under "Filing the held-back findings as one ticket".
-Review Desk's command line has no command for a decision, the store refuses any actor but the
+Review Desk has no command and no tool for a decision, the store refuses any actor but the
 developer, and this brief gives you no route to one. Do not look for one: the dashboard's HTTP
 API can approve a draft, and reaching for it would be signing off in your principal's name.
+
+### Tools where you have them, commands otherwise
+
+If your session has Review Desk's agent tools (`review_open` and others, with a prefix such as
+`mcp__millryte__review_open`; they may be deferred, so search for `review_`), use them for the jobs
+below. If not, use the commands. **The tools don't decide whether Review Desk is used: your dispatch
+block does.** They write to your principal's own store, so if the block's `command` is not plain
+`review-desk`, or `REVIEW_DESK_DB` is set, use the commands. The sections below show the commands,
+and what they say about when, why and in what words holds for the tools too.
+
+| Job | Tool | Command |
+|---|---|---|
+| Open the review and link your session and ledger key | `review_open`, with `session` and `ledger` in the one call | `review open`, then `review link` |
+| Read the review, its draft | `review_read` with `parts` | `review show`, `draft show` |
+| Read the problem half for the blind pass | `review_read`, `parts: ["problem"]` and nothing else | `brief problem-statement` |
+| Record your sources | `review_brief` with `sources` alone | `provenance sources` |
+| Record how far a layer is | `review_progress`. Its `step` is the **layer's** number, 1 to 7, not the number of your step | `layer set` |
+| Add findings, carry or re-check them, hold them back | `review_findings`, many in one call | `finding add`, `carry`, `became`, `set` |
+| Write the draft | `review_draft`: `blocks` for `--sections`, `finding` for `finding_seq`, `unfinished` for `--drafting` | `draft put` |
+| Mark a message read and answer it | `review_message`, both in one call | `message read`, `message reply` |
+| Read the rules | `review_read` with `rules_for` | `rules list` |
+
+A tool's own definition says which fields it takes, so the `--help` probes and the drop-one-flag
+retries below are for the commands. A call is recorded whole or not at all, and a refusal says what
+to fix.
+
+**These stay commands, whatever tools you have:**
+
+- **`review-desk post`**, and what records an outward act: `finding link`, `review link
+  --github-review`, `review nit-ticket`.
+- `review link --session`, for a replacement that takes over a review.
+- **`brief put`, both writes.** `review_brief` cannot say that a brief needs no confirmation, so it
+  would ask the developer under `brief_gate: never`, and write 1 would show them half a brief to sign.
+- `evidence put`.
 
 ### Open it, link it, and write the id down
 
@@ -670,7 +704,8 @@ that something was.
 ### Rules, and every finding
 
 `review-desk rules list --repo OWNER/REPO` **before the code review**, and cite the rule on any
-finding you raise under one: `"rule_id": 9` in the finding. Without the citation a rule cannot
+finding you raise under one: `"rule": "R7"` in the finding, as the list shows it. An older Review
+Desk refuses that field and names `rule_id` instead, which takes the number alone. Without the citation a rule cannot
 be said to have been cited, or to have gone stale, and the whole feedback loop runs through that
 one field.
 
