@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.32] — 2026-12-27
+
 ### Added
 
 - **A review hands its evidence run to Review Desk** (DEV-1556). The dispatcher's review worker
