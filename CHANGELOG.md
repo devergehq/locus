@@ -13,6 +13,10 @@ refuses to build when they disagree.
 
 ### Added
 
+- **A session says what it is for and where it is** (DEV-1915). When its work record changes, a
+  hook adds an `agent.status/1` frame to its answer: the phase, criteria met, purpose and next
+  criterion. Allele can show it. A session only ever speaks for a record it wrote itself. The
+  contract is `docs/agent-status-contract.md`, which now lives here.
 - **A review hands its evidence run to Review Desk** (DEV-1556). The dispatcher's review worker
   puts the rendered run into Review Desk (`review-desk evidence put`) and each finding cites its
   items (`finding add --evidence E-12`, and `run F-3` when it restates one of the run's own), so

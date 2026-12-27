@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use locus_core::LocusError;
 
+use crate::commands::agent_status;
 use crate::output;
 
 /// Which hook event is being fired.
@@ -166,17 +167,19 @@ fn handle_session_start(event: &serde_json::Value, data_dir: &Path) -> Result<()
         record_floor_reminders_live(data_dir);
         crate::commands::floor_reminder::prune(data_dir);
     }
+    agent_status::prune(data_dir, std::time::SystemTime::now());
     let lessons = || {
         let file = dirs::home_dir()?.join(".floor").join("lessons.json");
         locus_core::floor::newest_lessons(&file, floor_config().lessons_at_start as usize)
     };
-    match session_start_output(
+    let said = session_start_output(
         event,
         data_dir,
         &locus_core::vehicles::VehicleAvailability::probe,
         &path,
         &lessons,
-    ) {
+    );
+    match agent_status::with(said, agent_status::again(event, data_dir)) {
         Some(out) => write_stdout_json(&out),
         None => Ok(()),
     }
@@ -804,15 +807,19 @@ fn handle_post_tool_use(event: &serde_json::Value, data_dir: &Path) -> Result<()
         crate::commands::floor_reminder::now(),
     );
     let context: Vec<String> = mirrored.into_iter().chain(reminder).collect();
-    if context.is_empty() {
-        return Ok(());
+    let said = (!context.is_empty()).then(|| {
+        serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": "PostToolUse",
+                "additionalContext": context.join("\n\n")
+            }
+        })
+    });
+    let frame = agent_status::after_tool(event, data_dir, std::time::SystemTime::now());
+    match agent_status::with(said, frame) {
+        Some(out) => write_stdout_json(&out),
+        None => Ok(()),
     }
-    write_stdout_json(&serde_json::json!({
-        "hookSpecificOutput": {
-            "hookEventName": "PostToolUse",
-            "additionalContext": context.join("\n\n")
-        }
-    }))
 }
 
 /// Keep Locus's own files in step with what a tool just changed. Returns what
@@ -917,7 +924,10 @@ fn handle_stop(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusEr
         // 2.1.270); DEV-580 established this as the mechanism.
         std::process::exit(2);
     }
-    Ok(())
+    match agent_status::with(None, agent_status::if_changed(event, data_dir)) {
+        Some(out) => write_stdout_json(&out),
+        None => Ok(()),
+    }
 }
 
 fn warn_on_unwritten_learnings(data_dir: &Path) {
@@ -1340,16 +1350,7 @@ pub(crate) fn sync_prd_to_work_json(
         })
         .to_string();
 
-    let total = body
-        .lines()
-        .filter(|l| {
-            l.trim_start().starts_with("- [ ] ISC-") || l.trim_start().starts_with("- [x] ISC-")
-        })
-        .count();
-    let done = body
-        .lines()
-        .filter(|l| l.trim_start().starts_with("- [x] ISC-"))
-        .count();
+    let (done, total) = count_criteria(body);
 
     let state_dir = data_dir.join("memory").join("state");
     std::fs::create_dir_all(&state_dir).map_err(|e| LocusError::Filesystem {
@@ -1417,7 +1418,17 @@ pub(crate) fn sync_prd_to_work_json(
     Ok(())
 }
 
-fn split_frontmatter(content: &str) -> (&str, &str) {
+/// How many of a record's criteria are met, and how many there are.
+pub(crate) fn count_criteria(body: &str) -> (usize, usize) {
+    let having = |mark: &str| {
+        let lines = body.lines().map(str::trim_start);
+        lines.filter(|l| l.starts_with(mark)).count()
+    };
+    let done = having("- [x] ISC-");
+    (done, done + having("- [ ] ISC-"))
+}
+
+pub(crate) fn split_frontmatter(content: &str) -> (&str, &str) {
     let bytes = content.as_bytes();
     if !content.starts_with("---") {
         return ("", content);
