@@ -76,8 +76,10 @@ printf ' %q' "${args[@]}"
 printf '\n\n'
 
 # --- run -----------------------------------------------------------------------------------
-out="$(mktemp)"
-err="$(mktemp)"
+# A full template: plain `mktemp` ignores TMPDIR on macOS.
+tmp="${TMPDIR:-/tmp}"
+out="$(mktemp "${tmp%/}/pr-lint.XXXXXX")"
+err="$(mktemp "${tmp%/}/pr-lint.XXXXXX")"
 trap 'rm -f "$out" "$err"' EXIT
 
 # NOT piped. `python3 ... | tee -a "$GITHUB_STEP_SUMMARY"` takes tee's exit code, which is

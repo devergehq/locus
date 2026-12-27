@@ -31,6 +31,12 @@ refuses to build when they disagree.
   takes each post first, so those sessions got no notices. The session-start text, the Algorithm, the Floor
   skill and the dispatcher's worker brief now say so. Outside Allele the listener stays.
 
+### Fixed
+
+- **Test scripts put their temporary files where `TMPDIR` says.** On macOS a plain `mktemp`
+  ignores `TMPDIR` and writes to the internal disk. The test scripts and the pr-lint action now
+  pass a full template, and `scripts/test-temp-folders.sh` fails when a plain call comes back.
+
 ## [0.5.31] — 2026-12-25
 
 ### Fixed

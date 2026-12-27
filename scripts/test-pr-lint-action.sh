@@ -18,7 +18,9 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 sut="$root/.github/actions/pr-lint/lint.sh"
 
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 pass=0

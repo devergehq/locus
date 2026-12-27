@@ -30,7 +30,9 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 disp="$root/skills/dispatcher/dispatcher.py"
 
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 inst="$work/inst"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"

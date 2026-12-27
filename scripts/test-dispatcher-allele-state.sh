@@ -7,7 +7,9 @@
 # reads or writes the developer's own ~/.allele.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-work=$(mktemp -d)
+# A full template: plain `mktemp -d` ignores TMPDIR on macOS.
+tmp=${TMPDIR:-/tmp}
+work=$(mktemp -d "${tmp%/}/locus.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 DISP_WORK="$work" DISP_SKILL="$root/skills/dispatcher" PYTHONDONTWRITEBYTECODE=1 \
   DISPATCHER_HOME="$work/home" python3 - <<'PY'
