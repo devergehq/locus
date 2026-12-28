@@ -7,6 +7,7 @@ pub mod health;
 pub mod hook;
 pub mod init;
 pub mod platform;
+pub mod reply;
 pub mod skill;
 pub mod status;
 pub mod stop_verifier;

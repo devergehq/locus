@@ -15,3 +15,11 @@ them.
 
 The classification line is checked when the turn ends. Put `locus: skip`
 anywhere in your prompt to switch the check off for that turn.
+
+End a reply that asks the user anything with one block:
+
+**Needs you**
+- Q1: May I merge it? (yes / no)
+
+List all still open: one you leave out is closed. If none:
+`**Needs you:** nothing`. No news for the user: open with `**Nothing new.**`
