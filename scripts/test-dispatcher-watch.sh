@@ -78,6 +78,9 @@ says () { grep -q -- "$1" "$work/out" && echo yes || echo no; }
 watch () { set +e; D watch "$@" >"$work/out" 2>"$work/err"; c=$?; set -e; echo "$c"; }
 # run <args...> -> run a watcher for its output only, discarding the exit code
 run () { watch "$@" >/dev/null; }
+# wait_for <command...> -> until it succeeds, up to 30 seconds: a busy machine is slower, not wrong
+wait_for () { tries=0; until "$@" 2>/dev/null; do [ "$tries" -lt 300 ] || return 0; tries=$((tries + 1)); sleep 0.1; done; }
+gone () { ! kill -0 "$1" 2>/dev/null; }
 # interval <secs> -> rewrite the throwaway config's watch_interval_secs
 interval () { python3 -c "
 import json, pathlib, sys
@@ -485,7 +488,7 @@ interval 60
 put gh-test-3 status=active --by test
 python3 "$disp" --instance "$inst" watch gh-test-3 >"$work/w.log" 2>&1 &
 echo $! > "$work/w.pid"
-sleep 2
+wait_for [ -s "$inst/runtime/watch/gh-test-3.json" ]   # written by its first pass, just before it sleeps
 set +e; D doctor > "$work/out" 2>&1; set -e
 ok "doctor lists the live watcher's pid"         "$(says "$(cat "$work/w.pid")")" yes
 ok "  with its key"                              "$(says gh-test-3)" yes
@@ -500,7 +503,7 @@ ok "reap --dry-run would kill it"                "$(says "would kill  pid $(cat 
 ok "  and it is still alive"                     "$(kill -0 "$(cat "$work/w.pid")" 2>/dev/null && echo yes || echo no)" yes
 set +e; D reap > "$work/out" 2>&1; set -e
 ok "reap reports the kill with its pid"          "$(says "killed      pid $(cat "$work/w.pid")")" yes
-sleep 1
+wait_for gone "$(cat "$work/w.pid")"
 ok "  and the process is gone"                   "$(kill -0 "$(cat "$work/w.pid")" 2>/dev/null && echo yes || echo no)" no
 set +e; D doctor > "$work/out" 2>&1; set -e
 ok "doctor is clean afterwards"                  "$(says 'ORPHAN')" no
@@ -513,14 +516,12 @@ echo "A process whose arguments are not UTF-8 hides nothing"
 put gh-test-7 status=active --by test
 python3 "$disp" --instance "$inst" watch gh-test-7 >"$work/w7.log" 2>&1 &
 echo $! > "$work/w7.pid"
-sleep 2
-python3 -c 'import time; time.sleep(30)' not-utf8 "$(printf '\377')" &
+wait_for [ -s "$inst/runtime/watch/gh-test-7.json" ]
+python3 -c 'import time; time.sleep(120)' not-utf8 "$(printf '\377')" &
 bad=$!
 echo "$bad" > "$work/bad.pid"
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  ps -p "$bad" -o args= | LC_ALL=C grep -q not-utf8 && break
-  sleep 0.2
-done
+shown () { ps -p "$bad" -o args= | LC_ALL=C grep -q not-utf8; }
+wait_for shown
 set +e
 D doctor > "$work/doctor7" 2>&1
 python3 -c "
