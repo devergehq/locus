@@ -32,7 +32,7 @@
 ///
 /// `include_str!` still needs a literal path, so `bundled.rs` carries the only
 /// remaining copy — pinned by a test that fails if the two disagree.
-pub const ALGORITHM_FILE: &str = "v2.0.md";
+pub const ALGORITHM_FILE: &str = "v2.1.md";
 
 pub mod adapter;
 pub mod agents;

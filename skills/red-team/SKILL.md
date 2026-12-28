@@ -33,7 +33,7 @@ Adversarial analysis that spawns multiple attack agents to find fatal flaws in i
 This skill does not restate the dispatch rules. Restated rules drift — this file used to
 tell the orchestrator to fire 8-12 `allele_sessions_create` calls in one assistant message,
 which is precisely what the canonical rule forbids. The canonical text is the **Dispatch**
-section of `algorithm/v2.0.md`, shipped as the `locus-algorithm` skill. Read it there.
+section of `algorithm/v2.1.md`, shipped as the `locus-algorithm` skill. Read it there.
 
 Two of its rules bind every dispatch in this skill and its workflows:
 

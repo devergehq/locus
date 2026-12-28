@@ -420,7 +420,7 @@ When a sheet is worth drawing, **dispatch an agent for it** so the conversation 
 going while it draws. One agent per sheet.
 
 **Dispatch follows the Algorithm, not this file.** The rules are in the **Dispatch** section
-of `algorithm/v2.0.md`, shipped as the `locus-algorithm` skill; read them there rather than
+of `algorithm/v2.1.md`, shipped as the `locus-algorithm` skill; read them there rather than
 from a copy here, because a restated rule drifts (see the note at the top of `red-team`).
 In the order they apply to a sheet agent:
 

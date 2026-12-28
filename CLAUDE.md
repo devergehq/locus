@@ -33,7 +33,7 @@ After editing, the user runs `locus platform add claude-code` (or `opencode`) to
 - `hooks/` — exactly two files: `hooks.json` and one wrapper. All seven hooks are
   implemented in the binary (`locus hook <event>`); the wrapper exists only to
   detect that the binary is missing, which the binary cannot do for itself
-- `skills/locus-algorithm/SKILL.md` — **generated** from `algorithm/v2.0.md` by
+- `skills/locus-algorithm/SKILL.md` — **generated** from `algorithm/v2.1.md` by
   `scripts/gen-algorithm-skill.sh`; edit the spec, not the skill
 - `crates/locus-cli/src/commands/dispatcher.txt` — the per-turn dispatcher payload,
   `include_str!`'d into the binary. Editable prose, budgeted under 1 KB by a test

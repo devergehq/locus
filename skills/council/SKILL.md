@@ -32,7 +32,7 @@ Multi-agent debate system where specialised agents discuss topics in structured 
 ## Dispatch discipline
 
 This skill does not restate the dispatch rules — restated rules drift. The canonical text is
-the **Dispatch** section of `algorithm/v2.0.md`, shipped as the `locus-algorithm` skill. Two
+the **Dispatch** section of `algorithm/v2.1.md`, shipped as the `locus-algorithm` skill. Two
 of its rules bind every dispatch here:
 
 - **One `allele_sessions_create` at a time**, with its result read before the next is

@@ -11,7 +11,7 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
         // Algorithm
         (
             format!("algorithm/{}", locus_core::ALGORITHM_FILE),
-            include_str!("../../../algorithm/v2.0.md"),
+            include_str!("../../../algorithm/v2.1.md"),
         ),
         // Skills — top-level SKILL.md files
         (
@@ -202,7 +202,7 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
             "skills/security/SKILL.md".into(),
             include_str!("../../../skills/security/SKILL.md"),
         ),
-        // Generated from algorithm/v2.0.md by scripts/gen-algorithm-skill.sh.
+        // Generated from algorithm/v2.1.md by scripts/gen-algorithm-skill.sh.
         // Bundled as well as shipped in the plugin so the binary install path
         // and the plugin install path carry the same Algorithm.
         (
@@ -684,7 +684,7 @@ mod drift_tests {
         );
     }
 
-    /// The Algorithm now ships down two paths — `algorithm/v2.0.md` for the
+    /// The Algorithm now ships down two paths — `algorithm/v2.1.md` for the
     /// binary install, and `skills/locus-algorithm/SKILL.md` for the plugin.
     /// Two copies is one copy too many, so the skill is generated from the
     /// spec and this test is what makes the generation non-optional: edit the
