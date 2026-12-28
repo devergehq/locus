@@ -103,6 +103,7 @@ case "$*" in *acme/gone*) echo "no such repository" >&2; exit 1;; esac
 cat "$(dirname "$0")/../prs.json"
 EOF
 chmod +x "$work/bin/gh"
+"$work/bin/gh" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 
 run collect
 ok "collect succeeds with a cut-off last line" "$code" 0

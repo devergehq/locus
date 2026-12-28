@@ -311,6 +311,7 @@ case "$*" in
 esac
 GHSTANDIN
 chmod +x "$work/bin/gh"
+"$work/bin/gh" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 export WATCHWORK="$work"
 GHPATH="$work/bin:$PATH"
 
