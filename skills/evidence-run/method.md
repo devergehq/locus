@@ -202,6 +202,21 @@ Publish `site/` with the artifacts server's `publish_files`, using the files and
 headline and the open findings. When `publish.json` names an `artifact_url`, republish there
 with its `mode` (`replace`), so files an earlier version had and this one does not are removed.
 
+### When the readers can't open the page
+
+The artifact is private, and some repositories belong to people who work somewhere else. How
+their evidence is shared is the user's decision, kept on this machine and never in this skill:
+
+```bash
+ls ~/.locus/data/evidence/_share/<owner>-<repo>.md ~/.locus/data/evidence/_share/<owner>.md
+```
+
+Names are in lower case, and the first one that exists applies. **Follow that guide for where the
+evidence goes, what the review links, and what must wait for the user's approval.** With no guide,
+nothing changes: the page stays private. Never write a guide, or use another owner's, without
+being asked. If a tool the guide needs is missing, say so and leave the link out: don't install
+anything, and don't retry.
+
 **One page per evidence directory, one evidence directory per change.** Evidence ids are only
 stable inside one directory, so:
 

@@ -11,6 +11,14 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **A repository's owner can have a sharing guide for evidence.** An evidence page is private, and
+  some repositories belong to people who can't open it or take no images. The user writes how
+  evidence is shared there in `~/.locus/data/evidence/_share/<owner>-<repo>.md` or `<owner>.md`,
+  and `evidence-run`, the review worker and `review-craft` follow it. With no guide, nothing
+  changes. The skills name no owner and carry no guide.
+
 ### Changed
 
 - **The skills use the desks' agent tools where a session has them** (DEV-1766). The drafting-desk
