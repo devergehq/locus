@@ -12,6 +12,10 @@ export MEASURE_DB="$work/store/measure.db" MEASURE_TRANSCRIPTS="$work/projects"
 export MEASURE_REVIEW_DESK="$work/rd.db" MEASURE_FLOOR="$work/floor.db" MEASURE_LIVE="$work/live.json"
 mkdir -p "$work/bin" "$work/projects"
 PATH="$work/bin:$PATH"; export PATH
+# The weekly report counts from Monday midnight, local time. In a zone where it is around noon now, that
+# midnight is always hours away, so the made-up hours before "now" fall in one week.
+hour=$(date -u +%H)
+export TZ="NOON$((${hour#0} - 12))"
 
 pass=0
 fail=0
@@ -34,10 +38,7 @@ ok "  and creates no store" "$([ -e "$MEASURE_DB" ] && echo yes || echo no)" no
 python3 - "$work" <<'EOF'
 import datetime as dt, json, os, sqlite3, sys, time
 work = sys.argv[1]
-# Two hours past Monday midnight at the earliest, so that every message falls in this week.
-now = dt.datetime.now().replace(microsecond=0)
-monday = now.replace(hour=2, minute=0, second=0) - dt.timedelta(days=now.weekday())
-now = max(now, monday).astimezone(dt.timezone.utc)
+now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 def iso(minutes): return (now - dt.timedelta(minutes=minutes)).isoformat().replace("+00:00", ".123Z")
 def said(i, mins, out, *blocks, model="m1"):
     return {"type": "assistant", "timestamp": iso(mins), "cwd": "/x/.allele/sessions/shop/aaaa",
