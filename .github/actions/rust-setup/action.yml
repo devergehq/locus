@@ -28,6 +28,14 @@ runs:
       run: |
         rustup show active-toolchain || rustup toolchain install
         for c in $COMPONENTS; do rustup component add "$c"; done
+        # The runner image brings a `stable` of its own, and the cache key covers every installed
+        # toolchain. Without this, an image update would change the key and the cache on master
+        # would stop matching, with nothing said.
+        pinned=$(rustup show active-toolchain | cut -d' ' -f1)
+        for t in $(rustup toolchain list | cut -d' ' -f1); do
+          [ "$t" = "$pinned" ] || rustup toolchain uninstall "$t"
+        done
+        rustup toolchain list
         # File names and lines in a backtrace, and none of what only a debugger reads. It makes
         # the build faster and the cache smaller.
         echo "CARGO_PROFILE_DEV_DEBUG=line-tables-only" >> "$GITHUB_ENV"
