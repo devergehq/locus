@@ -16,6 +16,25 @@ they name (COMMENT / REQUEST_CHANGES / APPROVE) through `review-desk post` — n
 **Posting exactly once** is how. It is their review. No agent
 signature unless they ask for one.
 
+## When your principal is the author
+
+Your dispatch block says **Self-review** when your principal wrote this pull request. The steps
+are the same, and nothing is posted before they approve it. Four things differ:
+
+- **The review is a COMMENT.** GitHub refuses `APPROVE` and `REQUEST_CHANGES` on your own pull
+  request. Say so when you hand over the draft, so that they approve it as a comment. If
+  `draft show` reads `approved` with another event, do not post: ask them to send it back and
+  approve it as a comment.
+- **You never change the code.** You push nothing to the branch and open no fix. A finding that
+  needs code goes to the session that wrote the branch, if the Dispatcher can name it, and
+  otherwise to your principal.
+- **Compare with this pull request's own base branch**, `<base ref>` in step 1. In a stack that is
+  the pull request below it, and not the default branch. Read the base as it is, and raise a
+  problem that belongs to it on the pull request that made it.
+- **Once your review is posted, a push asks for nothing.** Open no round for it. Your principal
+  asks for the next review by marking the pull request as a draft and then ready again, and the
+  Dispatcher starts it.
+
 ## The hashes in this file are where a claim was measured
 
 **They name review-desk master, and master is cited here because branch hashes kept dying.** A
@@ -44,7 +63,9 @@ understanding written after the diff argues for the diff.**
 are written to, the blind pass's brief, and a worked example. Read it before you start step 2.
 
 1. **Set up, and read the ticket.** `gh pr checkout <n>` in your workspace. Note the head sha and
-   the base commit — `git merge-base origin/<base ref> HEAD`. Read the PR description and the
+   the base commit — `git merge-base origin/<base ref> HEAD`, where `<base ref>` is what
+   `gh pr view <n> --json baseRefName` says and `git fetch origin <base ref>` has just updated.
+   It is not always the default branch. Read the PR description and the
    linked Linear ticket (the id is in the title or branch; Linear MCP, the workspace in your
    dispatch block). **Not the diff yet.**
 2. **Understand.** From the ticket, the description and the code **as it was at the base commit**,
@@ -1575,7 +1596,8 @@ GitHub carries on.
 
 ## After that
 
-- `pr_pushed`: review the delta since the head you reviewed, update the draft, and say what
+- `pr_pushed`: on a self-review you have already posted, do nothing. Otherwise review the delta
+  since the head you reviewed, update the draft, and say what
   moved. **This is the same round until you have posted** (DEV-962): `review open` on the new
   head MOVES your round, so revise the findings and draft blocks the delta reaches and leave the
   rest alone. Do not open a round, do not start the review again, and do not write a second

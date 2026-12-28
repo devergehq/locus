@@ -33,8 +33,11 @@
     "login": "your-github-login",
     "review_query": "is:pr is:open archived:false user-review-requested:@me",
     "skip_drafts": true,
+    "self_review_repos": [],
     "ignore_bots": true
   },
+
+  "_comment_self_review_repos": "Repositories, as OWNER/REPO, where a pull request that `github.login` wrote gets a review when it is marked ready for review, as if one had been requested. Empty or absent is off: nothing is searched and nothing changes. Pull requests that are already ready when a repository is added here are asked about, never started. `doctor` checks that each repository can be read.",
 
   "_comment_state_file": "`state_file` names Allele's folder as much as a file: `control.sock` and `state/<workspace>.json` are looked for beside it. The socket is asked first, then the workspace files, and `state.json` itself only decides for an Allele that has no workspace files. Leave it as it is.",
 
