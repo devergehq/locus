@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.34] — 2026-12-28
+
 ### Added
 
 - **What an agent needs from you has one form, and Locus checks it** (DEV-2050). A reply that
