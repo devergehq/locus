@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.35] — 2026-12-28
+
 ### Added
 
 - **Algorithm v2.1: one session, one goal** (DEV-2101). The Algorithm checks whether a new request
