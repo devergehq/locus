@@ -692,6 +692,67 @@ def skip_drafts(cfg: dict) -> bool:
     return bool((cfg.get("github") or {}).get("skip_drafts"))
 
 
+REPO_SLUG = re.compile(r"[A-Za-z0-9_-]+/[A-Za-z0-9._-]+")
+
+
+def self_review_settings(cfg: dict) -> tuple[str, list[str], list[str]]:
+    """`(login, repositories, problems)` for `github.self_review_repos` (DEV-2106).
+
+    The one reader of the setting. An absent or empty one is no repositories and no problems,
+    which is every instance that never asked for this. Anything unusable is a problem that
+    `doctor` crosses and the poller says, never a wider search: an empty login would drop the
+    `author:` filter, and a slug is written into the search query as it stands.
+    """
+    g = cfg.get("github") or {}
+    raw = g.get("self_review_repos")
+    if raw is None or raw == []:
+        return "", [], []
+    if not isinstance(raw, list):
+        return "", [], [f"github.self_review_repos is {raw!r}, which is not a list of OWNER/REPO"]
+    login = str(g.get("login") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", login) or login == "your-github-login":
+        return "", [], ["github.login is not set, so self_review_repos has no author to look for"]
+    repos, problems = [], []
+    for slug in raw:
+        if isinstance(slug, str) and REPO_SLUG.fullmatch(slug.strip()):
+            repos.append(slug.strip())
+        else:
+            problems.append(f"github.self_review_repos has {slug!r}, which is not OWNER/REPO")
+    return login, repos, problems
+
+
+def is_self_review(cfg: dict, repo: str, author: str | None) -> bool:
+    """Did the principal write this pull request, in a repository they listed?"""
+    login, repos, _ = self_review_settings(cfg)
+    return bool(login) and str(author or "").lower() == login.lower() \
+        and str(repo or "").lower() in {r.lower() for r in repos}
+
+
+def self_standing(row: dict) -> dict | None:
+    """When the principal's own pull request was marked ready, and their reviews of it since.
+
+    `ready` is the newest ready-for-review event, else the creation date: a pull request opened
+    ready has no event. `since` holds the ids of the reviews with a body submitted at or after it,
+    oldest first, and `before` those from earlier. A reply in a thread is also a review to GitHub,
+    with no body, so it is not counted. None when the answer cannot be read, which is neither
+    "ready" nor "reviewed".
+    """
+    try:
+        events = [e["createdAt"] for e in row["timelineItems"]["nodes"] if e]
+        ready = int(max(parse_iso(at) for at in events or [row["createdAt"]]))
+        posted = [r for r in row["reviews"]["nodes"]
+                  if r and r.get("submittedAt") and (r.get("body") or "").strip()]
+        posted.sort(key=lambda r: parse_iso(r["submittedAt"]))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    return {"ready": ready,
+            "since": [str(r.get("databaseId")) for r in posted
+                      if parse_iso(r["submittedAt"]) >= ready],
+            "before": [str(r.get("databaseId")) for r in posted
+                       if parse_iso(r["submittedAt"]) < ready],
+            "state": str(posted[-1].get("state") or "").lower() if posted else ""}
+
+
 def review_cfg(cfg: dict) -> dict:
     """The `review` block with every key defaulted. `None` is treated as absent, as elsewhere."""
     block = dict(REVIEW_DEFAULTS)
@@ -1167,6 +1228,12 @@ def review_of(payload) -> dict | None:
     return review if isinstance(review, dict) else None
 
 
+def find_rounds(rd: dict, repo: str, number: int) -> tuple[str, object, str]:
+    """`review find`: every round of a pull request, newest first. A read."""
+    return review_desk_run(rd, "review", "find", "--repo", canonical_repo(repo),
+                           "--pr", str(number), "--json")
+
+
 def review_desk_work(rd: dict, *narrow: str) -> tuple[str, list, str]:
     """`work list`, which is the found test and the answer in the same call.
 
@@ -1423,6 +1490,36 @@ query($q: String!) {
   }
 }""" % REVIEW_PAGE
 
+# The principal's own pull requests (DEV-2106). GitHub never lists an author as a reviewer, so what
+# a review request says by itself is read here instead: when it was marked ready, and whether the
+# principal has posted a review since. Shared by the search and by the live read of one pull
+# request, so the two cannot disagree about what "still waiting for its self-review" means.
+SELF_STANDING = """state isDraft createdAt
+      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) {
+        nodes { ... on ReadyForReviewEvent { createdAt } }
+      }
+      reviews(last: 100, author: $login) { nodes { databaseId state submittedAt body } }"""
+
+SELF_REVIEWS_Q = """
+query($q: String!, $login: String!) {
+  search(query: $q, type: ISSUE, first: %d) {
+    issueCount
+    nodes { ... on PullRequest {
+      number title url headRefOid author { login } repository { nameWithOwner }
+      %s
+    } }
+  }
+}""" % (REVIEW_PAGE, SELF_STANDING)
+
+SELF_ONE_Q = """
+query($owner: String!, $name: String!, $number: Int!, $login: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      %s
+    }
+  }
+}""" % SELF_STANDING
+
 # One pull request's review-requested events, for the question `prs_present` cannot answer: WHEN
 # GitHub asked. Two readers, and the second is the reason it exists at all:
 #
@@ -1553,6 +1650,13 @@ CANNOT_READ_PR = "no longer requested (could not read PR)"
 CANNOT_TELL = "no longer requested (could not tell whether it still is)"
 STILL_REQUESTED = "still requested (not on the search page)"
 UNSETTLED_WHY = (CANNOT_READ_PR, CANNOT_TELL)
+
+# The two answers only a self-review can give (DEV-2106). SELF_READY keeps the row: the search
+# missed it. SELF_OFF ends it, because the principal took the repository off the list. SELF_OFF is
+# not in WITHDRAWN_WHY on purpose: that would record a withdrawal, and switching the setting on
+# again would then start finished reviews by itself.
+SELF_READY = "still ready for its self-review (not on the search page)"
+SELF_OFF = "self-reviews were switched off for this repository"
 
 
 def still_requested(info: dict, login: str) -> bool | None:
@@ -1967,6 +2071,8 @@ class Poller:
         self.date_stopped = False
         self.request_dates = {}
         self.date_failed = False
+        self.self_rows = {}
+        self.posted_stopped = False
         # `review_requests` runs BEFORE `review_desk`, and since DEV-945 that order carries
         # behaviour rather than habit. The GitHub pass records each request it sees in Review
         # Desk, which puts it on `work list` as `review_requested` — so the Review Desk pass has
@@ -2067,16 +2173,20 @@ class Poller:
             if mark.split("|")[0] not in seen:
                 del self.state["emitted"][mark]
 
-    def review_requests(self, cfg: dict, ledger: dict, backlog: bool) -> None:
-        g = cfg["github"]
-        data = gh("api", "graphql", "-f", f"query={REVIEWS_Q}", "-f", f"q={g['review_query']}")
+    def search_page(self, source: str, *query: str) -> tuple[list, int | None, bool]:
+        """One page of a GitHub search: `(rows, matched, trusted)`.
+
+        `trusted` is whether a row missing from this page may be read as gone. Each search is
+        judged on its own, under its own name in `sources`.
+        """
+        data = gh("api", "graphql", *query)
         search = data["data"]["search"]
         nodes = search["nodes"]
         # The RAW node count, not `len(present)`. A page of nothing but drafts is a real "nothing
         # is requested" once `skip_drafts` has filtered it, and judging trust on the filtered
         # count would report that as a failing search.
         matched = search.get("issueCount")
-        trusted = self.trust_empty("github", len(nodes), matched)
+        trusted = self.trust_empty(source, len(nodes), matched)
         if trusted and matched and len(nodes) >= REVIEW_PAGE and matched > len(nodes):
             # TRUNCATION, which is a third shape and not a variant of emptiness. `first: 50` means
             # the surplus is simply absent from `nodes`, and GitHub's search order is not stable
@@ -2096,16 +2206,148 @@ class Poller:
             #
             # `TRIGGERS_Q` carries the same `first: 50` and Linear reports no count at all, so on
             # that source this is undetectable as well as unguarded.
-            if self.due("github|truncated", 900):
-                emit("source_empty", source="github", matched=matched, returned=len(nodes),
+            if self.due(f"{source}|truncated", 900):
+                emit("source_empty", source=source, matched=matched, returned=len(nodes),
                      believed=False,
-                     reason=f"github matched {matched} and returned {len(nodes)} — page one of "
+                     reason=f"{source} matched {matched} and returned {len(nodes)} — page one of "
                             f"first: 50 only, so the cleared sweep is skipped")
             trusted = False
-        every = cfg["limits"]["reemit_after_secs"]
-        previous = self.state["prs_present"]
+        return nodes, matched, trusted
+
+    def self_page(self, cfg: dict, rd: dict, recording: bool, repos: list[str],
+                  login: str) -> tuple[list, set, bool]:
+        """The principal's own ready pull requests: `(rows, unsettled keys, trusted)`. (DEV-2106)
+
+        The rows are the ones still waiting for their self-review. An unsettled key is one that
+        could not be judged on this tick: it starts nothing, and it clears nothing either.
+        """
+        since = self.state.setdefault("self_review_since", {})
+        listed = {r.lower() for r in repos}
+        for gone in set(since) - listed:
+            del since[gone]
+        for repo in listed:
+            since.setdefault(repo, time.time())
+        query = " ".join(["is:pr is:open archived:false draft:false", f"author:{login}",
+                          *(f"repo:{r}" for r in repos)])
+        try:
+            nodes, _, trusted = self.search_page("github_self", "-f", f"query={SELF_REVIEWS_Q}",
+                                                 "-f", f"q={query}", "-f", f"login={login}")
+        except Exception as exc:
+            self.error("self_reviews", exc)
+            return [], set(), False
+        rows, unsettled = [], set()
+        for pr in nodes:
+            # The search index lags, so the row's own fields decide, not the query's words.
+            if not pr or pr.get("isDraft") or search_says_closed(pr):
+                continue
+            repo = pr["repository"]["nameWithOwner"]
+            if not is_self_review(cfg, repo, (pr.get("author") or {}).get("login")):
+                continue
+            key, standing = pr_key(repo, pr["number"]), self_standing(pr)
+            answered = None if standing is None \
+                else self.self_answered(rd, recording, repo, pr["number"], standing)
+            if standing is None:
+                self.error("self_reviews", RuntimeError(
+                    f"{repo}#{pr['number']}: GitHub's answer has no readable ready date"))
+            if answered is None:
+                unsettled.add(key)
+            elif not answered:
+                self.self_rows[key] = standing
+                # What `requested_at` answers for a review request, already in hand here.
+                self.request_dates[(repo, pr["number"])] = standing["ready"]
+                rows.append(pr)
+        return rows, unsettled, trusted
+
+    def self_answered(self, rd: dict, recording: bool, repo: str, number: int,
+                      standing: dict) -> bool | None:
+        """Has this self-review been posted since the pull request was marked ready?
+
+        GitHub drops a review request when the review is posted. Nothing drops a self-review, so
+        without this every later push would open a round and start a session.
+
+        **Review Desk's record decides**, because the principal can also write a review of their
+        own pull request by hand, and that does not end a round still in progress. It is asked
+        only when GitHub shows such a review, so an open self-review costs no call. GitHub's word
+        alone decides where Review Desk is off, absent or too old to say. None when Review Desk
+        is there and failing: the row then stays as it was.
+        """
+        if not standing["since"]:
+            return False
+        if not recording:
+            return True
+        if self.posted_stopped:
+            return None
+        state, payload, detail = find_rounds(rd, repo, number)
+        if state == "broken":
+            self.posted_stopped = True
+            self.note_broken("review find", state, detail, repo)
+            return None
+        rounds = payload.get("reviews") if state == "ok" and isinstance(payload, dict) else None
+        if not isinstance(rounds, list):
+            return True
+        newest = rounds[0] if rounds else {}
+        if not isinstance(newest, dict) or "github_review_id" not in newest:
+            return bool(rounds)
+        posted = newest["github_review_id"]
+        return posted is not None and str(posted) not in standing["before"]
+
+    def why_self_left(self, cfg: dict, rd: dict, recording: bool, where: dict) -> str:
+        """`why_cleared`, for a self-review: never reads the requested-reviewer list.
+
+        The author is never on that list, so reading it would end every self-review as
+        "review request removed".
+        """
+        repo, number = where["repo"], where["number"]
+        login = str((cfg.get("github") or {}).get("login") or "").strip()
+        listed = is_self_review(cfg, repo, login)
+        owner, _, name = repo.partition("/")
+        try:
+            data = gh("api", "graphql", "-f", f"query={SELF_ONE_Q}", "-f", f"owner={owner}",
+                      "-f", f"name={name}", "-F", f"number={number}", "-f", f"login={login}")
+            pr = data["data"]["repository"]["pullRequest"]
+            state, draft = pr["state"], pr["isDraft"]
+        except Exception:
+            return CANNOT_READ_PR if listed else SELF_OFF
+        if state != "OPEN":
+            return f"PR {state.lower()}"
+        if draft:
+            return "PR converted to draft"
+        if not listed:
+            return SELF_OFF
+        standing = self_standing(pr)
+        answered = standing and self.self_answered(rd, recording, repo, number, standing)
+        if answered is None:
+            return CANNOT_READ_PR
+        return f"you submitted a review ({standing['state']})" if answered else SELF_READY
+
+    def review_requests(self, cfg: dict, ledger: dict, backlog: bool) -> None:
+        g = cfg["github"]
         rd = review_desk_cfg(cfg)
         recording = not review_desk_off(rd)
+        login, own, problems = self_review_settings(cfg)
+        for problem in problems:
+            self.error("self_reviews", RuntimeError(problem))
+        try:
+            nodes, matched, trusted = self.search_page(
+                "github", "-f", f"query={REVIEWS_Q}", "-f", f"q={g['review_query']}")
+        except Exception as exc:
+            if not own:
+                raise
+            # The other search still runs, and `trusted` False keeps every row this one held.
+            self.error("review_requests", exc)
+            nodes, matched, trusted = [], None, False
+        every = cfg["limits"]["reemit_after_secs"]
+        previous = self.state["prs_present"]
+        unsettled, self_trusted = set(), True
+        if own:
+            mine_rows, unsettled, self_trusted = self.self_page(cfg, rd, recording, own, login)
+            known = {pr_key(n["repository"]["nameWithOwner"], n["number"]) for n in nodes if n}
+            nodes = nodes + [n for n in mine_rows
+                             if pr_key(n["repository"]["nameWithOwner"], n["number"]) not in known]
+        else:
+            # Switched off, or never on. Forgotten, so switching it on again asks again.
+            self.state.pop("self_review_since", None)
+            (self.state.get("sources") or {}).pop("github_self", None)
         present = {}
         for pr in nodes:
             if not pr or (skip_drafts(cfg) and pr.get("isDraft")):
@@ -2168,6 +2410,10 @@ class Poller:
                                     ledger.get(key) or {}, every)
                 continue
             present[key] = {"repo": repo, "number": pr["number"]}
+            mine = not pr.get("isDraft") and is_self_review(
+                cfg, repo, (pr.get("author") or {}).get("login"))
+            if mine:
+                present[key]["self"] = True
             entry = ledger.get(key) or {}
             status = entry.get("status")
             # **Before the dismissal check below, which `continue`s.** Backlog-ness is a fact
@@ -2178,6 +2424,13 @@ class Poller:
             returned = previous is not None and key not in previous
             if backlog:
                 self.state["review_backlog"].append(key)
+            elif self.ready_before_switch_on(key, repo):
+                # Ready before the principal switched self-reviews on, so it is backlog on
+                # whichever tick it is first seen. Measured against a stored time and not "the
+                # first tick", because that tick's search can fail or come back empty.
+                returned = False
+                if status in (None, "queued"):
+                    self.state["review_backlog"].append(key)
             # **Told as the request enters the backlog, and before anything else is asked of
             # Review Desk.** DEV-996: the queue could not show a request until a session opened a
             # round on it, so a request waiting for a slot — hours, or for ever with the poller
@@ -2304,7 +2557,8 @@ class Poller:
             common = dict(key=key, repo=repo, number=pr["number"], title=pr["title"], url=pr["url"],
                           author=(pr.get("author") or {}).get("login"), head_sha=pr["headRefOid"],
                           opened=(pr.get("createdAt") or "")[:10],
-                          ledger_status=status, session_id=entry.get("session_id"))
+                          ledger_status=status, session_id=entry.get("session_id"),
+                          **({"self_review": True} if mine else {}))
             # **A new request on a ledger entry this instance has finished. (DEV-996)** Computed
             # here rather than in the chain below because it decides which branch is taken: `done`
             # is ALIVE, so without it a re-request on a finished review falls into
@@ -2357,6 +2611,26 @@ class Poller:
         # install is broken. Reported for 50 requests and lost for want of a return statement
         # was found in review.
         self.record_unreachable(rd, every)
+        # What a self-review that left the page is doing, read once here because the backlog prune
+        # below must already know which rows stay. `why` is handed on to the sweep.
+        why = {}
+        if previous is not None and (trusted or (own and self_trusted)):
+            for key, where in previous.items():
+                if key in present:
+                    continue
+                if key in unsettled or not (self_trusted if where.get("self") else trusted):
+                    # Its own search could not be believed, or could not judge this row. What the
+                    # other search found says nothing about it, so it stays.
+                    present[key] = where
+                elif where.get("self"):
+                    why[key] = self.why_self_left(cfg, rd, recording, where)
+                    if why[key] in (SELF_READY, CANNOT_READ_PR):
+                        present[key] = where
+            trusted = True
+        elif not self_trusted:
+            trusted = False
+        if own and previous is not None:
+            matched = matched or len(nodes)   # rows of either search are worth the union below
         if not trusted:
             # Everything below this line commits "nothing is requested" as fact: it prunes the
             # start-up backlog, tells the Dispatcher that live reviews were cleared, and overwrites
@@ -2424,7 +2698,8 @@ class Poller:
                 # per key for a value nobody looks at, on a tick where a page's worth of requests
                 # clears at once. Both readers are named in the condition rather than inferred.
                 alive_here = entry.get("status") in ALIVE
-                reason = self.why_cleared(cfg, where) if recording or alive_here else ""
+                reason = why.get(key) or (
+                    self.why_cleared(cfg, where) if recording or alive_here else "")
                 left = self.out_of_play(rd, key, where, reason, entry, every) if recording \
                     else None
                 # **The request is withdrawn on the live REASON, never on the key leaving the
@@ -3352,9 +3627,7 @@ class Poller:
         this call is part of the write path, the install answers the same way for every request,
         and a write nobody could look at first is the thing this exists to prevent.
         """
-        state, payload, detail = review_desk_run(rd, "review", "find", "--repo",
-                                                 canonical_repo(repo), "--pr", str(number),
-                                                 "--json")
+        state, payload, detail = find_rounds(rd, repo, number)
         if state in ("absent", "broken"):
             self.record_stopped = True
             if state == "absent":
@@ -3999,7 +4272,8 @@ class Poller:
     #   `you submitted a review`      the request was answered, not withdrawn.
     #   `no longer requested (could   a `gh pr view` that failed. Nothing is written on the
     #    not read PR)`                strength of a call that did not answer.
-    OUT_OF_PLAY_WHY = {"PR converted to draft": "draft", "review request removed": "withdrawn"}
+    OUT_OF_PLAY_WHY = {"PR converted to draft": "draft", "review request removed": "withdrawn",
+                       SELF_OFF: "withdrawn"}
 
     def out_of_play(self, rd: dict, key: str, where: dict, reason: str, entry: dict,
                     every: int) -> str | None:
@@ -4389,6 +4663,12 @@ class Poller:
         self.request_dates[(repo, number)] = at
         return at
 
+    def ready_before_switch_on(self, key: str, repo: str) -> bool:
+        """Was this self-review ready before the principal listed its repository? (DEV-2106)"""
+        mine = self.self_rows.get(key)
+        since = (self.state.get("self_review_since") or {}).get(repo.lower())
+        return bool(mine and since and mine["ready"] <= since)
+
     def new_request(self, cfg: dict, key: str, repo: str, number: int,
                     entry: dict) -> str | None:
         """Is GitHub making a NEW request for a review this instance's ledger says is finished?
@@ -4464,6 +4744,11 @@ class Poller:
             # record is the live reason read at the moment the row left, so this is "GitHub
             # stopped asking, and is asking again" rather than "the row flickered".
             return "the request was withdrawn and made again"
+        mine = self.self_rows.get(key)
+        if mine and not mine["before"]:
+            # Marked ready again with no review posted before it: the round is still open, and the
+            # session on it hears `review_rerequested`. A new request would start a second one.
+            return None
         at = self.requested_at(cfg, repo, number)
         if at is None:
             return None
@@ -4655,6 +4940,9 @@ class Poller:
                              in as many words. The record is pruned and the next sighting tells
                              Review Desk again, with its own timestamp.
         """
+        if reason == SELF_OFF:
+            self.withdraw_request(rd, key, where, every)
+            return
         if reason.startswith(WITHDRAWN_WHY):
             self.withdraw_request(rd, key, where, every)
             return
@@ -6447,6 +6735,11 @@ def cmd_brief(args) -> None:
     # Review Desk is named in the brief ONLY for a review, and only when it is configured on.
     # `auto` with nothing installed adds no line at all, which is what keeps a worker on a
     # machine without it reading exactly the brief it read before this existed.
+    if mode == "review" and is_self_review(cfg, entry.get("repo"), entry.get("author")):
+        extra.append(
+            "- **Self-review: your principal wrote this pull request.** Follow `review.md`'s "
+            "**When your principal is the author**: the review is posted as a COMMENT, and you "
+            "never change the code.")
     rd = review_desk_cfg(cfg)
     if mode == "review" and not review_desk_off(rd):
         extra.append(f"- Review Desk: `{rd['command']}`, mode `{rd['mode']}`, brief gate "
@@ -7445,6 +7738,22 @@ def cmd_doctor(args) -> None:
             f"{' (config)' if mode in raw else ' (default)'}"
             for mode in sorted(groups_cfg(cfg)))
 
+    def self_reviews_check():
+        """The repositories whose own pull requests are reviewed, each one asked of GitHub.
+
+        Asked, because a search over a repository that does not exist answers zero and not an
+        error, so a typo would otherwise look like a repository with nothing ready.
+        """
+        login, repos, problems = self_review_settings(cfg)
+        for repo in repos:
+            try:
+                gh("api", f"repos/{repo}")
+            except Exception as exc:
+                problems.append(f"{repo} cannot be read: {str(exc)[:80]}")
+        if problems:
+            raise RuntimeError(" · ".join(problems))
+        return f"{', '.join(repos)} — ready pull requests by {login}"
+
     def intervals_check():
         """The two intervals DEV-931 adds, and a line when one of them is being ignored.
 
@@ -7503,6 +7812,10 @@ def cmd_doctor(args) -> None:
     check("review desk", review_desk_check)
     check("review mode", review_check)
     check("allele groups", groups_check)
+    # No line at all where the setting is not used.
+    github = cfg.get("github") if isinstance(cfg, dict) else None
+    if isinstance(github, dict) and github.get("self_review_repos"):
+        check("self-reviews", self_reviews_check)
     check("intervals", intervals_check)
     check("production mcp", production_mcp)
     check("runtime writable", runtime_writable, needs="instance")

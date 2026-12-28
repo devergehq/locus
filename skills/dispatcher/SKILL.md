@@ -314,6 +314,26 @@ re-dispatched this way: a key a session is working hears `review_rerequested` in
 one is waiting on a human and must not be given a second session, and `skipped`, `deferred` and
 `merged` are decisions this does not reopen.
 
+### Self-reviews: your principal's own pull requests
+
+`github.self_review_repos` lists repositories where a pull request your principal wrote gets a
+review when it is marked ready. It is empty until they fill it in, and then nothing here applies.
+The event is an ordinary `review_request` with `"self_review": true`, and **you dispatch it with
+the same four steps**. `D brief` tells the worker that your principal is the author.
+
+- **The cap is yours to keep.** A stack can become ready all at once and arrive as many events in
+  one tick. Nothing in `dispatcher.py` stops you at `limits.max_workers`: above it, set
+  `status=queued`, as **Capacity** says.
+- **Already ready when the repository was added** arrives as `"backlog": true`, on whatever tick:
+  ask, don't dispatch.
+- **It ends when the review is posted.** GitHub has no request to drop, so the poller reads that
+  from Review Desk's record, or from GitHub where Review Desk cannot say. A review your principal
+  writes by hand does not end a round that is still open. After the post, pushes start nothing.
+- **Draft, then ready again, asks for the next one.** It is a new `review_request` if a review was
+  posted before, and `review_rerequested` if the round is still open.
+- **`review_cleared` with "self-reviews were switched off for this repository"** means the
+  repository left the list. Ask before you discard, as for a withdrawn request.
+
 Nothing goes to GitHub from you. Ever.
 
 ## Review Desk, if it is installed

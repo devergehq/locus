@@ -848,6 +848,7 @@ def find_review(argv):
                "session_id": held.get("session"),
                "dismissed_at": held.get("dismissed_at"),
                "dismissed_reason": held.get("dismissed_reason"),
+               "github_review_id": held.get("github_review"),
                "out_of_play": held.get("out_of_play"),
                "out_of_play_at": held.get("out_of_play_at")}
         if contract():
@@ -978,6 +979,7 @@ cat > "$work/bin/gh" <<'GHSTANDIN'
 #!/bin/sh
 printf '%s\n' "$*" >> "$RDWORK/gh.calls"
 case "$*" in
+  *"reviews(last"*) exec python3 "$RDWORK/gh_self.py" "$@" ;;
   *timelineItems*)
     # DEV-996's `REQUESTED_Q`: one pull request's review-requested events, which is where
     # `--requested-at` comes from. One event, attributed to this instance's `github.login`, and
@@ -1076,6 +1078,57 @@ case "$*" in
     echo "stand-in gh: unhandled call: $*" >&2; exit 1 ;;
 esac
 GHSTANDIN
+# DEV-2106: the principal's own pull requests, from one small world in $RDWORK/world.json. The search
+# applies the query's own words, so a poller that asked for too much would be shown too much, and
+# the live read of one pull request answers from the same rows. `self.mode` is the search's health
+# and `self.hide` lists pull requests the index has lost.
+cat > "$work/gh_self.py" <<'GHSELF'
+import json, os, pathlib, sys
+work = pathlib.Path(os.environ["RDWORK"])
+args = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+def read(name, default):
+    path = work / name
+    return path.read_text().split() if path.exists() else default
+path = work / "world.json"
+world = json.loads(path.read_text()) if path.exists() else []
+def node(p):
+    ready = [{"createdAt": p["ready"]}] if p.get("ready") else []
+    mine = [r for r in p.get("reviews", []) if r["by"] == args["login"]]
+    return {"number": p["n"], "title": "Change %d" % p["n"], "headRefOid": p["head"],
+            "url": "https://github.com/%s/pull/%d" % (p["repo"], p["n"]),
+            "author": {"login": p["author"]}, "repository": {"nameWithOwner": p["repo"]},
+            "state": p.get("state", "OPEN"), "isDraft": p.get("draft", False),
+            "createdAt": p["created"], "timelineItems": {"nodes": ready},
+            "reviews": {"nodes": [{"databaseId": r["id"], "state": r.get("state", "COMMENTED"),
+                                   "submittedAt": r["at"], "body": r["body"]} for r in mine]}}
+if "number" in args:
+    if (work / "self.one.fail").exists():
+        sys.exit("stand-in gh: scripted failure of the live read")
+    repo = args["owner"] + "/" + args["name"]
+    hit = [p for p in world if p["repo"] == repo and p["n"] == int(args["number"])]
+    print(json.dumps({"data": {"repository": {"pullRequest": node(hit[0]) if hit else None}}}))
+    sys.exit(0)
+mode = "".join(read("self.mode", ["ok"]))
+if mode == "fail":
+    sys.exit("stand-in gh: scripted failure of the self search")
+words = args["q"].split()
+repos = {w[5:].lower() for w in words if w.startswith("repo:")}
+hide = set(read("self.hide", []))
+rows = [node(p) for p in world
+        if (not repos or p["repo"].lower() in repos)
+        and ("author:" + p["author"]) in words
+        and ("draft:false" not in words or not p.get("draft"))
+        and ("is:open" not in words or p.get("state", "OPEN") == "OPEN")
+        and str(p["n"]) not in hide]
+if mode == "stale":      # the index has not caught up: a draft and a closed row still come back
+    rows = [node(p) for p in world if p["author"] == args["login"]]
+matched = len(rows)
+if mode == "empty":
+    matched, rows = 0, []
+if mode == "truncated":
+    matched, rows = len(rows) + 50, (rows * 50)[:50]
+print(json.dumps({"data": {"search": {"issueCount": matched, "nodes": rows}}}))
+GHSELF
 chmod +x "$work/bin/gh"
 "$work/bin/gh" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 
@@ -1134,6 +1187,8 @@ PY
   # them. Leaking `norequested` forward would make every later scenario meet a build that
   # cannot record a request, which is a test passing on the previous one's setup.
   rm -f "$work/rd.requests.json" "$work/rd.requested.mode"
+  # DEV-2106's: the principal's own pull requests.
+  rm -f "$work/world.json" "$work/self.mode" "$work/self.hide" "$work/self.one.fail"
   unset NOMAP 2>/dev/null || true
   echo drafting > "$work/rd.draft.status"
 }
@@ -1439,6 +1494,13 @@ if scenario == "poll":
     p = m.Poller()
     for i in range(ticks):
         print(json.dumps({"tick": i + 1}))
+        p.tick()
+
+elif scenario == "poll_on":
+    # A poller that has been running for a while: nothing it sees is start-up backlog.
+    p = m.Poller()
+    p.first_tick = False
+    for _ in range(int(rest[0]) if rest else 1):
         p.tick()
 
 elif scenario == "poll_order":
