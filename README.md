@@ -553,7 +553,7 @@ After `locus init`:
 
 ```
 ~/.locus/
-├── algorithm/          # Algorithm specification (v2.0.md)
+├── algorithm/          # Algorithm specification (v2.1.md)
 ├── skills/             # Skill definitions (SKILL.md per skill)
 │   ├── council/
 │   ├── creative/

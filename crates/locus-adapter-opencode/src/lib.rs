@@ -189,7 +189,7 @@ mod tests {
         // ... phases"); what we forbid is the *imperative* form.
         assert!(!content.contains("Mode Classification (MANDATORY)"));
         assert!(!content.contains("Algorithm v1.1"));
-        assert!(!content.contains("Algorithm v2.0"));
+        assert!(!content.contains("Algorithm v2.1"));
         assert!(!content.contains("Follow the 7-phase structure"));
         assert!(!content.contains("Classification: Trivial"));
         assert!(!content.contains("Classification: Non-trivial"));

@@ -3,9 +3,9 @@ name: locus-algorithm
 description: The Locus Algorithm — seven-phase structured decomposition (OBSERVE, THINK, PLAN, BUILD, EXECUTE, VERIFY, LEARN) with effort tiers, ISC floors, the Splitting Test and the Phantom Capability Rule. Invoke this whenever a request has been classified non-trivial; do not reconstruct the phases from memory.
 ---
 
-<!-- GENERATED FILE — edit algorithm/v2.0.md and run scripts/gen-algorithm-skill.sh -->
+<!-- GENERATED FILE — edit algorithm/v2.1.md and run scripts/gen-algorithm-skill.sh -->
 
-# The Locus Algorithm v2.0
+# The Locus Algorithm v2.1
 
 Structured phased decomposition for agentic AI execution. Transitions from CURRENT STATE to IDEAL STATE using verifiable criteria.
 

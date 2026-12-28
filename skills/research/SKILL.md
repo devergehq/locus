@@ -35,7 +35,7 @@ Multi-depth research framework that scales from quick single-pass lookups to ext
 ## Dispatch discipline
 
 This skill does not restate the dispatch rules — restated rules drift. The canonical text is
-the **Dispatch** section of `algorithm/v2.0.md`, shipped as the `locus-algorithm` skill.
+the **Dispatch** section of `algorithm/v2.1.md`, shipped as the `locus-algorithm` skill.
 Three of its rules bind every dispatch in this skill and its workflows:
 
 - **One `allele_sessions_create` at a time**, with its result read before the next is

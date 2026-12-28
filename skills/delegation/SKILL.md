@@ -55,7 +55,7 @@ parallelism, specialisation, isolation, or an independent perspective.
 
 The dispatch rules — the lifecycle, addressing, status semantics, the vehicle table, depth,
 the global cap, reclamation — live in one place: the **Dispatch** section of
-`algorithm/v2.0.md`, shipped as the `locus-algorithm` skill. Read them there.
+`algorithm/v2.1.md`, shipped as the `locus-algorithm` skill. Read them there.
 
 This file used to restate them. That is how it came to carry a flat ban on native subagents
 months after the Algorithm replaced that ban with a routing table, and a "parallel fan-out"

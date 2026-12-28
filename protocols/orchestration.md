@@ -68,7 +68,7 @@ sessions.
 
 ## The lifecycle, depth, and the cap
 
-**Canonical text: the Dispatch section of `algorithm/v2.0.md`**, shipped as the
+**Canonical text: the Dispatch section of `algorithm/v2.1.md`**, shipped as the
 `locus-algorithm` skill. The lifecycle, addressing, status semantics, the vehicle table,
 depth 3, the global cap of 20 and the reclamation obligation are all specified there, and
 are deliberately not restated here. Details of addressing, state and reporting live in

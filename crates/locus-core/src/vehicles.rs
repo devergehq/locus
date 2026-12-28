@@ -440,7 +440,7 @@ pub fn opencode_auth_path() -> Option<PathBuf> {
 ///
 /// The marker must be the first thing in the field. A substring match would
 /// have been wrong the moment this marker was documented: the literal now
-/// appears in `algorithm/v2.0.md`, the generated `SKILL.md`, the README and
+/// appears in `algorithm/v2.1.md`, the generated `SKILL.md`, the README and
 /// this file, so any task whose prompt quotes one of those — "implement the
 /// routing section below", a pasted hook transcript, a PR body, a fetched page
 /// — would release the gate without anyone intending it. The gate's only

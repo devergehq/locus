@@ -13,8 +13,9 @@ refuses to build when they disagree.
 
 ### Added
 
-- **One session, one goal** (DEV-2101). The Algorithm checks whether a new request belongs in this session,
-  keeps work that no criterion needs out of it, and describes a one-page handoff to a fresh one.
+- **Algorithm v2.1: one session, one goal** (DEV-2101). The Algorithm checks whether a new request
+  belongs in this session, keeps work that no criterion needs out of it, and describes a one-page
+  handoff to a fresh one. The spec is now `algorithm/v2.1.md`.
 - **A reminder when a session has grown large.** At 250,000 tokens, and for every 50,000 more, a
   note beside the prompt suggests a handoff at the next finished step.
   `context.handoff_reminder_tokens` in `locus.yaml` moves it or turns it off.
