@@ -18,6 +18,11 @@ refuses to build when they disagree.
   ready, as if one had been requested. Nothing is posted until you approve the draft. Pull requests
   that were ready before you listed the repository are asked about first. Without the setting
   nothing changes.
+
+## [0.5.35] — 2026-12-28
+
+### Added
+
 - **Algorithm v2.1: one session, one goal** (DEV-2101). The Algorithm checks whether a new request
   belongs in this session, keeps work that no criterion needs out of it, and describes a one-page
   handoff to a fresh one. The spec is now `algorithm/v2.1.md`.
