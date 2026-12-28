@@ -161,7 +161,11 @@ shown. `--review N` reads the saved one through `review-desk review show`, and a
 missing from PATH is **loud and exits 2**, never 1: nothing was read, so there is no verdict to
 give, and a linter that went quiet there would have a worker reporting a brief checked by nothing.
 
-**Its limits sit in one table at the top of the file**, each with its date and what it was
+**Recording a review in Review Desk** is `workers/review.md`'s, in the dispatcher skill. Its "Tools
+where you have them" table says which jobs go through the `review_` tools, when a session has them,
+and which stay commands. Saving a brief and posting are commands, and only the developer signs off.
+
+**`brief_lint.py`'s limits sit in one table at the top of the file**, each with its date and what it was
 measured from, so they can be tuned without reading the code — `--limits` prints it. They are one
 approved board's numbers and provisional in exactly the way `understand.md` says they are. Where
 that file and the ticket that asked for this linter disagreed, **`understand.md` won**: it owns the

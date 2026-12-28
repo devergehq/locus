@@ -1,7 +1,7 @@
 ---
 id: drafting-desk
 name: Drafting Desk
-description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.6.1 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
+description: Run a Drafting Desk session — turn a Linear ticket or a bare idea into a traced design package (requirements, sheets, options, decisions) before any code is written, recorded through the desk's agent tools or the `drafting-desk` CLI and exported to docs/desk/ for the PR. Needs the `drafting-desk` binary on PATH; at 0.6.1 or later; the skill stops and says how to install or upgrade it otherwise. USE WHEN the user says "drafting session", "draft this ticket", "desk this", "/locus:drafting-desk DEV-123", wants to design a ticket or idea before implementing it, or is about to open a PR for work that has a Drafting Desk session (the reconcile step).
 triggers:
   - drafting session
   - drafting desk
@@ -17,11 +17,11 @@ triggers:
 # Drafting Desk session
 
 You are at the drafting table with the developer. The conversation is the work; the desk
-is the record of it. Everything you settle goes into the record through the
+is the record of it. Everything you settle goes into the record, through the desk's tools or the
 `drafting-desk` command line, so that when the PR opens, the reviewer reads *why* instead
 of reconstructing it.
 
-**You propose. Only the developer confirms.** There is no confirm command, and you must
+**You propose. Only the developer confirms.** There is no confirm command and no tool for it, and you must
 never try to confirm by any other route: no `curl` to the local server, no `sqlite3` on the
 store, no driving the dashboard through browser tools, no editing files under `docs/desk/`.
 If the developer asks you to confirm something, tell them it is theirs to do in the
@@ -52,6 +52,41 @@ cargo install --path crates/cli                  # puts `drafting-desk` on PATH
 
 Then ask them to come back once `drafting-desk --version` prints 0.6.1 or later. An
 existing store upgrades itself the first time the new binary opens it.
+
+## Tools where you have them, commands otherwise
+
+If your session has the desk's agent tools (`drafting_add` and others, with a prefix such as
+`mcp__millryte__drafting_add`; they may be deferred, so search for `drafting_`), use them for the
+jobs below. If not, use the commands. Only the tools you can see count: an older Millryte has
+`review_` tools and no `drafting_` ones. **The tools always write to the user's own store**, so if
+`DRAFTING_DESK_DB` is set, or you pass `--db`, use the commands for everything. The rest of
+this file shows the commands, and all it says about when, why and in what words holds for the tools
+too.
+
+| Job | Tool | Command |
+|---|---|---|
+| Look for a session that is there already | `drafting_find` | `session list` |
+| Start one | `drafting_start` | `session new` |
+| Add requirements, open points, decisions, sheets, notes and state rows, code refs, figures | `drafting_add`, many in one call | `req add`, `point add`, `decision add`, `sheet add`, `entry add`, `ref add`, `figure add` |
+| Amend, withdraw, redraw a sheet, set a section's heading, summary or hiding, record the PR, suggest closing | `drafting_change` | `req amend`, `withdraw`, `entry set`, `figure set`, `sheet revise`, `section set`, `session set --pr`, `session suggest-close` |
+| Write to the developer, propose, say what you are working on | `drafting_say` | `say`, `activity` |
+| Read the session, its points, coverage | `drafting_read` | `session show`, `session desk`, `point list`, `coverage` |
+| Read messages when no listener runs | `drafting_inbox` | `inbox` |
+| Export, verify | `drafting_export` | `export`, `verify` |
+
+With the tools:
+
+- **Add requirements in a call of their own first.** A ref in `req` has to exist already.
+- A call is recorded whole or not at all, and the same call sent again adds nothing twice.
+- In a decision, `chosen.label` is the option's label alone (`B`), and the words go in `summary`.
+
+**These stay commands, whatever tools you have:** `inbox --wait`, `point heard`, `rule`, `ruling`,
+`link`, `sheet place`, a project's export, and `linear` (the mirror). So does any option that a tool
+does not list, such as `--label` and `--scope` on a point or `--template` on a section.
+
+**No tool signs off either.** Confirming, choosing, answering and closing are the developer's. When
+an answer says that something waits for the user, leave it: what they confirmed stays in force until
+they confirm your change.
 
 ## 0. Pick the tier in your first message
 
@@ -307,7 +342,8 @@ Decisions page and in the decision's history.
    Q-n"`. The trail shows "agent on it".
 3. **Record it** with `decision add --resolves Q-n`: the chosen option, and **every** other
    option under `--rejected` with the reason it lost (see below). Once it lands the point
-   is resolved, and a later Choose on it is refused.
+   is resolved, and a later Choose on it is refused. A decision settles the point only if its
+   chosen label names the option he chose.
 4. **`say` what you recorded**, on the same section with `--ref D-n` and `--label
    "write-up"`. That `say` also clears the activity line.
 
@@ -315,6 +351,16 @@ The trail then moves to **waits on you** by itself. **Don't ask him in chat to c
 write-up**, and don't walk him through how. The trail's ✓ Confirm, the Decisions page and **Review and confirm**
 on the Board are the places to confirm, and he can already see them. Never send him to the
 Requirements page to confirm anything: it shows status only and has no Confirm.
+
+**When he answers in the conversation instead of on the desk**, note it. Don't record the decision
+yet: the point stays open until he confirms the answer on the desk.
+
+```sh
+drafting-desk point heard --session <slug> Q-1 --option B --said "<his words>"
+```
+
+If your version has no `point heard`, ask him to press Choose. Withdrawing a point he has answered
+waits for him too.
 
 ### "That's not why"
 
@@ -392,7 +438,8 @@ Give the agent this brief, filled in:
 > question>. Requirements it must answer: <R-n: text, …>. Context: <the decisions so far,
 > relevant code paths>. Read the code it describes before drawing it. Write the Mermaid
 > source (no fences) to a temp file and a short markdown body (what the reader should
-> notice, under 120 words) to another, then record it with
+> notice, under 120 words) to another, then record it with `drafting_add` (`sheets`) if you have
+> that tool, or with
 > `drafting-desk sheet add --session <slug> --kind <kind> --title "<title>" --mermaid-file <f> --body-file <f> --author agent --section <key> --req R-n:<why it answers> …`.
 > Keep the diagram to what the question hinges on. Do not run `drafting-desk serve`, do
 > not call the local server, do not touch the database or docs/desk. Report the sheet ref.
@@ -496,7 +543,7 @@ drafting-desk session suggest-close --session <slug> --outcome dropped --reason 
 
 Use `shipped` when the PR has merged, and `dropped` when the work is abandoned or
 superseded. The suggestion closes nothing. **Only the developer closes or reopens a
-session**, in the dashboard. There is no close or reopen command, so carry on as usual
+session**, in the dashboard. There is no close or reopen command or tool, so carry on as usual
 until he does.
 
 **A closed session is read-only to you.** Every write is refused with:
