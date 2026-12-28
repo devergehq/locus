@@ -26,6 +26,14 @@ run () { set +e; python3 "$root/skills/measure/measure.py" "$@" >"$work/out" 2>&
 says () { grep -q -- "$1" "$work/out" && echo yes || echo no; }
 sql () { python3 -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(sys.argv[2]).fetchone()[0])' "$MEASURE_DB" "$1"; }
 
+# Every message must be in the past and in this week. Around Monday midnight no time is both, so
+# the test then runs in a zone twelve hours behind, where it is still the middle of Sunday.
+case $(date -u +%u%H) in
+  100|101|102|723) TZ=TST+12 ;;
+  *) TZ=UTC ;;
+esac
+export TZ
+
 run report
 ok "report before any collect fails" "$code" 1
 ok "  and says what to run" "$(says 'collect. first')" yes
@@ -34,10 +42,7 @@ ok "  and creates no store" "$([ -e "$MEASURE_DB" ] && echo yes || echo no)" no
 python3 - "$work" <<'EOF'
 import datetime as dt, json, os, sqlite3, sys, time
 work = sys.argv[1]
-# Two hours past Monday midnight at the earliest, so that every message falls in this week.
-now = dt.datetime.now().replace(microsecond=0)
-monday = now.replace(hour=2, minute=0, second=0) - dt.timedelta(days=now.weekday())
-now = max(now, monday).astimezone(dt.timezone.utc)
+now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 def iso(minutes): return (now - dt.timedelta(minutes=minutes)).isoformat().replace("+00:00", ".123Z")
 def said(i, mins, out, *blocks, model="m1"):
     return {"type": "assistant", "timestamp": iso(mins), "cwd": "/x/.allele/sessions/shop/aaaa",
