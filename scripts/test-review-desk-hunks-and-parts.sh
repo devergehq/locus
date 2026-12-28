@@ -1089,6 +1089,7 @@ case "$path" in
 esac
 GHSTANDIN
 chmod +x "$work/bin/gh"
+"$work/bin/gh" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 RDWORK="$work"; export RDWORK
 # serve <body-file>: the PR as GitHub would return it, carrying that body as the one review
 serve_body () { python3 -c "

@@ -28,6 +28,7 @@ else:
 print(json.dumps({"data": {"repository": found}}))
 GH
 chmod +x "$work/bin/gh"
+"$work/bin/gh" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 LAND_WORK="$work" LAND_SKILL="$root/skills/dispatcher" PATH="$work/bin:$PATH" \
   PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
 import contextlib, io, json, os, subprocess, sys, tempfile, unittest

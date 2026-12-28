@@ -39,6 +39,7 @@ case "$*" in
 esac
 EOF
 chmod +x "$work/bin/review-desk"
+"$work/bin/review-desk" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 
 pass=0
 fail=0

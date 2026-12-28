@@ -160,6 +160,7 @@ sed -i.bak '1a\
 prev=""
 ' "$work/bin/review-desk" && rm -f "$work/bin/review-desk.bak"
 chmod +x "$work/bin/review-desk"
+"$work/bin/review-desk" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 
 # ---- the stand-in's brief and finding ------------------------------------------------------
 # The other commands answer from a recorded document. These two validate instead, because the
@@ -1069,6 +1070,7 @@ case "$*" in
 esac
 GHSTANDIN
 chmod +x "$work/bin/gh"
+"$work/bin/gh" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 
 echo '{"sessions":[],"archived_sessions":[]}' > "$work/allele.json"
 
