@@ -19,6 +19,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::{json, Value};
 
 use super::hook::{count_criteria, split_frontmatter};
+use super::reply::{self, Ledger};
 
 pub(crate) const KEY: &str = "agent.status";
 const CONTRACT: &str = "agent.status/1";
@@ -50,14 +51,37 @@ pub(crate) fn after_tool(event: &Value, data_dir: &Path, now: SystemTime) -> Opt
     notes.frame(false)
 }
 
-/// A frame if what it would say has changed since the last one.
-pub(crate) fn if_changed(event: &Value, data_dir: &Path) -> Option<Value> {
-    Notes::of(event, data_dir)?.frame(false)
-}
-
 /// A frame whether or not it changed, for a session that starts again.
 pub(crate) fn again(event: &Value, data_dir: &Path) -> Option<Value> {
     Notes::of(event, data_dir)?.frame(true)
+}
+
+/// A turn ended with `reply`: note what it leaves open, and return a frame that
+/// says so, or one if anything else changed.
+pub(crate) fn after_reply(event: &Value, data_dir: &Path, reply: &str) -> Option<Value> {
+    let notes = Notes::of(event, data_dir)?;
+    let had = notes.ledger();
+    let mut ledger = had.clone().unwrap_or_default();
+    let kind = reply::heard(reply, &mut ledger);
+    let is_known = had.is_some() || ledger != Ledger::default();
+    let says_nothing = kind == reply::Kind::NothingNew;
+    if had.as_ref() != Some(&ledger) && is_known {
+        notes.note("reply", &json!(ledger));
+    }
+    // An agent that never listed anything has said nothing about it, and
+    // whoever shows the reply may have to guess.
+    if !is_known && !says_nothing {
+        return notes.frame(false);
+    }
+    let mut frame = notes.frame(true).unwrap_or_else(envelope);
+    frame["reply"]["kind"] = json!(kind.name());
+    Some(frame)
+}
+
+/// What the agent last said is open for the user.
+pub(crate) fn open_questions(event: &Value, data_dir: &Path) -> Ledger {
+    let ledger = Notes::of(event, data_dir).and_then(|notes| notes.ledger());
+    ledger.unwrap_or_default()
 }
 
 /// Put `frame` next to what a hook already says, if either is there.
@@ -151,23 +175,58 @@ impl<'a> Notes<'a> {
     }
 
     fn remember(&self, slug: &str, sent: &Value) {
-        let note = json!({"record": slug, "sent": sent}).to_string();
-        self.write(&self.session_file(), &note);
+        self.note("record", &json!(slug));
+        self.note("sent", sent);
+    }
+
+    fn noted(&self) -> Value {
+        let note = std::fs::read_to_string(self.session_file()).ok();
+        note.and_then(|s| serde_json::from_str(&s).ok())
+            .filter(Value::is_object)
+            .unwrap_or_else(|| json!({}))
+    }
+
+    fn note(&self, key: &str, what: &Value) {
+        let mut note = self.noted();
+        note[key] = what.clone();
+        self.write(&self.session_file(), &note.to_string());
+    }
+
+    /// `None` when the agent never said what is open.
+    fn ledger(&self) -> Option<Ledger> {
+        serde_json::from_value(self.noted().get("reply")?.clone()).ok()
     }
 
     /// This session's record, and the last frame sent.
     fn current(&self) -> (Option<String>, Value) {
-        let note: Value = std::fs::read_to_string(self.session_file())
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        let note = self.noted();
         let slug = Some(text(&note, "record")).filter(|s| is_plain(s));
         (slug.map(str::to_string), note["sent"].clone())
     }
 
     fn frame(&self, even_if_same: bool) -> Option<Value> {
-        let (slug, sent) = self.current();
-        let slug = slug?;
+        let mut said = self.record_says().unwrap_or_else(|| json!({}));
+        if let Some(ledger) = self.ledger() {
+            said["reply"]["open"] = json!(ledger.open);
+        }
+        if said == json!({}) {
+            return None;
+        }
+        if said != self.current().1 {
+            self.note("sent", &said);
+        } else if !even_if_same {
+            return None;
+        }
+        let mut frame = envelope();
+        for (key, value) in said.as_object().into_iter().flatten() {
+            frame[key] = value.clone();
+        }
+        Some(frame)
+    }
+
+    /// The part of a frame that comes from this session's record.
+    fn record_says(&self) -> Option<Value> {
+        let slug = self.current().0?;
         if self.owner(&slug).as_deref() != Some(self.session) {
             return None;
         }
@@ -182,25 +241,23 @@ impl<'a> Notes<'a> {
                 return None;
             }
         };
-        let said = match describe(&content) {
-            Ok(said) => said,
+        match describe(&content) {
+            Ok(said) => Some(said),
             Err(e) => {
                 eprintln!("locus: no status sent, {}: {e}", path.display());
-                return None;
+                None
             }
-        };
-        if said != sent {
-            self.remember(&slug, &said);
-        } else if !even_if_same {
-            return None;
         }
-        let mut frame = said;
-        frame["contract"] = json!(CONTRACT);
-        frame["producer"] = json!({"name": "locus", "version": env!("CARGO_PKG_VERSION")});
-        frame["emitted"] =
-            json!(chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
-        Some(frame)
     }
+}
+
+/// A frame that says nothing yet.
+fn envelope() -> Value {
+    json!({
+        "contract": CONTRACT,
+        "producer": {"name": "locus", "version": env!("CARGO_PKG_VERSION")},
+        "emitted": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+    })
 }
 
 /// The record the tool wrote, and whether writing it that way takes it over
@@ -299,7 +356,7 @@ fn describe(content: &str) -> Result<Value, String> {
 
 /// One line of limited length, without the folders of any full path in it: a
 /// frame is shown to people and may be recorded.
-fn tidy(text: &str) -> String {
+pub(crate) fn tidy(text: &str) -> String {
     let words = text.split_whitespace().map(|word| {
         let start = word.trim_start_matches(['(', '"', '\'', '`']);
         let full = start.starts_with("~/") || (start.starts_with('/') && start[1..].contains('/'));
@@ -395,7 +452,7 @@ mod tests {
         assert_eq!(frame["brief"]["next"], "It stays hidden");
 
         let start = json!({"session_id": "s1"});
-        assert_eq!(if_changed(&start, data.0.path()), None);
+        assert_eq!(after_reply(&start, data.0.path(), "Done."), None);
         assert!(again(&start, data.0.path()).is_some());
     }
 
@@ -522,7 +579,65 @@ mod tests {
         let example: Value = serde_json::from_str(example).unwrap();
         let data = Data::new();
         data.put("a", RECORD);
-        same_shape(&data.wrote("s1", "a").unwrap(), &example[KEY], KEY);
+        data.wrote("s1", "a").unwrap();
+        let sent = replied(&data, "s1", ASKS).unwrap();
+        same_shape(&sent, &example[KEY], KEY);
+
+        // The reply it shows gives the questions of the example.
+        let form = contract.split("```text\n").nth(1).unwrap();
+        let form = form.split("```").next().unwrap();
+        let sent = replied(&data, "s2", form).unwrap();
+        assert_eq!(sent["reply"], example[KEY]["reply"]);
+    }
+
+    fn replied(data: &Data, session: &str, reply: &str) -> Option<Value> {
+        after_reply(&json!({"session_id": session}), data.0.path(), reply)
+    }
+
+    const ASKS: &str = "Ready.\n\n**Needs you**\n- Q1: Bake tonight? (yes / no)";
+
+    #[test]
+    fn what_is_open_is_sent_until_the_agent_closes_it() {
+        let data = Data::new();
+        assert_eq!(replied(&data, "s1", "Hello."), None, "nothing was said");
+        let q1 = json!([{"id": "Q1", "text": "Bake tonight?", "answers": ["yes", "no"]}]);
+        let frame = replied(&data, "s1", ASKS).unwrap();
+        assert_eq!(frame["reply"], json!({"kind": "asks", "open": q1}));
+        assert!(frame.get("run").is_none(), "no record");
+
+        // Also when a reply is silent about it, and after a restart.
+        let frame = replied(&data, "s1", "The mill wrote.").unwrap();
+        assert_eq!(frame["reply"], json!({"kind": "news", "open": q1}));
+        let start = json!({"session_id": "s1"});
+        let frame = again(&start, data.0.path()).unwrap();
+        assert_eq!(frame["reply"], json!({"open": q1}));
+        assert_eq!(open_questions(&start, data.0.path()).open.len(), 1);
+
+        let frame = replied(&data, "s1", "Baked.\n\n**Needs you:** nothing").unwrap();
+        assert_eq!(frame["reply"], json!({"kind": "news", "open": []}));
+        assert_eq!(replied(&data, "s2", "Hello."), None, "another session");
+    }
+
+    #[test]
+    fn a_reply_with_nothing_new_says_only_that() {
+        let data = Data::new();
+        let frame = replied(&data, "s1", "**Nothing new.** The mill wrote.").unwrap();
+        assert_eq!(frame["contract"], CONTRACT);
+        assert_eq!(frame["reply"], json!({"kind": "nothing_new"}));
+    }
+
+    #[test]
+    fn the_record_and_what_is_open_go_in_one_frame() {
+        let data = Data::new();
+        data.put("a", RECORD);
+        data.wrote("s1", "a").unwrap();
+        let frame = replied(&data, "s1", ASKS).unwrap();
+        assert_eq!(frame["run"]["progress"]["done"], 1);
+        data.put("a", &RECORD.replace("[ ] ISC-2", "[x] ISC-2"));
+        let frame = data.ran("s1", "ls", 5).unwrap();
+        assert_eq!(frame["run"]["progress"]["done"], 2);
+        assert_eq!(frame["reply"]["open"][0]["id"], "Q1");
+        assert_eq!(data.ran("s1", "ls", 5), None, "nothing changed");
     }
 
     fn same_shape(sent: &Value, shown: &Value, at: &str) {

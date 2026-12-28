@@ -117,6 +117,13 @@ substitutes for the other.
     "purpose": "Show what a session needs and what it has made",
     "next": "The hidden panel stays hidden after a restart"
   },
+  "reply": {
+    "kind": "asks",
+    "open": [
+      {"id": "Q1", "text": "May I heat oven 2 from 3:30?", "answers": ["yes", "no"]},
+      {"id": "Q2", "text": "Which flour goes in the buns?"}
+    ]
+  },
   "usage": {
     "tokens": {"input": 120345, "output": 8123},
     "context": {"used": 128468, "limit": 1000000},
@@ -151,6 +158,11 @@ is valid and means "producer alive, nothing further to report".
 | `run.detail` | string | One short free-form line, e.g. an effort tier. |
 | `brief.purpose` | string | What the session is for, in one sentence. |
 | `brief.next` | string | The next thing to be done, in one sentence. |
+| `reply.kind` | string | What the reply that just ended is: `asks` (it asks something new), `news`, or `nothing_new`. Only in a frame sent at the end of a turn. Treat an unknown value as `news`. |
+| `reply.open` | array | **Every** question that is open for the user, oldest first. An empty array means that nothing is. |
+| `reply.open[].id` | string | Stays the same for as long as the question is open, and is not used again in the session. |
+| `reply.open[].text` | string | The question, in one line. |
+| `reply.open[].answers` | array of strings | Answers to choose from, when the agent offers any. |
 | `usage.tokens.input` / `.output` | integer | **Cumulative** session totals, not deltas. Consumers must not sum successive frames. |
 | `usage.context.used` / `.limit` | integer | Context window occupancy. |
 | `usage.cost_usd` | number | **Cumulative** session cost in USD, not a delta. |
@@ -172,6 +184,41 @@ what it counts. A richer shape can arrive later *additively* under `agent.status
 something concrete needs it; starting minimal costs nothing, and starting rich cannot be
 undone.
 
+## How a reply says it
+
+An agent knows whether it asks something, so it says so in the reply, and the producer reads it
+there when the turn ends. The form is plain text that reads well in a terminal, on a web page
+and in a message:
+
+```text
+The plan is ready: rye goes in at 4:00 and the buns at 7:00.
+
+**Needs you**
+- Q1: May I heat oven 2 from 3:30? (yes / no)
+- Q2: Which flour goes in the buns?
+```
+
+- The block is the last thing in the reply. Its heading is `**Needs you**`, a line of its own.
+- Each question is one item: `- Q<number>: <text>`, with two to six answers in brackets at the
+  end if there are any, separated by ` / `.
+- The block lists **everything** that is still open, also from earlier replies. A question it
+  leaves out is closed. `**Needs you:** nothing` closes them all.
+- A reply without a block changes nothing: what was open stays open.
+- A reply that tells the user nothing new opens with `**Nothing new.**`
+
+Locus asks for the form beside every prompt, with the list of what is open, so the list survives
+a compaction. When a turn ends it refuses a reply, with the reason, if the block can't be read,
+if the reply ends with a question that is in no block, or if the block drops a question although
+the user has not written since. It refuses once for a turn and then takes the reply as it is.
+`locus: skip` in the prompt switches this off for the turn.
+
+**`reply` or `reply.open` missing means that the agent did not say**, not that nothing is open. A
+consumer may then guess from the text. Once it is there, it takes the place of any guess. What a
+user writes may answer a question, so a consumer may hide the list until the next frame that has a
+`reply.kind`: only that one was sent after the agent had read it.
+
+A consumer that shows the list elsewhere may leave the block out of the reply it draws.
+
 ## What Locus sends
 
 | Field | From the work record (`PRD.md`) |
@@ -182,8 +229,15 @@ undone.
 | `brief.purpose` | `task` |
 | `brief.next` | The first criterion not met yet |
 
+| Field | From the reply |
+|---|---|
+| `reply.open` | The last block that could be read |
+| `reply.kind` | `asks` if a question in it is new, `nothing_new` if the reply opens that way, otherwise `news` |
+
 It sends a frame after a tool call or at the end of a turn when one of these changed, and again
-when a session starts from an earlier one. A session without a work record sends nothing.
+when a session starts from an earlier one. While a question is open, every turn ends with a frame.
+A session without a work record sends no `run` and no `brief`, and nothing at all if its agent has
+not used the form either.
 
 A record does not say whose it is, so Locus notes which session wrote it. Two sessions never
 speak for one record. Texts are one line of at most 200 characters, and a full path in them is
@@ -197,7 +251,7 @@ A consumer renders these in its own UI, so it **must** treat them as untrusted t
 - strip C0/C1 control characters and ANSI escape sequences before display;
 - collapse to a single line — a newline in `stage.label` must not become a layout break;
 - truncate to a fixed budget (Allele: 24 chars for `stage.label`, 120 for `run.detail`, 200 for
-  the texts in `brief`)
+  the texts in `brief` and `reply`)
   rather than clipping the surrounding view;
 - never interpret a value as markup, a URL to fetch, or a path to open.
 

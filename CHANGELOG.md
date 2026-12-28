@@ -11,6 +11,15 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **What an agent needs from you has one form, and Locus checks it** (DEV-2050). A reply that
+  leaves something open ends with a `**Needs you**` block that lists every open question as
+  `- Q1: May I merge it? (yes / no)`. Locus keeps the list across replies, compaction and a
+  restart, and sends it in the `agent.status` frame, so that Allele can show it without guessing.
+  A block that can't be read, a closing question outside a block, or a question dropped before
+  you wrote is refused once, with the reason. `docs/agent-status-contract.md` has the form.
+
 ## [0.5.33] — 2026-12-28
 
 ### Added

@@ -82,7 +82,7 @@ pub enum Verdict {
 /// Substring rather than prefix: a turn may legitimately lead with a tool
 /// result or a short preamble, and the criterion is that the line is present
 /// and unambiguous, not that it is byte zero.
-fn classification(message: &str) -> Option<&'static str> {
+pub(crate) fn classification(message: &str) -> Option<&'static str> {
     // `**Classification: Non-trivial**` does not contain the trivial marker —
     // the casing differs — so the two are genuinely exclusive.
     if message.contains(NON_TRIVIAL) {
@@ -95,7 +95,7 @@ fn classification(message: &str) -> Option<&'static str> {
 }
 
 /// `stop_hook_active` arrives as a JSON bool, but tolerate a string.
-fn truthy(value: Option<&serde_json::Value>) -> bool {
+pub(crate) fn truthy(value: Option<&serde_json::Value>) -> bool {
     match value {
         Some(serde_json::Value::Bool(b)) => *b,
         Some(serde_json::Value::String(s)) => s.trim().eq_ignore_ascii_case("true"),
@@ -341,6 +341,18 @@ fn scan_transcript(path: &str, prompt_id: &str) -> (String, bool) {
     (prompt_text, skill_fired)
 }
 
+/// What the user typed in the turn that `event` ends. Empty when another agent
+/// opened it.
+pub(crate) fn typed_this_turn(event: &serde_json::Value) -> String {
+    let text = |key: &str| event.get(key).and_then(|v| v.as_str()).unwrap_or("");
+    scan_transcript(text("transcript_path"), text("prompt_id")).0
+}
+
+/// Whether the user switched the checks off in what they typed.
+pub(crate) fn is_escaped(typed: &str) -> bool {
+    typed.to_lowercase().contains(ESCAPE_PHRASE)
+}
+
 fn now_iso() -> String {
     // Python wrote `datetime.now(timezone.utc).isoformat()`, i.e. microsecond
     // precision and a `+00:00` offset. Match it exactly — the log format is a
@@ -368,7 +380,7 @@ pub fn verify(event: &serde_json::Value) -> Verdict {
         .unwrap_or("");
 
     let (prompt_text, skill_fired) = scan_transcript(transcript, prompt_id);
-    let escaped = prompt_text.to_lowercase().contains(ESCAPE_PHRASE);
+    let escaped = is_escaped(&prompt_text);
     let class = classification(message);
 
     // The one-block-per-turn ceiling. Claude Code sets this on the Stop that

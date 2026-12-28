@@ -120,6 +120,10 @@ fn dispatcher_context(event_name: &str) -> serde_json::Value {
     })
 }
 
+fn open_reminder(event: &serde_json::Value, data_dir: &Path) -> Option<String> {
+    crate::commands::reply::reminder(&agent_status::open_questions(event, data_dir))
+}
+
 /// The user's settings for the Floor, or the defaults when there are none that
 /// can be read.
 fn floor_config() -> locus_core::config::FloorConfig {
@@ -242,6 +246,10 @@ fn session_start_output(
             context.push_str("\n\n");
         }
         context.push_str(DISPATCHER);
+        if let Some(open) = open_reminder(event, data_dir) {
+            context.push('\n');
+            context.push_str(&open);
+        }
     }
 
     if context.is_empty() {
@@ -352,7 +360,11 @@ fn handle_user_prompt_submit(event: &serde_json::Value, data_dir: &Path) -> Resu
     // the classification rule arrives adjacent to the prompt on every turn
     // rather than being loaded once and hoped to still be salient thirty
     // thousand tokens later.
-    write_stdout_json(&dispatcher_context("UserPromptSubmit"))
+    let mut said = dispatcher_context("UserPromptSubmit");
+    if let Some(open) = open_reminder(event, data_dir) {
+        said["hookSpecificOutput"]["additionalContext"] = format!("{DISPATCHER}\n{open}").into();
+    }
+    write_stdout_json(&said)
 }
 
 fn handle_pre_tool_use(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusError> {
@@ -917,17 +929,44 @@ fn handle_stop(event: &serde_json::Value, data_dir: &Path) -> Result<(), LocusEr
 
     warn_on_unwritten_learnings(data_dir);
 
-    if let crate::commands::stop_verifier::Verdict::Block(reason) = verdict {
+    let reply = event
+        .get("last_assistant_message")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let refused = match verdict {
+        crate::commands::stop_verifier::Verdict::Block(reason) => Some(reason),
+        crate::commands::stop_verifier::Verdict::Allow => reply_refusal(event, data_dir, reply),
+    };
+    if let Some(reason) = refused {
         eprintln!("{}", reason);
         // Hooks signal "block and feed stderr back to the model" with exit 2.
         // `continueReason` does not exist in the binary (0 occurrences at
         // 2.1.270); DEV-580 established this as the mechanism.
         std::process::exit(2);
     }
-    match agent_status::with(None, agent_status::if_changed(event, data_dir)) {
+    match agent_status::with(None, agent_status::after_reply(event, data_dir, reply)) {
         Some(out) => write_stdout_json(&out),
         None => Ok(()),
     }
+}
+
+/// Why the reply has to be said again, in the form the contract gives.
+///
+/// Once for a turn at most: Claude Code sets `stop_hook_active` on the stop that
+/// follows a refusal. And only for a reply with the classification line. One
+/// without it is from an agent that was never told the form, or whose output a
+/// program reads.
+fn reply_refusal(event: &serde_json::Value, data_dir: &Path, reply: &str) -> Option<String> {
+    use crate::commands::stop_verifier as verifier;
+    if verifier::truthy(event.get("stop_hook_active")) || verifier::classification(reply).is_none()
+    {
+        return None;
+    }
+    let typed = std::cell::OnceCell::new();
+    let typed = || typed.get_or_init(|| verifier::typed_this_turn(event));
+    let open = agent_status::open_questions(event, data_dir);
+    crate::commands::reply::refusal(reply, &open, || !typed().trim().is_empty())
+        .filter(|_| !verifier::is_escaped(typed()))
 }
 
 fn warn_on_unwritten_learnings(data_dir: &Path) {
