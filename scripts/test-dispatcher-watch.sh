@@ -517,13 +517,11 @@ put gh-test-7 status=active --by test
 python3 "$disp" --instance "$inst" watch gh-test-7 >"$work/w7.log" 2>&1 &
 echo $! > "$work/w7.pid"
 wait_for [ -s "$inst/runtime/watch/gh-test-7.json" ]
-python3 -c 'import time; time.sleep(30)' not-utf8 "$(printf '\377')" &
+python3 -c 'import time; time.sleep(120)' not-utf8 "$(printf '\377')" &
 bad=$!
 echo "$bad" > "$work/bad.pid"
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  ps -p "$bad" -o args= | LC_ALL=C grep -q not-utf8 && break
-  sleep 0.2
-done
+shown () { ps -p "$bad" -o args= | LC_ALL=C grep -q not-utf8; }
+wait_for shown
 set +e
 D doctor > "$work/doctor7" 2>&1
 python3 -c "

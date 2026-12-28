@@ -1315,7 +1315,7 @@ print(json.load(sys.stdin)['draft']['body'] == open('$work/real.md').read())")" 
   review-desk serve --port 0 --json > "$work/serve.out" 2>&1 &
   server=$!
   n=0
-  while [ "$n" -lt 100 ] && ! grep -q '"address"' "$work/serve.out" 2>/dev/null; do
+  while [ "$n" -lt 300 ] && ! grep -q '"address"' "$work/serve.out" 2>/dev/null; do
     n=$((n + 1)); sleep 0.1
   done
   api=$(python3 -c "

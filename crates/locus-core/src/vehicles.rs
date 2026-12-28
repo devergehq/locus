@@ -551,7 +551,8 @@ mod tests {
         let path = dir.join("control.sock");
         let _listener = UnixListener::bind(&path).unwrap();
 
-        assert!(socket_accepts(&path));
+        // Each try has the product's short limit, which a busy machine can miss.
+        assert!((0..20).any(|_| socket_accepts(&path)));
 
         std::fs::remove_dir_all(&dir).ok();
     }

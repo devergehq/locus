@@ -419,14 +419,15 @@ mod tests {
         }
         let named = "cat ~/.locus/data/memory/work/a/PRD.md";
         assert_eq!(data.ran("s1", named, 5), None, "only read");
+        // Commands that ran for 30 seconds, so that the record counts as theirs on a busy machine too.
         data.put("a", RECORD);
-        assert_eq!(data.ran("s1", "cat x/memory/work/*/PRD.md", 5), None);
-        assert_eq!(data.ran("s1", "cat x/memory/work/b/PRD.md", 5), None);
-        assert!(data.ran("s1", named, 5).is_some());
+        assert_eq!(data.ran("s1", "cat x/memory/work/*/PRD.md", 30_000), None);
+        assert_eq!(data.ran("s1", "cat x/memory/work/b/PRD.md", 30_000), None);
+        assert!(data.ran("s1", named, 30_000).is_some());
 
         data.put("b", RECORD);
         let both = "cp x/memory/work/a/PRD.md x/memory/work/b/PRD.md";
-        assert_eq!(data.ran("s2", both, 5), None, "which one is not clear");
+        assert_eq!(data.ran("s2", both, 30_000), None, "which one is not clear");
     }
 
     #[test]

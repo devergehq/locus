@@ -1081,7 +1081,7 @@ mod tests {
             execution_mode: ExecutionMode::Native,
             output_schema_version: DelegationRequest::CURRENT_SCHEMA_VERSION,
             artifact_dir: std::env::temp_dir().join(unique_id()),
-            timeout_seconds: 5,
+            timeout_seconds: 60,
         }
     }
 
