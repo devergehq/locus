@@ -19,11 +19,6 @@ refuses to build when they disagree.
   and `evidence-run`, the review worker and `review-craft` follow it. With no guide, nothing
   changes. The skills name no owner and carry no guide.
 
-### Fixed
-
-- **The `measure` test no longer fails in the first hours of a Monday.** Its sample messages were
-  put in the future then, so nothing was counted. Only the test was wrong.
-
 ## [0.5.32] — 2026-12-27
 
 ### Added
