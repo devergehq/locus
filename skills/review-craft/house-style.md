@@ -257,6 +257,11 @@ anchor on the published page.
 - In the body, the evidence run is one line under **Method**: its link, its verdict and its
   matrix count — `Evidence run · request changes · 8 of 17 rows met`.
 
+**A sharing guide comes first.** Some repositories take no images, or have readers who can't open
+the page. Where the user has written a guide for the repository or its owner (`evidence-run`'s
+`method.md`, "When the readers can't open the page"), link and show what it says instead of what
+follows here.
+
 **Show the screenshot, not only its id.** The evidence page is private, so the author of the PR
 usually cannot open the link. Where a finding cites a screenshot that shows the fault — a
 screen that lets you do what you should not, a file with columns it should not hold — put the

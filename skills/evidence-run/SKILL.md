@@ -39,7 +39,9 @@ every change looks the same and Review Desk, a review and a person can all read 
 ## Hard rules
 
 1. **Never push, comment, approve, merge or move a ticket.** The run is read-only towards GitHub
-   and Linear. The page is published private; sharing it is the human's call.
+   and Linear. The page is published private; sharing it is the human's call. Where they have
+   made that call for a repository or its owner, it is written in a sharing guide: `method.md`,
+   "When the readers can't open the page".
 2. **Seed and fixture data stay local.** Nothing the run creates is committed.
 3. **Drive from a scratch directory outside the repository.** The harness, its `node_modules` and
    its output never land in the tree under test.

@@ -118,6 +118,10 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    Where a repository files them by ticket (`pr-assets/<ticket>/`) rather than `pr-<n>/`, say so
    to your principal if `review-desk repo pr-assets --repo <owner/repo>` does not already show
    it: setting it is theirs.
+   **Look for a sharing guide** for the repository or its owner (`evidence-run`'s `method.md`,
+   "When the readers can't open the page"). Where there is one, it decides which page the draft
+   links, whether a finding may cite a screenshot, and what waits until your principal has
+   approved the draft; it comes before the general advice here and in `house-style.md`.
 9. **Get a second lens on the code, blind.** Dispatch an independent reviewer (see "Independent
    help") with different traits. Give it the ticket and the diff, but not your findings, and tell it
    not to search or read the Floor until it has reported, and to say so if a lesson it was shown at
