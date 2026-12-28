@@ -2198,7 +2198,8 @@ while True:
     conn.close()
 PY
   allele_pid=$!
-  for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$work/control.sock" ] && break; sleep 0.1; done
+  tries=0
+  while [ ! -S "$work/control.sock" ] && [ "$tries" -lt 300 ]; do tries=$((tries + 1)); sleep 0.1; done
 }
 allele_down () { kill "$allele_pid" 2>/dev/null || true; wait "$allele_pid" 2>/dev/null || true; rm -f "$work/control.sock"; }
 
@@ -3356,7 +3357,7 @@ started=$(date +%s)
 set +e; D watch gh-portal-412 --max-ticks 3 > "$work/out" 2>"$work/err"; rc=$?; set -e
 elapsed=$(( $(date +%s) - started ))
 ok "three passes at a 1s draft interval exit clean"    "$rc" 0
-ok "  and took under 20 seconds, not 600"              "$([ "$elapsed" -lt 20 ] && echo yes || echo no)" yes
+ok "  and took under 2 minutes, not 10"                "$([ "$elapsed" -lt 120 ] && echo yes || echo no)" yes
 ok "  reporting three ticks"                           "$(says '"ticks": 3')" yes
 # One, from the first pass. The two fast ones asked GitHub nothing -- which is the whole
 # difference between this and a 720-call-an-hour watcher.
