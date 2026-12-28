@@ -80,7 +80,7 @@ suite locally, which is the same set the runner executes:
 cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
-for f in scripts/test-*.sh; do sh "$f"; done
+sh scripts/run-tests.sh
 ```
 
 Mark it ready when you want GitHub's answer. A draft's skipped jobs are not a

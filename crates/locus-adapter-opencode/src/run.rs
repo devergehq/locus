@@ -1432,7 +1432,9 @@ mod tests {
         fs::create_dir_all(&request.artifact_dir).unwrap();
         let script_path = request.artifact_dir.join("fake-opencode-sleep.sh");
         let mut script = fs::File::create(&script_path).unwrap();
-        write!(script, "#!/bin/sh\nsleep 30\n").unwrap();
+        // `exec`, so the time limit ends the wait itself: a `sleep` left behind keeps the
+        // output pipes open, and the run then takes the full 30 seconds.
+        write!(script, "#!/bin/sh\nexec sleep 30\n").unwrap();
         drop(script);
         let _ = std::process::Command::new("chmod")
             .args(["+x", script_path.to_str().unwrap()])

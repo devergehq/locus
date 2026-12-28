@@ -76,16 +76,9 @@ name: CI
 #
 #   * There is no longer a run on `master` itself, so a check cannot be read off
 #     the default branch. Read it off the pull request that produced the commit.
-#   * NOTHING WRITES A `master`-SCOPED CACHE ANY MORE. Actions cache scoping
-#     lets a pull request restore from the default branch's caches but keeps its
-#     own scoped to its own ref, so `master`'s entries were the shared warm base
-#     and were refreshed by the run this trigger removal deletes. They are now
-#     frozen at the last one written before this change: every pull request
-#     still restores them, and then rebuilds whatever has moved since. That is
-#     slower, not more expensive -- this repository's minutes are free -- and
-#     the fix if it ever matters is a scheduled or hand-started warming run.
-#     Deliberately not added: a job whose only purpose is to keep a cache warm
-#     is a job that bills on a schedule to save time nobody is waiting for.
+#   * A pull request can read the caches of its base branch and its own, and nothing else. So
+#     this workflow saves none: cache.yml saves them on `master` after each merge, and every
+#     pull request reads those from its first run on.
 #
 # `reopened` is in the `types:` list because naming ANY type replaces the
 # default set (`opened`, `synchronize`, `reopened`) rather than adding to it.
@@ -173,10 +166,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Install pinned Rust toolchain
-        run: |
-          rustup show active-toolchain || rustup toolchain install
-          rustup component add rustfmt
+      - name: Rust toolchain
+        uses: ./.github/actions/rust-setup
+        with:
+          components: rustfmt
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -190,15 +183,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Install pinned Rust toolchain
-        run: |
-          rustup show active-toolchain || rustup toolchain install
-          rustup component add clippy
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@v2
+      - name: Rust toolchain and cache
+        uses: ./.github/actions/rust-setup
         with:
-          key: clippy
+          components: clippy
+          cache: clippy
 
       - name: Run clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
@@ -226,35 +215,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Install pinned Rust toolchain
-        run: rustup show active-toolchain || rustup toolchain install
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@v2
+      - name: Rust toolchain and cache
+        uses: ./.github/actions/rust-setup
         with:
-          key: test-${{ matrix.os }}
+          cache: test
 
       - name: Run tests
         run: cargo test --workspace --all-features
 
-      # The shell harnesses covering the Python skill scripts, which nothing ran until
-      # DEV-794. That ticket's own finding was "nothing caught it, because nothing tested it", so
-      # shipping a suite no job executes would have left the sentence true. They are added
-      # together because the doctrine above allows it: all of them are green (1,766 assertions
-      # across ten files, measured 13 October 2026 WITH NO review-desk ON PATH, which is what
-      # this job has: `test-review-desk-hunks-and-parts.sh` runs a section against a real binary
-      # when one is on PATH and counts 195 instead of 152, and
-      # `test-dispatcher-review-desk.sh` runs one only when `REVIEW_DESK_BIN` names a path, so a
-      # developer's machine counts higher and a developer with a half-built binary counts
-      # failures this job will never see), and "do not mark a check required until it is green"
-      # is about the check, not about how many files it covers. Each fakes a binary on PATH or
-      # works on temp files, so none needs credentials, the network, or a built binary -- and
-      # none reads a developer's own store, except the two sections named above, which use a
-      # temporary database. The glob takes whatever is in scripts/, so a harness added later
-      # needs no registration here; the count in this comment is the only thing that goes stale.
+      # The shell tests of the skill scripts and hooks, several at a time. Each stands in for the
+      # programs it needs and works in its own temporary folder, so none needs credentials, the
+      # network or a built binary. Every scripts/test-*.sh is run, so a new one needs no entry
+      # here. run-tests.sh fails if any of them fails, and names it on the last line.
+      #
+      # There is no `review-desk` on these machines. The sections that need a real one say
+      # "skipped"; a developer who has one sees a higher count.
       - name: Run shell test harnesses
-        run: |
-          for f in scripts/test-*.sh; do
-            echo "== $f"
-            sh "$f"
-          done
+        run: sh scripts/run-tests.sh

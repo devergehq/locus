@@ -1,0 +1,51 @@
+name: Cache
+
+# Compiles the dependencies on master and saves them, so that the first run of a pull request
+# starts warm. ci.yml only reads what this saves.
+#
+# It runs on every merge and usually has nothing to do: the key depends on the toolchain and the
+# dependencies, and on an exact match the build is skipped. It is not limited to changes of
+# Cargo.lock, because GitHub deletes a cache nobody has read for seven days, and then the next
+# merge has to bring it back.
+#
+# It runs no tests, so a green run here says nothing about the code.
+#
+# Release builds do not use these caches: release.yml's keys start differently.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-${{ github.ref }}
+
+jobs:
+  save:
+    name: save ${{ matrix.cache }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, cache: test, build: cargo test --workspace --all-features --no-run }
+          - { os: macos-15, cache: test, build: cargo test --workspace --all-features --no-run }
+          - { os: ubuntu-latest, cache: clippy, build: cargo clippy --all-targets --all-features }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Rust toolchain and cache
+        id: rust
+        uses: ./.github/actions/rust-setup
+        with:
+          components: ${{ matrix.cache == 'clippy' && 'clippy' || '' }}
+          cache: ${{ matrix.cache }}
+
+      - name: Build
+        if: steps.rust.outputs.cache-hit != 'true'
+        run: ${{ matrix.build }}

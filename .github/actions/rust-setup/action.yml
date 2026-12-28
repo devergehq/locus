@@ -1,0 +1,43 @@
+name: Rust toolchain and dependency cache
+description: >-
+  The pinned toolchain, and the compiled dependencies saved on master. ci.yml reads the cache and
+  cache.yml writes it. Both go through this action because the cache key is made from the
+  toolchain and the CARGO_* settings below: a difference of one letter and nothing is found.
+
+inputs:
+  components:
+    description: Extra toolchain components, separated by spaces.
+    default: ""
+  cache:
+    description: The cache to use, `test` or `clippy`. Empty for none.
+    default: ""
+
+outputs:
+  cache-hit:
+    description: "`true` when the cache matched exactly, so there is nothing to build or save."
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    # `rustup show` alone does not install the pinned toolchain; see the header of ci.yml.
+    - name: Install pinned Rust toolchain
+      shell: bash
+      env:
+        COMPONENTS: ${{ inputs.components }}
+      run: |
+        rustup show active-toolchain || rustup toolchain install
+        for c in $COMPONENTS; do rustup component add "$c"; done
+        # File names and lines in a backtrace, and none of what only a debugger reads. It makes
+        # the build faster and the cache smaller.
+        echo "CARGO_PROFILE_DEV_DEBUG=line-tables-only" >> "$GITHUB_ENV"
+
+    # Only master saves. A pull request can read its own caches and master's, nobody else's, so
+    # a copy saved by one is of no use to the next and pushes others out of the 10 GB.
+    - name: Dependency cache
+      id: cache
+      if: inputs.cache != ''
+      uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: ci-${{ inputs.cache }}
+        save-if: ${{ github.ref == 'refs/heads/master' }}
