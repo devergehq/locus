@@ -58,8 +58,10 @@ existing store upgrades itself the first time the new binary opens it.
 If your session has the desk's agent tools (`drafting_add` and others, with a prefix such as
 `mcp__millryte__drafting_add`; they may be deferred, so search for `drafting_`), use them for the
 jobs below. If not, use the commands. Only the tools you can see count: an older Millryte has
-`review_` tools and no `drafting_` ones. The rest of this file shows the commands, and all it says
-about when, why and in what words holds for the tools too.
+`review_` tools and no `drafting_` ones. **The tools always write to the user's own store**, so if
+`DRAFTING_DESK_DB` is set, or you pass `--db`, use the commands for everything. The rest of
+this file shows the commands, and all it says about when, why and in what words holds for the tools
+too.
 
 | Job | Tool | Command |
 |---|---|---|
@@ -79,8 +81,8 @@ With the tools:
 - In a decision, `chosen.label` is the option's label alone (`B`), and the words go in `summary`.
 
 **These stay commands, whatever tools you have:** `inbox --wait`, `point heard`, `rule`, `ruling`,
-`link`, a project's export, and `linear` (the mirror). So does any option that a tool does not
-list, such as `--label` and `--scope` on a point or `--template` on a section.
+`link`, `sheet place`, a project's export, and `linear` (the mirror). So does any option that a tool
+does not list, such as `--label` and `--scope` on a point or `--template` on a section.
 
 **No tool signs off either.** Confirming, choosing, answering and closing are the developer's. When
 an answer says that something waits for the user, leave it: what they confirmed stays in force until

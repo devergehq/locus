@@ -186,7 +186,7 @@ and what they say about when, why and in what words holds for the tools too.
 | Record how far a layer is | `review_progress`. Its `step` is the **layer's** number, 1 to 7, not the number of your step | `layer set` |
 | Add findings, carry or re-check them, hold them back | `review_findings`, many in one call | `finding add`, `carry`, `became`, `set` |
 | Write the draft | `review_draft`: `blocks` for `--sections`, `finding` for `finding_seq`, `unfinished` for `--drafting` | `draft put` |
-| Mark a message read and answer it | `review_message`, both in one call | `message read`, `message reply` |
+| Mark a message read and answer it | `review_message`: first with `message` and `session` alone, then again with the answer. One call will do only if the answer needs no work | `message read`, `message reply` |
 | Read the rules | `review_read` with `rules_for` | `rules list` |
 
 A tool's own definition says which fields it takes, so the `--help` probes and the drop-one-flag
