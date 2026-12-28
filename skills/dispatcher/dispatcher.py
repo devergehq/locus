@@ -4771,7 +4771,7 @@ class Poller:
         """
         call = "review requested"
         # **The verb is spelled at the call, not built into a list, and that is not a style
-        # choice.** `test-dispatcher-review-desk.sh` enumerates the first argument of every
+        # choice.** `test-dispatcher-review-desk-request.sh` enumerates the first argument of every
         # `review_desk_run` in this file and pins the set — "the only commands it runs of Review
         # Desk are these" — so a splat here would hand that guard a `*args` where a command name
         # belongs, and the one assertion that can see a new write appearing would stop seeing
