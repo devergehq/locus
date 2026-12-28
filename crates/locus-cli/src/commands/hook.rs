@@ -172,6 +172,7 @@ fn handle_session_start(event: &serde_json::Value, data_dir: &Path) -> Result<()
         crate::commands::floor_reminder::prune(data_dir);
     }
     agent_status::prune(data_dir, std::time::SystemTime::now());
+    crate::commands::handoff_reminder::prune(data_dir);
     let lessons = || {
         let file = dirs::home_dir()?.join(".floor").join("lessons.json");
         locus_core::floor::newest_lessons(&file, floor_config().lessons_at_start as usize)
@@ -361,8 +362,20 @@ fn handle_user_prompt_submit(event: &serde_json::Value, data_dir: &Path) -> Resu
     // rather than being loaded once and hoped to still be salient thirty
     // thousand tokens later.
     let mut said = dispatcher_context("UserPromptSubmit");
-    if let Some(open) = open_reminder(event, data_dir) {
-        said["hookSpecificOutput"]["additionalContext"] = format!("{DISPATCHER}\n{open}").into();
+    let limit = config_path()
+        .map(|path| locus_core::config::ContextConfig::from_file(&path))
+        .unwrap_or_default()
+        .handoff_reminder_tokens;
+    let extra: Vec<String> = [
+        open_reminder(event, data_dir),
+        crate::commands::handoff_reminder::before_prompt(event, data_dir, limit),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if !extra.is_empty() {
+        said["hookSpecificOutput"]["additionalContext"] =
+            format!("{DISPATCHER}\n{}", extra.join("\n\n")).into();
     }
     write_stdout_json(&said)
 }
@@ -383,6 +396,11 @@ fn handle_pre_tool_use(event: &serde_json::Value, data_dir: &Path) -> Result<(),
             // whether the call is then approved remains the user's.
             write_stdout_json(&serde_json::json!({ "systemMessage": message }))
         }
+        Routing::PermitLookup { message, record } => {
+            append_routing_record(&record, data_dir);
+            // Not an `allow` either, for the same reason.
+            write_stdout_json(&serde_json::json!({ "systemMessage": message }))
+        }
         Routing::Ignore => Ok(()),
     }
 }
@@ -396,8 +414,38 @@ enum Routing {
         message: String,
         record: RoutingRecord,
     },
+    /// A search by an agent type that has no tools to edit files. A subagent is
+    /// the right vehicle for it, so nothing is degraded.
+    PermitLookup {
+        message: String,
+        record: RoutingRecord,
+    },
     /// Not a call this hook has an opinion about.
     Ignore,
+}
+
+/// Claude Code's own agent types that only look things up.
+///
+/// The names are matched exactly. A plugin's agents carry its prefix, and
+/// Locus's own all have every tool, so none of them gets through here.
+const LOOKUP_AGENTS: [&str; 2] = ["Explore", "web-fetch"];
+
+/// The lookup agent this call asks for, if it is one.
+fn lookup_agent(tool_name: &str, event: &serde_json::Value) -> Option<&'static str> {
+    if !matches!(tool_name, "Agent" | "Task") {
+        return None;
+    }
+    let asked = event.get("tool_input")?.get("subagent_type")?.as_str()?;
+    LOOKUP_AGENTS.into_iter().find(|name| *name == asked)
+}
+
+/// Shown to the user, so that a hidden search is at least announced.
+fn lookup_message(agent: &str, description: &str) -> String {
+    let about = match description.trim() {
+        "" => String::new(),
+        text => format!(": {text}"),
+    };
+    format!("Locus: a lookup runs in a subagent ({agent}){about}. Recorded in the routing log.")
 }
 
 /// One line of the delegation routing log.
@@ -415,8 +463,9 @@ enum Routing {
 /// "How often did delegation actually degrade to a subagent, and was the dead
 /// end real?" is the question that decides whether tier 3 was worth adding, and
 /// without a line per occurrence the answer six months from now is one
-/// anecdote. Only the degraded path is logged: denials are the steady state and
-/// counting them would bury the signal.
+/// anecdote. Denials are not logged: they are the steady state and counting
+/// them would bury the signal. Lookups are, with a `reason` that starts with
+/// `lookup`, so leave those out when counting degradations.
 #[derive(serde::Serialize)]
 pub struct RoutingRecord {
     ts: String,
@@ -531,6 +580,17 @@ fn route_delegation(
     }
 
     let availability = probe();
+
+    // Without a better vehicle the message below applies to a lookup as well.
+    if availability.has_sanctioned_vehicle() {
+        if let Some(agent) = lookup_agent(tool_name, event) {
+            let reason = format!("lookup: {agent}");
+            return Routing::PermitLookup {
+                message: lookup_message(agent, description),
+                record: routing_record(event, tool_name, availability, false, &reason),
+            };
+        }
+    }
 
     if !availability.has_sanctioned_vehicle() {
         return Routing::PermitDegraded {
@@ -704,6 +764,9 @@ fn native_delegation_denial(
              prompt: \"$PROMPT\")\n\n\
              Do NOT do the work inline instead — you already judged it delegatable, \
              and doing it here wastes the judgement.\n\n\
+             If it only finds things and changes nothing, re-issue it with \
+             subagent_type `Explore` (files) or `web-fetch` (pages), which are \
+             permitted.\n\n\
              If the `allele_*` tools are not in your toolset, this session is not \
              connected to the running app. That is a real condition and it is not \
              something you can fix from here: say so, then re-issue this exact call \
@@ -1781,8 +1844,8 @@ mod tests {
         let event = serde_json::json!({
             "tool_name": "Agent",
             "tool_input": {
-                "subagent_type": "Explore",
-                "prompt": "find all API endpoints",
+                "subagent_type": "general-purpose",
+                "prompt": "explore all API endpoints",
                 "description": "explore codebase"
             }
         });
@@ -1790,12 +1853,57 @@ mod tests {
         let routing = route(&event, false, true);
         let reason = denial_reason(&routing);
         assert!(reason.contains("locus delegate run"));
-        assert!(reason.contains("--task-kind code-exploration"));
+        assert!(reason.contains("--task-kind general"));
         assert!(
             !reason.contains("allele_sessions_create"),
             "must not route to a vehicle that is not answering"
         );
         assert!(reason.contains(locus_core::vehicles::NO_VEHICLE_ESCAPE));
+    }
+
+    #[test]
+    fn a_lookup_agent_is_permitted_while_allele_is_reachable() {
+        for agent in ["Explore", "web-fetch"] {
+            let event = serde_json::json!({
+                "tool_name": "Agent",
+                "tool_input": {"subagent_type": agent, "description": "Find the hook code"}
+            });
+            match route(&event, true, true) {
+                Routing::PermitLookup { message, record } => {
+                    assert!(message.contains("Find the hook code"), "{message}");
+                    assert!(!message.contains("degraded"), "{message}");
+                    assert_eq!(record.reason, format!("lookup: {agent}"));
+                    assert!(!record.escaped);
+                }
+                _ => panic!("{agent} only looks things up"),
+            }
+        }
+    }
+
+    #[test]
+    fn an_agent_that_can_edit_is_still_denied() {
+        for agent in [
+            "general-purpose",
+            "claude",
+            "Plan",
+            "locus:Researcher",
+            "other:Explore",
+            "",
+        ] {
+            let event = serde_json::json!({
+                "tool_name": "Agent",
+                "tool_input": {"subagent_type": agent, "description": "Explore the code"}
+            });
+            assert!(
+                matches!(route(&event, true, true), Routing::Deny(_)),
+                "{agent}"
+            );
+        }
+        let unnamed = serde_json::json!({
+            "tool_name": "Agent",
+            "tool_input": {"description": "Explore the code"}
+        });
+        assert!(matches!(route(&unnamed, true, true), Routing::Deny(_)));
     }
 
     /// The acceptance criterion this pair of tickets exists for. With both

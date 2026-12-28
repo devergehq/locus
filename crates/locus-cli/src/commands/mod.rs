@@ -3,6 +3,7 @@ pub mod agent_status;
 pub mod delegate;
 pub mod doctor;
 pub mod floor_reminder;
+pub mod handoff_reminder;
 pub mod health;
 pub mod hook;
 pub mod init;

@@ -289,8 +289,13 @@ those things.
 | 3 | native `Task` / `Agent` | Both above unavailable. Permitted, with the degradation stated. |
 | 4 | inline | The work never warranted delegation in the first place. |
 
+One kind of work skips the table: a wide, read-only search may run in Claude Code's `Explore` or
+`web-fetch` subagent even while Allele is reachable. Its output stays out of the main context.
+The hook permits only those two types, tells you about each one, and logs it. `Explore` has no
+tools to edit files, but it can run shell commands.
+
 `SessionStart` states which of these are available, once per session.
-`PreToolUse` denies a native subagent **only while a higher-priority vehicle is
+`PreToolUse` denies any other native subagent **only while a higher-priority vehicle is
 actually reachable**, and names the one it is routing you to. When neither is
 reachable it does not deny — denying with nowhere to send you is a dead end, and
 that dead end is the reason this is a table rather than a prohibition.
@@ -309,7 +314,7 @@ reason after it. It must lead the field — the marker is documented here and in
 Algorithm spec, so a mention anywhere else is a quotation, not an assertion. That
 releases the denial and records it, so the chain always terminates.
 
-Degraded delegations append a line to `delegation-YYYY-MM.jsonl` next to the
+Lookups and degraded delegations append a line to `delegation-YYYY-MM.jsonl` next to the
 activation log, so "how often did this actually happen, and was Allele up at the
 time?" has an answer rather than an anecdote.
 
@@ -428,11 +433,24 @@ floor:
 - Lessons are read from `~/.floor/lessons.json`, which the Floor writes. Locus never runs `floor`,
   so a Floor that hangs cannot delay a session.
 
+### Large sessions
+
+Every call re-reads the whole conversation. When a session reaches 250,000 tokens, and again for
+every 50,000 more, Locus adds a short note beside your next prompt: finish the current step, then
+suggest a handoff to a fresh session. It never blocks anything. Compaction starts it again.
+
+```yaml
+context:
+  handoff_reminder_tokens: 300000   # 0 or off turns it off
+```
+
+A model whose context window is smaller than the setting never reaches it, so lower it there.
+
 ### Delegation
 
 Delegation lets Locus redirect work from your primary AI tool to a cheaper, out-of-process backend — keeping the orchestrator's context clean and costs down.
 
-**How it works:** When delegation is enabled, Locus hooks intercept native agent/task tool calls (e.g., Claude Code's `Agent` or `Task` tools) and block them. The AI is told to run `locus delegate run` instead, which shells out to the configured backend (currently OpenCode) and returns a compact JSON result envelope. The raw exploration never enters the orchestrator's context window.
+**How it works:** When delegation is enabled, Locus hooks intercept native agent/task tool calls (e.g., Claude Code's `Agent` or `Task` tools) and block them, except for [read-only lookups](#delegation-vehicles). The AI is told to run `locus delegate run` instead, which shells out to the configured backend (currently OpenCode) and returns a compact JSON result envelope. The raw exploration never enters the orchestrator's context window.
 
 **Enabling delegation:**
 

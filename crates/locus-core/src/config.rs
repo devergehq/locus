@@ -48,6 +48,79 @@ pub struct LocusConfig {
     /// Reminders about the Floor, the message board agents share.
     #[serde(default)]
     pub floor: FloorConfig,
+
+    /// When to suggest moving on to a fresh session.
+    #[serde(default)]
+    pub context: ContextConfig,
+}
+
+/// How large a session may grow before Locus suggests a handoff.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ContextConfig {
+    /// Tokens in context at the first reminder. 0 turns it off.
+    pub handoff_reminder_tokens: u32,
+}
+
+impl Default for ContextConfig {
+    fn default() -> Self {
+        Self {
+            handoff_reminder_tokens: 250_000,
+        }
+    }
+}
+
+impl ContextConfig {
+    /// Read the `context` block of a settings file on its own, whatever state
+    /// the rest of the file is in. Without one, the default applies.
+    pub fn from_file(path: &Path) -> Self {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|content| serde_yaml::from_str::<serde_yaml::Value>(&content).ok())
+            .and_then(|file| file.get("context").map(|block| Self::read(block).0))
+            .unwrap_or_default()
+    }
+
+    /// The setting in a `context` block, and what is wrong with it if it can't
+    /// be used. `off`, `false` and `no` mean 0, as in the `floor` block.
+    pub fn read(block: &serde_yaml::Value) -> (Self, Option<String>) {
+        let config = Self::default();
+        let Some(value) = block.get("handoff_reminder_tokens") else {
+            return (config, None);
+        };
+        let read = match value {
+            serde_yaml::Value::Bool(false) => Some(0),
+            serde_yaml::Value::String(word)
+                if ["off", "no", "false"].contains(&word.to_lowercase().as_str()) =>
+            {
+                Some(0)
+            }
+            number => number.as_u64().and_then(|n| u32::try_from(n).ok()),
+        };
+        match read {
+            Some(handoff_reminder_tokens) => (
+                Self {
+                    handoff_reminder_tokens,
+                },
+                None,
+            ),
+            None => {
+                let problem = format!(
+                    "context.handoff_reminder_tokens: must be a whole number, or `off`. \
+                     The default of {} is used",
+                    config.handoff_reminder_tokens
+                );
+                (config, Some(problem))
+            }
+        }
+    }
+}
+
+/// Never fails: a wrong value here must not cost the rest of `locus.yaml`.
+impl<'de> Deserialize<'de> for ContextConfig {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let block = serde_yaml::Value::deserialize(deserializer)?;
+        Ok(Self::read(&block).0)
+    }
 }
 
 /// How often Locus reminds a session to post to the Floor.
@@ -528,6 +601,23 @@ delegation:
     fn effort_level_serde() {
         let json = serde_json::to_string(&EffortLevel::Comprehensive).unwrap();
         assert_eq!(json, "\"comprehensive\"");
+    }
+
+    #[test]
+    fn the_handoff_reminder_can_be_moved_and_turned_off() {
+        for (block, tokens, wrong) in [
+            ("handoff_reminder_tokens: 300000", 300_000, false),
+            ("handoff_reminder_tokens: off", 0, false),
+            ("handoff_reminder_tokens: 0", 0, false),
+            ("handoff_reminder_tokens: lots", 250_000, true),
+            ("{}", 250_000, false),
+        ] {
+            let (config, problem) = ContextConfig::read(&serde_yaml::from_str(block).unwrap());
+            assert_eq!(config.handoff_reminder_tokens, tokens, "{block}");
+            assert_eq!(problem.is_some(), wrong, "{block}");
+        }
+        let nowhere = ContextConfig::from_file(Path::new("/locus/does/not/exist"));
+        assert_eq!(nowhere, ContextConfig::default());
     }
 
     fn floor_file(content: &str) -> FloorConfig {

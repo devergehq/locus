@@ -68,7 +68,7 @@ them, but the canonical text is still the Algorithm's:
 - **One `allele_sessions_create` at a time**, its result read before the next is issued.
   Never batch creates into a single assistant message. Workers run concurrently either way.
 - **Route down the vehicle table** when allele is not reachable, and announce the row you
-  landed on. A native subagent is permitted as a last resort — it is not forbidden, it is
+  landed on. Except for a lookup, a native subagent is permitted as a last resort — it is not forbidden, it is
   expensive, and taking it silently is the actual failure.
 - **`allele_sessions_status`, never `ListAgents`**, to decide whether a worker has finished.
 - **Every dispatched session is reclaimed** with `allele_sessions_discard`, or recorded as

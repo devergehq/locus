@@ -11,6 +11,19 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **One session, one goal** (DEV-2101). The Algorithm checks whether a new request belongs in this session,
+  keeps work that no criterion needs out of it, and describes a one-page handoff to a fresh one.
+- **A reminder when a session has grown large.** At 250,000 tokens, and for every 50,000 more, a
+  note beside the prompt suggests a handoff at the next finished step.
+  `context.handoff_reminder_tokens` in `locus.yaml` moves it or turns it off.
+
+### Changed
+
+- **Wide read-only searches may use a subagent while Allele is reachable.** Only Claude Code's
+  `Explore` and `web-fetch` types are permitted. Each is announced to the user and logged.
+
 ## [0.5.34] — 2026-12-28
 
 ### Added

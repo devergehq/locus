@@ -289,7 +289,8 @@ impl VehicleAvailability {
                 self.preferred().tier(),
                 self.preferred().as_str(),
                 if self.has_sanctioned_vehicle() {
-                    "Native subagents are denied while a sanctioned vehicle is reachable."
+                    "Native subagents are denied while a sanctioned vehicle is reachable, \
+                     except for lookups (Explore, web-fetch)."
                 } else {
                     "No sanctioned vehicle is reachable, so native subagents are permitted."
                 }
