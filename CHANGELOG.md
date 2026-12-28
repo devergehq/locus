@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.36] — 2026-12-29
+
 ### Added
 
 - **The Dispatcher can review your own pull requests** (DEV-2106). List a repository in
