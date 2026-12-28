@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.33] — 2026-12-28
+
 ### Added
 
 - **A repository's owner can have a sharing guide for evidence.** An evidence page is private, and
