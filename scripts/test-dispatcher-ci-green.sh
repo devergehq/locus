@@ -21,9 +21,9 @@ cat "$GH_FAKE/stderr" >&2
 exit "$(cat "$GH_FAKE/code")"
 EOF
 chmod +x "$work/bin/gh"
-"$work/bin/gh" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 PATH="$work/bin:$PATH"; GH_FAKE="$work"
 export PATH GH_FAKE
+"$work/bin/gh" >/dev/null 2>&1 </dev/null || :   # a first start can be very slow (DEV-2052)
 
 pass=0
 fail=0
