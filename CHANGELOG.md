@@ -18,7 +18,8 @@ refuses to build when they disagree.
   Mac has it. If the session cannot be started, the review is released. When Review Desk cannot be
   reached, a Mac that shares its records starts no review and says why. The poller no longer offers a
   replacement for a session on another Mac. With a Review Desk that cannot take reviews yet, one Mac
-  works as before.
+  works as before, except that you are asked first when Allele lists a session with the review's name
+  that the Dispatcher doesn't know, or when it allowed a start less than a minute ago.
 
 ## [0.5.36] — 2026-12-29
 

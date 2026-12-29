@@ -7032,7 +7032,8 @@ def begun_since(cfg: dict, entry: dict) -> tuple[str | None, bool]:
 
 def finished_sessions(entry: dict) -> set:
     """The sessions that this ledger saw through to the end of a round: `done` was written while
-    each was the one on the review. Allele often still lists them under the review's name."""
+    each was the one on the review. Allele often still lists them under the review's name. That
+    holds for good, also when the entry is set back to `active` with the same session later."""
     done, current = set(), None
     for record in entry.get("history") or []:
         fields = record.get("set") or {}
@@ -7044,7 +7045,9 @@ def finished_sessions(entry: dict) -> set:
 
 def other_sessions(cfg: dict, entry: dict, alone: bool, cleared: list, linked=()) -> tuple:
     """**The rule before every create**: does a session exist that may be on this review already?
-    `((id, its state) or None, doubts)`, a doubt being `(why, what to pass to --instead-of, Mac)`.
+    `((id, its state) or None, doubts, the list that was judged)`, a doubt being `(why, what to
+    pass to --instead-of, Mac)`. A start records that same list: a second reading could hold a
+    session that nobody judged.
 
     `linked` are sessions known to be on it. Then the one in this ledger, and every session that
     Allele lists under the review's name. Those do not count that are gone, that the user has just
@@ -7056,7 +7059,7 @@ def other_sessions(cfg: dict, entry: dict, alone: bool, cleared: list, linked=()
     """
     named, seen = named_sessions(cfg, entry), entry.get("desk_start_seen")
     if named is None and alone:
-        return None, []
+        return None, [], None
     current, over, doubts = entry.get("session_id"), entry.get("desk_start_over"), []
     passed = {str(over)} | finished_sessions(entry) | set(seen if isinstance(seen, list) else [])
     known = [str(s) for s in linked]
@@ -7075,7 +7078,7 @@ def other_sessions(cfg: dict, entry: dict, alone: bool, cleared: list, linked=()
             doubts.append((f"Allele cannot say whether session {sid} still works: {said}", sid, None))
         elif sid in known or (named[sid] and entry.get("desk_start_at") and isinstance(seen, list)):
             # Known, or made since this ledger's last start, under this review's whole name.
-            return (sid, said), []
+            return (sid, said), [], named
         else:
             doubts.append((f"session {sid} has this review's name and is {said}, and this ledger "
                            "does not know it", sid, None))
@@ -7085,7 +7088,19 @@ def other_sessions(cfg: dict, entry: dict, alone: bool, cleared: list, linked=()
         # `release` has not judged that start.
         doubts.append(("a start was allowed less than a minute ago, and Allele's list may not show "
                        "its session yet", "unknown", None))
-    return None, doubts
+    return None, doubts, named
+
+
+def ticket_asked(rd: dict, entry: dict) -> tuple[bool, str]:
+    """Does Review Desk ask for the ticket of this review's held-back findings, and if not, why?"""
+    state, items, detail = review_desk_work(rd, "--repo", canonical_repo(entry["repo"]))
+    if state != "ok":
+        return False, f"it is not known whether Review Desk asks for its ticket: {detail}"
+    if any(isinstance(i, dict) and i.get("kind") == "nits_to_ticket"
+           and str(i.get("pr")) == str(entry["number"]) for i in items):
+        return True, ""
+    return False, ("Review Desk asks for no ticket for it, and `--not-taken` is only for that. "
+                   "Claim it again and take it without `--not-taken`")
 
 
 def take_review(cfg: dict, key: str, instead_of: str | None = None,
@@ -7125,7 +7140,7 @@ def take_review(cfg: dict, key: str, instead_of: str | None = None,
     def start(why: str, taking=None, fresh=False, doubts=(), linked=(), sure=True, **fields) -> dict:
         """The only way to `start`, and so the one place that looks for other sessions first."""
         fields = {"desk_unclear": False, **fields}
-        there, more = other_sessions(cfg, entry, shared is False, cleared, linked)
+        there, more, seen = other_sessions(cfg, entry, shared is False, cleared, linked)
         if there:
             # Kept taken: a session on this Mac is on it.
             return say("session-there", f"Allele says {there[0]} is {there[1]}", "active",
@@ -7150,7 +7165,6 @@ def take_review(cfg: dict, key: str, instead_of: str | None = None,
             fields.pop("desk_new", None)
             return {**say("ask", why, ELSEWHERE if mac else "queued", **fields,
                           **({"taken_by": mac} if mac else {})), "ask_about": about}
-        seen = named_sessions(cfg, entry)
         return say("start", why, "claimed", **{
             "desk_taking": taking, "taken_by": None, "desk_start": taking or "untaken",
             "desk_start_at": int(time.time()), "desk_start_over": entry.get("session_id"),
@@ -7159,6 +7173,9 @@ def take_review(cfg: dict, key: str, instead_of: str | None = None,
     cleared = [i for i in (instead_of or "").split(",") if i]
     shared, about = shares_records()
     if not_taken:
+        asked, detail = ticket_asked(rd, entry)
+        if not asked:
+            return say("no-start", detail)
         # What was taken before stays so: that review is finished.
         return start("the review is posted, and this is about its ticket", desk_new=False,
                      desk_taking=entry.get("desk_taking"), desk_unclear=marked)

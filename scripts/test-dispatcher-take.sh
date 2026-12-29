@@ -46,6 +46,10 @@ if mode == "unreachable":
 if mode == "broken":
     end(2, {"error": {"code": "cannot_open_database", "message": "scripted", "kind": "broken"}})
 review = desk["review"]
+if argv[0] == "work":
+    # Another pull request of the repository always waits for its ticket.
+    end(0, {"work": [{"kind": "nits_to_ticket", "review_id": 99, "pr": 8},
+                     {"kind": desk.get("work") or "draft_sent_back", "review_id": review["id"], "pr": 7}]})
 def taken():
     t = review["taken"]
     return t and {**t, "same_mac": t["mac"] == mac}
@@ -97,7 +101,7 @@ class Mac:
         (self.inst / "runtime" / "ledger").mkdir(parents=True)
         (self.home / ".millryte").mkdir()
         self.config({})
-        self.sessions = {}
+        self.sessions, self.appears = {}, {}
         self.allele()
         self.claim()
 
@@ -131,9 +135,10 @@ class Mac:
         if self.sessions is None:
             return {"result": "error", "code": "internal", "message": "scripted"}
         if asked["op"] == "sessions_list":
-            return {"result": "sessions", "sessions": [
-                {"session_id": i, "name": n, "state": s, "dispatched": True}
-                for i, (n, s) in self.sessions.items()]}
+            listed = [{"session_id": i, "name": n, "state": s, "dispatched": True}
+                      for i, (n, s) in self.sessions.items()]
+            self.sessions.update(self.appears)   # just after this reading
+            return {"result": "sessions", "sessions": listed}
         name, state = self.sessions.get(asked["session_id"], (None, None))
         if not state:
             return {"result": "error", "code": "session_not_found", "message": "none"}
@@ -203,7 +208,7 @@ class Take(unittest.TestCase):
 
     def desk(self, **new):
         now = json.loads(self.desk_file.read_text()) if self.desk_file.exists() else {}
-        now.update({k: v for k, v in new.items() if k in ("mode", "calls", "takings")})
+        now.update({k: v for k, v in new.items() if k in ("mode", "calls", "takings", "work")})
         now["review"] = {**now.get("review", {}), **new.get("review", {})}
         self.desk_file.write_text(json.dumps(now))
         return now
@@ -443,6 +448,7 @@ class Take(unittest.TestCase):
     def test_every_way_to_a_start_looks_at_the_list(self):
         self.alone(self.laptop)
         self.laptop.sessions["hand"] = ("Review #7 acme/web", "running")
+        self.desk(work="nits_to_ticket")
         for way in ("off", "old", "broken", "lost", "ticket", "taken"):
             with self.subTest(way):
                 self.laptop.config({"mode": "off"} if way == "off" else {})
@@ -487,7 +493,7 @@ class Take(unittest.TestCase):
         self.laptop.take()
         self.laptop.starts("s1")
         self.laptop.put("status=done")
-        self.desk(review={"posted": True, "started": True})
+        self.desk(review={"posted": True, "started": True}, work="nits_to_ticket")
         self.laptop.claim()
         before = self.calls("take")
         self.assertEqual(self.laptop.take("--not-taken")["verdict"], "start")
@@ -496,6 +502,28 @@ class Take(unittest.TestCase):
         # And a failed create does not release the finished review.
         self.laptop.release()
         self.assertEqual((self.holder(), self.calls("release")), ("Laptop", 0))
+
+    def test_an_ordinary_review_is_never_started_untaken(self):
+        for work, mode in ((None, {}), ("brief_settled", {}), ("draft_approved", {}),
+                           ("nits_to_ticket", {"list": "broken"})):
+            with self.subTest(work=work, mode=mode):
+                self.desk(work=work, mode=mode)
+                self.laptop.claim()
+                self.assertEqual(self.laptop.take("--not-taken")["verdict"], "no-start")
+        self.assertEqual(self.calls("take"), 0)
+
+    def test_a_done_session_on_this_very_round_still_counts(self):
+        self.laptop.take()
+        self.laptop.starts("s1")
+        self.laptop.put("status=done")
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["session_id"], "s1")
+
+    def test_a_session_that_appears_while_a_start_is_judged_is_found_later(self):
+        self.laptop.appears = {"late": ("Review #7 acme/web", "running")}
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["session_id"], "late")
 
     def test_after_a_crash_the_session_that_is_found_keeps_the_taking(self):
         self.stopped_after_the_create(600)

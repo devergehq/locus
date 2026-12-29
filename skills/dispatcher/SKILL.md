@@ -138,7 +138,7 @@ does not subdivide per mode, per ticket or per dispatch — and a brief whose li
    - A review `claimed` without a `session_id`: you were stopped between the claim and the create.
      `D take <KEY>` and follow its verdict; don't set it to `lost`.
    - A review marked `ASKED`: a question your principal has not answered. Name it once in your
-     summary. `desk_asked` in `D ledger get <KEY>` has the `why` and the `ask_about`.
+     summary. `desk_asked` in `D ledger get <KEY>` has the `why`, and `about` is the `ask_about`.
    - A session alive but its entry `done`: list it for your principal; it may be ready to discard.
    - A session alive on a review key whose entry says `merged`: that worker finished and said
      so before you were started. Discard it under `## Never`'s exception — check
@@ -305,11 +305,13 @@ about a review.**
 - **Yes, but no place is free:** `D ledger put <KEY> desk_yes=true --note "<their words>"`, and **no
   `status`**, which would end the question. `D ledger list` then marks it `YES`. When a place is free,
   read `desk_asked.about` with `D ledger get <KEY>`, then do the same as for a yes.
+  If the poller offers the review again before that, the yes no longer counts: see the last point.
 - **No:** `D ledger put <KEY> status=skipped --by principal --note "<their words>"`.
 - **No answer yet:** leave it. Don't ask again, and don't take it from the queue. `D ledger list` marks
   it `ASKED`. The poller is silent about it until something about the review changes.
-- **The poller offers it again all the same:** something changed, such as a new commit. Claim and take
-  it as usual. If that is an `ask` again, it is a new question: ask once more, and say what changed.
+- **The poller offers it again all the same:** something changed, such as a new commit. Read `desk_asked`
+  before you claim, because the claim clears it: `head` is the commit you asked about. Then claim and
+  take it as usual. If that is an `ask` again, it is a new question: ask once more, and say what changed.
 
 An exit without a verdict is a `no-start`. **Never work around a verdict**, and never run
 `review-desk review take` or `release` yourself.
@@ -324,11 +326,14 @@ after all. If the create ended without a clear answer, wait a minute first.
 | `kept`, with `"status": "queued"` | It stays taken by this Mac. Tell your principal the `why`. The poller offers it again. |
 
 A finished review stays taken: that tells a late dispatcher that somebody did it. Never release one.
+A session that finished a round no longer counts for the next, also if you set it back to `active`.
 
 **`nits_to_ticket` is not taken**, because it comes after the post, and a posted review cannot be
 taken. Claim it and run `D take <KEY> --not-taken`: the same verdicts, and the review stays as it is.
-Keep `--not-taken` when you take it again after a yes. The poller offers it only on the Mac that has the review or its session. If that Mac is
-gone for good, your principal can release the review on its Review Desk page. **You are then offered
+Keep `--not-taken` when you take it again after a yes. It gets `no-start` for a review whose ticket
+Review Desk doesn't ask for. If the create fails, `D release <KEY>` is right here too: it queues the
+ticket again and leaves the review taken. The poller offers the ticket only on the Mac that has the
+review or its session. If that Mac is gone for good, your principal can release the review on its Review Desk page. **You are then offered
 it only if this Mac saw, before the release, that the other one had it.** If no offer comes within
 `limits.reemit_after_secs`, or there is nothing to release on the page, tell your principal to open a
 session of their own and ask it: "File the held-back findings of review <review_desk_id> as one
