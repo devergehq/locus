@@ -964,7 +964,12 @@ elif argv[:2] == ["review", "show"]:
         # A build that has never heard of `review show`: clap's own refusal, code `usage`, which
         # is a different fact from a review that is gone.
         refuse("usage", "error: unrecognized subcommand 'show'")
-    print(json.dumps(document(review)))
+    doc = document(review)
+    # DEV-2003: who has the review, as `taken` and `session_on`. No file is a Review Desk from
+    # before it, which answers without either.
+    if (work / "rd.taken").exists():
+        doc.update(json.loads((work / "rd.taken").read_text()))
+    print(json.dumps(doc))
 else:
     # Loud, not null: a call site this stand-in has never seen must not pass by being answered.
     print("stand-in review: unhandled call: %s" % " ".join(argv), file=sys.stderr)
@@ -1188,6 +1193,7 @@ PY
   # cannot record a request, which is a test passing on the previous one's setup.
   rm -f "$work/rd.requests.json" "$work/rd.requested.mode"
   # DEV-2106's: the principal's own pull requests.
+  rm -f "$work/rd.taken"
   rm -f "$work/world.json" "$work/self.mode" "$work/self.hide" "$work/self.one.fail"
   unset NOMAP 2>/dev/null || true
   echo drafting > "$work/rd.draft.status"

@@ -171,7 +171,7 @@ are written to, the blind pass's brief, and a worked example. Read it before you
     the `review-craft` skill, must pass. Paste the final output in your report. It reads only what
     is posted, so once your principal's review is up, run it again with `--review-id <id>` from the
     post's response and fix what it names by editing the review, not by posting another.
-14. `D ledger put <KEY> status=done head_sha=<sha>` → message the Dispatcher: `Review #<n> ready`.
+14. `D ledger put <KEY> status=done head_sha=<sha>` → message the Dispatcher: `Review #<n> <owner/repo> ready`.
 15. Wait. Your principal will push back, ask questions, and edit. That conversation is the review.
 
 ## With Review Desk

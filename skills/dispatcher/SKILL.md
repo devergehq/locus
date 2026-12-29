@@ -135,6 +135,10 @@ does not subdivide per mode, per ticket or per dispatch — and a brief whose li
    already in force, and your start-up must not stop over a number.
 2. `D status`, then reconcile against `allele_sessions_list`:
    - A ledger entry marked alive whose session is gone: handle as `session_lost` (below).
+   - A review `claimed` without a `session_id`: you were stopped between the claim and the create.
+     `D take <KEY>` and follow its verdict; don't set it to `lost`.
+   - A review marked `ASKED`: a question your principal has not answered. Name it once in your
+     summary. `desk_asked` in `D ledger get <KEY>` has the `why`, and `about` is the `ask_about`.
    - A session alive but its entry `done`: list it for your principal; it may be ready to discard.
    - A session alive on a review key whose entry says `merged`: that worker finished and said
      so before you were started. Discard it under `## Never`'s exception — check
@@ -188,10 +192,10 @@ does not subdivide per mode, per ticket or per dispatch — and a brief whose li
   could not be read, which is not the same as headroom.
 - At the cap: `D ledger put <KEY> status=queued ... --by dispatcher`. The poller re-emits queued
   items every 15 minutes. Whenever a worker reports done, failed or stopped, check
-  `D ledger list` for `queued` items and dispatch the oldest.
+  `D ledger list` for `queued` items and dispatch the oldest that is not marked `ASKED`. One marked `YES` may go.
 - allele also caps dispatched sessions globally, and finished-but-not-discarded sessions count
   against that cap. If `allele_sessions_create` returns a capacity error, revert the claim (put the
-  trigger label back, set status `queued`) and say which `done` sessions could be let go.
+  trigger label back and set status `queued`; for a review, `D release <KEY>`) and say which `done` sessions could be let go.
 
 ## Dispatching a Linear ticket (`linear_trigger`)
 
@@ -271,10 +275,79 @@ Four things follow, and three of them are ways to get it wrong:
    (`allele_projects_list`), else ask.
 2. `D ledger put <KEY> mode=review status=claimed repo=<repo> number=<n> title="<title>" url=<url>
    author=<author> head_sha=<sha> "why=review requested from <you> by <author>" --by dispatcher`
-3. `D brief <KEY>` → `allele_sessions_create(project, name: "Review #<n>", prompt: <brief>, orchestration: allele.orchestration.review, group: <the brief's group>)`,
+3. **`D take <KEY>`**, and go on only on the verdict `start`. See **Take it before you start it** below.
+4. `D brief <KEY>` → `allele_sessions_create(project, name: "Review #<n> <owner/repo>", prompt: <brief>, orchestration: allele.orchestration.review, group: <the brief's group>)`,
    then verify it exactly as in step 5 above: one create at a time. The group is `review` unless
-   the instance says otherwise, and `group` is passed only if your tool lists it.
-4. `D ledger put <KEY> session_id=… session_name=… reply_to=… group=<the group you passed, or ""> status=active --by dispatcher`.
+   the instance says otherwise, and `group` is passed only if your tool lists it. **Keep that name
+   exactly**: it is how a session is found again when a create ends without an answer.
+5. `D ledger put <KEY> session_id=… session_name=… reply_to=… group=<the group you passed, or ""> status=active --by dispatcher`.
+
+### Take it before you start it
+
+Several dispatchers can see the same review request, also on two Macs that share one Review Desk.
+`D take` takes the review there first, so only one of them starts a session. **Run it for every
+review you are about to start a session for**, a replacement and a second round too, right after the
+claim. It also looks in Allele's list for a session that has this review's name. **There is no create
+for a review without its `start`.** It writes the ledger itself and prints one line. `review` in it is `owner/repo#number`: **use that name whenever you tell your principal
+about a review.**
+
+| `verdict` | What you do | Ledger now |
+|---|---|---|
+| `start` | Go on with the brief and the create. | `claimed` |
+| `elsewhere` | Start nothing. `taken_by` says who has it. Go on with the next item. The poller offers it again if it is released. If `taken_by` is another dispatcher on this Mac and your principal knows of none, tell them: they can release it on its Review Desk page. | `elsewhere` |
+| `session-there` | Start nothing. `session_id` is a live session on this Mac that is already on it. If you came with news for it, SendMessage it. | `active` |
+| `ask` | Start nothing. Ask your principal once, with the whole `why`, whether to start a session here. See below. | `queued`, or `elsewhere` when a session on another Mac began it |
+| `no-start` | Start nothing. Tell your principal the `why`, once. | `queued`, and the poller offers it again; `done` when this commit's review is already posted |
+
+**After an `ask`:**
+
+- **Yes:** claim it again (step 2), then `D take <KEY> --instead-of <ask_about>`, with all of `ask_about`.
+- **Yes, but no place is free:** `D ledger put <KEY> desk_yes=true --note "<their words>"`, and **no
+  `status`**, which would end the question. `D ledger list` then marks it `YES`. When a place is free,
+  read `desk_asked.about` with `D ledger get <KEY>`, then do the same as for a yes.
+  If the poller offers the review again before that, the yes no longer counts: see the last point.
+- **No:** `D ledger put <KEY> status=skipped --by principal --note "<their words>"`.
+- **No answer yet:** leave it. Don't ask again, and don't take it from the queue. `D ledger list` marks
+  it `ASKED`. The poller is silent about it until something about the review changes.
+- **The poller offers it again all the same:** something changed, such as a new commit. Read `desk_asked`
+  before you claim, because the claim clears it: `head` is the commit you asked about. Then claim and
+  take it as usual. If that is an `ask` again, it is a new question: ask once more, and say what changed.
+
+An exit without a verdict is a `no-start`. **Never work around a verdict**, and never run
+`review-desk review take` or `release` yourself.
+
+**The create failed:** `D release <KEY>`. It looks in Allele's list for a session that was made
+after all. If the create ended without a clear answer, wait a minute first.
+
+| `verdict` | What you do |
+|---|---|
+| `released` | Another dispatcher can have it. It is queued here too. |
+| `kept`, with `"status": "active"` | A session for this review was made. The ledger has only its id. Verify it as in step 4, then do step 5 without `reply_to`, which only a create's answer gives. |
+| `kept`, with `"status": "queued"` | It stays taken by this Mac. Tell your principal the `why`. The poller offers it again. |
+
+A finished review stays taken: that tells a late dispatcher that somebody did it. Never release one.
+A session that finished a round no longer counts for the next, also if you set it back to `active`.
+
+**`nits_to_ticket` is not taken**, because it comes after the post, and a posted review cannot be
+taken. Claim it and run `D take <KEY> --not-taken`: the same verdicts, and the review stays as it is.
+Keep `--not-taken` when you take it again after a yes. It gets `no-start` for a review whose ticket
+Review Desk doesn't ask for. If the create fails, `D release <KEY>` is right here too: it queues the
+ticket again and leaves the review taken. The poller offers the ticket only on the Mac that has the
+review or its session. If that Mac is gone for good, your principal can release the review on its Review Desk page. **You are then offered
+it only if this Mac saw, before the release, that the other one had it.** If no offer comes within
+`limits.reemit_after_secs`, or there is nothing to release on the page, tell your principal to open a
+session of their own and ask it: "File the held-back findings of review <review_desk_id> as one
+ticket, and record it with `review-desk review nit-ticket`." It has to look in Linear first, because
+the lost Mac may have filed that ticket already.
+
+**With a Review Desk that cannot take reviews yet, one Mac works as before**: the verdict is `start`.
+With a newer one, one Mac takes its reviews too, and three things change: a second dispatcher on it
+gets `elsewhere`; a commit that Review Desk refuses, because its review is already posted or
+dismissed or a newer commit is there, gets `no-start`; and you may get an `ask` after a restart.
+**Also new with any Review Desk:** an `ask` when Allele lists a session with this review's name that
+this ledger does not know, or when the last start is less than a minute old. A
+Mac that shares its records with another one also gets `no-start` when Review Desk cannot be reached
+or is too old, because then nothing would stop both from starting.
 
 **A merged or closed pull request never reaches you as a `review_request`**, and nothing is
 asked of you about one. The poller asks GitHub for each row's state in the search it already
@@ -319,7 +392,7 @@ one is waiting on a human and must not be given a second session, and `skipped`,
 `github.self_review_repos` lists repositories where a pull request your principal wrote gets a
 review when it is marked ready. It is empty until they fill it in, and then nothing here applies.
 The event is an ordinary `review_request` with `"self_review": true`, and **you dispatch it with
-the same four steps**. `D brief` tells the worker that your principal is the author.
+the same steps**. `D brief` tells the worker that your principal is the author.
 
 - **The cap is yours to keep.** A stack can become ready all at once and arrive as many events in
   one tick. Nothing in `dispatcher.py` stops you at `limits.max_workers`: above it, set
@@ -360,7 +433,8 @@ database path and whether the dashboard answers.
 
 **Loud never blocks, and "found" is never remembered.** No Review Desk failure may stop a review
 being prepared or leave a session waiting for ever; the fallback is always the old behaviour,
-said once. And there is no cached verdict about whether it is installed — every answer comes
+said once. **One exception: a Mac that shares its records with another starts no review without
+Review Desk**, because the other Mac could start the same one. And there is no cached verdict about whether it is installed — every answer comes
 from the call being made at the time, so an install you fix is used on the very next poll and one
 that breaks is reported on the very next poll.
 
@@ -373,9 +447,9 @@ each exactly as you dispatch a `review_request`, with three differences:
 1. `D ledger put <KEY> … review_desk_id=<the event's review_desk_id> …` **in the claim**. That
    field is what makes the worker's watcher poll the review, and what makes `D brief` tell a
    replacement what it is resuming. Without it the replacement starts the review again.
-2. The ledger entry is the claim, written **before** `allele_sessions_create`, exactly as now.
-   Review Desk has no lease and says so — two polls both see the same item, and the only thing
-   that stops both dispatching is your claim landing first.
+2. The claim is written **before** `allele_sessions_create`, and `D take` comes between them,
+   exactly as for a `review_request`. Put the event's `head_sha` in the claim: it is what is taken.
+   An item another Mac has is not offered to you.
 3. Count the prior `lost` notes in the ledger history against `limits.max_lost_retries`, as the
    `session_lost` row does. An item stays on Review Desk's list until the work moves it, so a
    review whose session keeps dying would otherwise be re-dispatched every fifteen minutes for
@@ -670,4 +744,5 @@ Don't push-notify claims, or anything your principal is clearly watching live.
   can come back to the session about it. An open one can, and a Linear ticket always can.
 - Dispatch past the cap, or dispatch the same key twice. The ledger and the working label are
   the lock; check both.
+- Start a session for a review without the verdict `start` from `D take`.
 - Use native Task/Agent subagents.
