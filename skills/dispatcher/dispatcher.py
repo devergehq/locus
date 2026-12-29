@@ -26,7 +26,7 @@ one instance installed. `doctor` prints both roots.
   label ISSUE STATE [--state NAME]       Set the ticket's one Agent-group label ('none' clears).
   comment ISSUE [--key KEY] [--mode M] [--reply-to ID]   Signed Linear comment, body on stdin.
   brief KEY                              Print the dispatch prompt for the ledger entry KEY.
-  take KEY [--instead-of SESSION]        May a session be started for this claimed review? Takes it
+  take KEY [--instead-of ID] [--not-taken]  May a session be started for this claimed review? Takes it
                                          in Review Desk first, so that two dispatchers never start
                                          the same one. Exits 0 only on the verdict `start`.
   release KEY                            The session could not be created: let another have it.
@@ -5280,7 +5280,7 @@ class Poller:
         entry = ledger.get(key) or {}
         if self.another_mac(item, entry, every):
             return
-        if kind != "nits_to_ticket" \
+        if (kind == "nits_to_ticket") == bool((entry.get("desk_asked") or {}).get("not_taken")) \
                 and self.still_asked(entry, item.get("head_sha"), item.get("entered_at")) \
                 and (item.get("taken") or {}).get("id") == entry["desk_asked"].get("taken"):
             return
@@ -6916,6 +6916,8 @@ Start now: read the two brief files, then begin.""")
 
 # Millryte's own launcher waits up to 60 seconds for an update, or for the link to the other Mac.
 TAKE_TIMEOUT = 90
+# How long after a start Allele's list may not show the session yet, in seconds.
+CREATE_SETTLES = 60
 
 
 def shares_records() -> tuple[bool | None, str]:
@@ -7028,7 +7030,66 @@ def begun_since(cfg: dict, entry: dict) -> tuple[str | None, bool]:
     return (ours[0], True) if ours else (None, not new)
 
 
-def take_review(cfg: dict, key: str, instead_of: str | None = None) -> dict:
+def finished_sessions(entry: dict) -> set:
+    """The sessions that this ledger saw through to the end of a round: `done` was written while
+    each was the one on the review. Allele often still lists them under the review's name."""
+    done, current = set(), None
+    for record in entry.get("history") or []:
+        fields = record.get("set") or {}
+        current = fields.get("session_id", current)
+        if fields.get("status") in ("done", "merged") and current:
+            done.add(str(current))
+    return done
+
+
+def other_sessions(cfg: dict, entry: dict, alone: bool, cleared: list, linked=()) -> tuple:
+    """**The rule before every create**: does a session exist that may be on this review already?
+    `((id, its state) or None, doubts)`, a doubt being `(why, what to pass to --instead-of, Mac)`.
+
+    `linked` are sessions known to be on it. Then the one in this ledger, and every session that
+    Allele lists under the review's name. Those do not count that are gone, that the user has just
+    said yes about, that finished an earlier round, and that were there at the last start, because
+    that start judged them. One that this ledger cannot explain is a question.
+
+    A list that cannot be read is a question too, but not for a Mac on its own: the create goes
+    through the same Allele, which then says itself that it cannot.
+    """
+    named, seen = named_sessions(cfg, entry), entry.get("desk_start_seen")
+    if named is None and alone:
+        return None, []
+    current, over, doubts = entry.get("session_id"), entry.get("desk_start_over"), []
+    passed = {str(over)} | finished_sessions(entry) | set(seen if isinstance(seen, list) else [])
+    known = [str(s) for s in linked]
+    if current and str(current) not in passed:
+        known.append(str(current))
+    if named is None and "unknown" not in cleared:
+        doubts.append(("Allele's list of sessions cannot be read, so a session for it may exist",
+                       "unknown", None))
+    for sid in dict.fromkeys([*known, *(s for s in sorted(named or {}) if s not in passed)]):
+        if sid in cleared:
+            continue
+        verdict, said = allele_session_status(cfg, sid)
+        if verdict == "gone":
+            continue
+        if verdict != "there":
+            doubts.append((f"Allele cannot say whether session {sid} still works: {said}", sid, None))
+        elif sid in known or (named[sid] and entry.get("desk_start_at") and isinstance(seen, list)):
+            # Known, or made since this ledger's last start, under this review's whole name.
+            return (sid, said), []
+        else:
+            doubts.append((f"session {sid} has this review's name and is {said}, and this ledger "
+                           "does not know it", sid, None))
+    if (entry.get("desk_start") and (not current or current == over) and "unknown" not in cleared
+            and time.time() - (entry.get("desk_start_at") or 0) < CREATE_SETTLES
+            and not any(d[1] == "unknown" for d in doubts)):
+        # `release` has not judged that start.
+        doubts.append(("a start was allowed less than a minute ago, and Allele's list may not show "
+                       "its session yet", "unknown", None))
+    return None, doubts
+
+
+def take_review(cfg: dict, key: str, instead_of: str | None = None,
+                not_taken: bool = False) -> dict:
     """May a session be started for this claimed review? Writes the ledger, returns the verdict.
 
       start          yes. The review is this dispatcher's, or there is nobody to share it with.
@@ -7040,6 +7101,8 @@ def take_review(cfg: dict, key: str, instead_of: str | None = None) -> dict:
 
     **A review this call took is released again when no session follows**, or nobody could start
     one. One that was taken before, or whose answer was lost, is never released here.
+
+    `not_taken` is for `nits_to_ticket`: a posted review cannot be taken. Everything else holds.
     """
     entry = ledger_get(key) or {}
     if entry.get("mode") != "review" or not entry.get("repo") or not entry.get("number"):
@@ -7052,21 +7115,55 @@ def take_review(cfg: dict, key: str, instead_of: str | None = None) -> dict:
     marked = bool(entry.get("desk_unclear"))
 
     def say(verdict: str, why: str, status: str = "queued", **fields) -> dict:
-        ledger_put(key, {"status": status, "desk_unclear": marked, "desk_asked": None, **fields},
+        ledger_put(key, {"status": status, "desk_unclear": marked, "desk_asked": None,
+                         "desk_yes": None, **fields},
                    by="dispatcher", note=f"take: {verdict}: {why}")
         shown = {k: fields[k] for k in ("taken_by", "session_id") if fields.get(k)}
         return {"verdict": verdict, "key": key, "review": named, "status": status,
                 "why": f"{named}: {why}", **shown}
 
-    def start(why: str, taking=None, **fields) -> dict:
+    def start(why: str, taking=None, fresh=False, doubts=(), linked=(), sure=True, **fields) -> dict:
+        """The only way to `start`, and so the one place that looks for other sessions first."""
+        fields = {"desk_unclear": False, **fields}
+        there, more = other_sessions(cfg, entry, shared is False, cleared, linked)
+        if there:
+            # Kept taken: a session on this Mac is on it.
+            return say("session-there", f"Allele says {there[0]} is {there[1]}", "active",
+                       session_id=there[0], **{"desk_taking": taking, **fields})
+        doubts = [d for d in [*doubts, *more] if d[1] not in cleared]
+        if doubts:
+            # One question about all of it.
+            why, mac = "; ".join(d[0] for d in doubts), next((d[2] for d in doubts if d[2]), None)
+            about = ",".join(dict.fromkeys([*cleared, *(d[1] for d in doubts)]))
+            keeps, fields["desk_unclear"] = taking, marked or fields["desk_unclear"]
+            if fresh:
+                # Released, because this very call took it, so that it is nobody's again.
+                left, _, said = take_call(rd, "release", "--review", str(fields["desk_review"]))
+                keeps, fields["desk_unclear"] = (None, False) if left == "ok" else (keeps, True)
+                if keeps:
+                    why += f". It could not be released ({said}), so it is still taken on this Mac"
+            asked = {"at": int(time.time()), "head": entry.get("head_sha"), "about": about,
+                     "why": why, "taken": keeps, "not_taken": not_taken}
+            # Not `sure`: it is not this dispatcher's until the user has said so.
+            fields = {"desk_taking": keeps if sure else None, **fields, "desk_asked": asked}
+            fields.pop("review_desk_id", None)
+            fields.pop("desk_new", None)
+            return {**say("ask", why, ELSEWHERE if mac else "queued", **fields,
+                          **({"taken_by": mac} if mac else {})), "ask_about": about}
         seen = named_sessions(cfg, entry)
-        return say("start", why, "claimed", desk_taking=taking, desk_unclear=False, taken_by=None,
-                   desk_start=taking or "untaken", desk_start_over=entry.get("session_id"),
-                   desk_start_seen=None if seen is None else sorted(seen), **fields)
+        return say("start", why, "claimed", **{
+            "desk_taking": taking, "taken_by": None, "desk_start": taking or "untaken",
+            "desk_start_at": int(time.time()), "desk_start_over": entry.get("session_id"),
+            "desk_start_seen": None if seen is None else sorted(seen), **fields})
 
+    cleared = [i for i in (instead_of or "").split(",") if i]
+    shared, about = shares_records()
+    if not_taken:
+        # What was taken before stays so: that review is finished.
+        return start("the review is posted, and this is about its ticket", desk_new=False,
+                     desk_taking=entry.get("desk_taking"), desk_unclear=marked)
     if review_desk_off(rd):
         return start("Review Desk is switched off for this instance")
-    shared, about = shares_records()
     can, detail = can_take(rd)
     if can != "yes":
         if shared is False:
@@ -7098,7 +7195,8 @@ def take_review(cfg: dict, key: str, instead_of: str | None = None) -> dict:
             state, detail = "unclear", "the answer of `review take` could not be read"
 
     if state in ("unclear", "not_done") and shared is False:
-        return start(f"as before: Review Desk cannot be used ({detail})")
+        return start(f"as before: Review Desk cannot be used ({detail})",
+                     desk_unclear=marked or state == "unclear")
     if state == "unclear":
         # It may be ours now. Nothing is started and nothing released: the next take says
         # `already_yours`, and `desk_unclear` then says that no session was started for it.
@@ -7130,76 +7228,38 @@ def take_review(cfg: dict, key: str, instead_of: str | None = None) -> dict:
     else:
         begun = doc["started"]
 
-    # Which sessions may be on it already, and what cannot be told: `(why, id to pass, Mac)`.
-    cleared = [i for i in (instead_of or "").split(",") if i]
-    sessions, doubts = [], []
+    # What cannot be told about it: `(why, what to pass to --instead-of, Mac)`. `start` looks for the
+    # sessions on this Mac itself.
+    doubts, linked = [], str(review.get("session_id") or "")
+    known = [linked] if begun and linked else []
     if lost:
         doubts.append((f"it was taken on this Mac in the workspace {taken.get('workspace')}, most "
                        "likely by this dispatcher before it was started again, and no session is "
                        "known for it", "unknown", None))
-    elif not fresh and entry.get("desk_start") == taken["id"]:
-        # First of all, also after a lost answer: that start may have made a session.
-        sid, certain = begun_since(cfg, entry)
-        if sid:
-            sessions.append(sid)
-        elif not certain:
-            doubts.append(("a session may have been made for it, and Allele's list does not "
-                           "settle it", "unknown", None))
-    elif not fresh and not begun and not marked:
+    elif not fresh and not begun and not marked and entry.get("desk_start") != taken["id"]:
         doubts.append(("it is taken in this dispatcher's name, and this ledger does not say what "
                        "became of it", "unknown", None))
-    linked = str(review.get("session_id") or "")
-    if begun and linked and linked not in cleared:
-        if shared is False:
-            sessions.append(linked)
-        else:
-            looked, full, said = take_call(rd, "show", "--review", str(rid))
-            on = full.get("session_on") if looked == "ok" else None
-            if not isinstance(on, dict) or not isinstance(on.get("same_mac"), bool):
-                doubts.append((f"session {linked} began it, and it is not known on which Mac "
-                               f"({said or 'Review Desk does not say'})", linked, None))
-            elif on["same_mac"]:
-                sessions.append(linked)
-            else:
-                mac = on.get("mac_name") or "another Mac"
-                doubts.append((f"a session on {mac} began it, and only that Mac can say whether it "
-                               "still works", linked, mac))
-    elif begun and not linked and not sessions:
-        if entry.get("session_id"):
-            sessions.append(str(entry["session_id"]))
-        else:
-            doubts.append(("somebody began it without saying which session", "unknown", None))
-    for sid in dict.fromkeys(sessions):
-        if sid in cleared:
-            continue
-        verdict, said = allele_session_status(cfg, sid)
-        if verdict == "there":
-            # Kept taken: a session on this Mac is on it.
-            return say("session-there", f"Allele says {sid} is {said}", "active", session_id=sid,
-                       desk_taking=taken["id"], desk_unclear=False, **ours)
-        if verdict != "gone":
-            doubts.append((f"Allele cannot say whether session {sid} still works: {said}", sid, None))
-    doubts = [d for d in doubts if d[1] not in cleared]
-    if doubts:
-        # One question about all of it. Released if this very call took it, so that it is nobody's.
-        why, there = "; ".join(d[0] for d in doubts), next((d[2] for d in doubts if d[2]), None)
-        about = ",".join(dict.fromkeys([*cleared, *(d[1] for d in doubts)]))
-        keeps, unclear = taken["id"], marked
-        if fresh:
-            left, _, said = take_call(rd, "release", "--review", str(rid))
-            keeps, unclear = (None, False) if left == "ok" else (keeps, True)
-            if keeps:
-                why += f". It could not be released ({said}), so it is still taken on this Mac"
-        answer = say("ask", why, ELSEWHERE if there else "queued", **ours, desk_unclear=unclear,
-                     desk_taking=None if lost else keeps, **({"taken_by": there} if there else {}),
-                     desk_asked={"at": int(time.time()), "head": head, "about": about, "why": why,
-                                 "taken": keeps})
-        return {**answer, "ask_about": about}
+    if known and linked not in cleared and shared is not False:
+        looked, full, said = take_call(rd, "show", "--review", str(rid))
+        on = full.get("session_on") if looked == "ok" else None
+        if not isinstance(on, dict) or not isinstance(on.get("same_mac"), bool):
+            known = []
+            doubts.append((f"session {linked} began it, and it is not known on which Mac "
+                           f"({said or 'Review Desk does not say'})", linked, None))
+        elif not on["same_mac"]:
+            known, mac = [], on.get("mac_name") or "another Mac"
+            doubts.append((f"a session on {mac} began it, and only that Mac can say whether it "
+                           "still works", linked, mac))
+    elif begun and not linked and not entry.get("session_id"):
+        doubts.append(("somebody began it without saying which session", "unknown", None))
+    if entry.get("session_id") and entry.get("desk_start") == taken["id"] \
+            and entry["session_id"] != entry.get("desk_start_over"):
+        known.append(entry["session_id"])   # on this very round, also when it calls itself done
     # Only a review that was begun is resumed: `brief` tells the worker so by `review_desk_id`.
     # One that nobody began holds no work, so a failed create may release it.
-    return start(f"review {rid} is taken for this dispatcher", taken["id"],
-                 desk_new=fresh or (state == "ok" and not begun),
-                 **ours, **({"review_desk_id": rid} if begun else {}))
+    return start(f"review {rid} is taken for this dispatcher", taken["id"], fresh, doubts, known,
+                 sure=not lost, desk_new=fresh or (state == "ok" and not begun), **ours,
+                 **({"review_desk_id": rid} if begun else {}))
 
 
 def release_review(cfg: dict, key: str) -> dict:
@@ -7225,7 +7285,8 @@ def release_review(cfg: dict, key: str) -> dict:
         return say("kept", f"session {sid} was made for it", "active", session_id=sid)
     if not certain:
         return say("kept", "Allele does not settle whether a session was made")
-    # Certain from here on: no session followed the last start.
+    # No session followed the last start, as far as Allele knows. One may still come up, so
+    # `desk_start_at` and `desk_start_seen` stay, and the next take looks again.
     none = {"desk_start": None, "desk_unclear": True}
     if not entry.get("desk_taking"):
         return say("released", "it was started without being taken", **none)
@@ -7241,7 +7302,7 @@ def release_review(cfg: dict, key: str) -> dict:
 
 
 def cmd_take(args) -> None:
-    answer = take_review(load_config(), args.key, args.instead_of)
+    answer = take_review(load_config(), args.key, args.instead_of, args.not_taken)
     print(json.dumps(answer, ensure_ascii=False))
     raise SystemExit(0 if answer["verdict"] == "start" else 1)
 
@@ -7354,6 +7415,8 @@ def cmd_review_posted(args) -> None:
 def ledger_who(entry: dict) -> str:
     """The last column of a list: the session, or the open question, or who else has the review."""
     if entry.get("desk_asked"):
+        if entry.get("desk_yes"):
+            return f"YES, waits for a place: {entry.get('repo')}#{entry.get('number')}"
         return f"ASKED, no answer yet: {entry.get('repo')}#{entry.get('number')}"
     return entry.get("session_name") or entry.get("taken_by") or "-"
 
@@ -8645,6 +8708,8 @@ def main() -> None:
     p.add_argument("--instead-of", dest="instead_of", metavar="SESSION",
                    help="the user said yes to the question of the verdict `ask`: its `ask_about`, "
                         "whole, also when it names several with commas between them")
+    p.add_argument("--not-taken", dest="not_taken", action="store_true",
+                   help="for `nits_to_ticket`: do not take the review, only look for other sessions")
     p.set_defaults(fn=cmd_take)
 
     p = sub.add_parser("release", parents=[common],

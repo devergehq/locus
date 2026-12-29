@@ -166,6 +166,12 @@ class Mac:
     def take(self, *more):
         return self.ask("take", "gh-web-7", *more)
 
+    def later(self):
+        """The last start was ten minutes ago, and the review is claimed again."""
+        if self.entry().get("desk_start_at"):
+            self.put("desk_start_at=%d" % (time.time() - 600))
+        self.claim()
+
     def release(self):
         return self.ask("release", "gh-web-7")
 
@@ -363,6 +369,161 @@ class Take(unittest.TestCase):
         self.laptop.claim()
         self.assertEqual(self.laptop.take()["session_id"], "made")
 
+    def stopped_after_the_create(self, seconds_ago):
+        """`start` was given and the create sent, and the session is not in the ledger."""
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+        self.laptop.put("desk_start_at=%d" % (time.time() - seconds_ago))
+        self.laptop.claim()
+
+    def test_stopped_after_the_create_and_allele_shows_the_session(self):
+        for workspace in ("ws-Laptop", "ws-new"):
+            with self.subTest(workspace):
+                self.setUp()
+                self.stopped_after_the_create(600)
+                self.laptop.sessions["made"] = ("Review #7 acme/web", "running")
+                self.laptop.workspace = workspace
+                said = self.laptop.take()
+                self.assertEqual((said["verdict"], said["session_id"]), ("session-there", "made"))
+
+    def test_stopped_after_the_create_and_allele_cannot_say(self):
+        self.stopped_after_the_create(600)
+        self.laptop.sessions = None
+        self.assertEqual(self.laptop.take()["verdict"], "ask")
+
+    def test_stopped_after_the_create_and_the_list_may_be_behind(self):
+        self.stopped_after_the_create(5)
+        self.assertEqual(self.laptop.take()["verdict"], "ask")
+
+    def test_stopped_after_the_create_and_none_was_made(self):
+        self.stopped_after_the_create(600)
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+
+    def test_a_start_without_a_taking_is_looked_up_when_review_desk_is_back(self):
+        self.alone(self.laptop)
+        self.desk(mode={"take": "broken"})
+        self.stopped_after_the_create(600)
+        self.laptop.sessions["made"] = ("Review #7 acme/web", "running")
+        self.desk(mode={})
+        self.assertEqual(self.laptop.take()["session_id"], "made")
+
+    def test_a_session_that_comes_up_after_a_release_is_seen(self):
+        for mode, verdict in (("unreachable", "kept"), ("", "released")):
+            with self.subTest(verdict):
+                self.setUp()
+                self.laptop.take()
+                self.desk(mode={"release": mode})
+                self.assertEqual(self.laptop.release()["verdict"], verdict)
+                self.laptop.sessions["late"] = ("Review #7 acme/web", "running")
+                self.desk(mode={})
+                self.laptop.claim()
+                said = self.laptop.take()
+                self.assertEqual((said["verdict"], said["session_id"]), ("session-there", "late"))
+
+    def test_a_session_is_seen_after_the_user_released_the_review(self):
+        self.stopped_after_the_create(600)
+        self.laptop.sessions["made"] = ("Review #7 acme/web", "running")
+        self.desk(review={"taken": None})
+        self.assertEqual(self.laptop.take()["session_id"], "made")
+        self.assertEqual(self.desk()["takings"], 2)
+
+    def test_a_taking_the_ledger_does_not_know_asks_also_after_an_older_start(self):
+        self.stopped_after_the_create(600)
+        self.desk(review={"taken": {"id": 9, "mac": "Laptop", "mac_name": "Laptop",
+                                    "workspace": "ws-Laptop"}})
+        self.assertEqual(self.laptop.take()["verdict"], "ask")
+
+    def test_one_mac_alone_a_lost_answer_a_start_and_two_kills(self):
+        self.alone(self.laptop)
+        self.desk(mode={"take": "lost"})
+        self.stopped_after_the_create(600)
+        self.killed("killed-before")
+        self.laptop.sessions["made"] = ("Review #7 acme/web", "running")
+        self.assertEqual(self.laptop.take()["session_id"], "made")
+
+    def test_every_way_to_a_start_looks_at_the_list(self):
+        self.alone(self.laptop)
+        self.laptop.sessions["hand"] = ("Review #7 acme/web", "running")
+        for way in ("off", "old", "broken", "lost", "ticket", "taken"):
+            with self.subTest(way):
+                self.laptop.config({"mode": "off"} if way == "off" else {})
+                self.desk(mode={"help": "old"} if way == "old" else
+                          {"take": way} if way in ("broken", "lost") else {})
+                self.laptop.claim()
+                said = self.laptop.take(*["--not-taken"] * (way == "ticket"))
+                self.assertEqual((said["verdict"], said["ask_about"]), ("ask", "hand"))
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take("--instead-of", "hand")["verdict"], "start")
+        # The yes holds for the next attempt as well.
+        self.laptop.release()
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+
+    def test_one_mac_alone_whose_allele_cannot_be_read_starts_as_before(self):
+        self.alone(self.laptop)
+        self.laptop.sessions = None
+        self.desk(review={"started": True, "session_id": "s0", "session_mac": "Laptop"})
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+
+    def test_a_yes_about_a_live_session_starts_beside_it(self):
+        self.laptop.sessions["hand"] = ("my own", "running")
+        self.desk(review={"started": True, "session_id": "hand", "session_mac": "Laptop"})
+        self.assertEqual(self.laptop.take("--instead-of", "hand")["verdict"], "start")
+
+    def test_the_session_a_start_replaced_does_not_come_back(self):
+        self.laptop.take()
+        self.laptop.starts("s1")
+        self.laptop.sessions["s1"] = ("my own", "running")
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take("--instead-of", "s1")["verdict"], "start")
+        self.laptop.release()   # its create failed
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+
+    def test_a_session_that_is_gone_does_not_count(self):
+        self.laptop.sessions["old"] = ("Review #7 acme/web", "suspended")
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+
+    def test_the_ticket_is_started_without_taking_the_review(self):
+        self.laptop.take()
+        self.laptop.starts("s1")
+        self.laptop.put("status=done")
+        self.desk(review={"posted": True, "started": True})
+        self.laptop.claim()
+        before = self.calls("take")
+        self.assertEqual(self.laptop.take("--not-taken")["verdict"], "start")
+        self.assertEqual(self.calls("take"), before)
+        self.assertEqual(self.laptop.entry()["desk_taking"], 1)
+        # And a failed create does not release the finished review.
+        self.laptop.release()
+        self.assertEqual((self.holder(), self.calls("release")), ("Laptop", 0))
+
+    def test_after_a_crash_the_session_that_is_found_keeps_the_taking(self):
+        self.stopped_after_the_create(600)
+        self.killed("killed-after")
+        self.laptop.workspace = "ws-new"
+        self.laptop.sessions["made"] = ("Review #7 acme/web", "running")
+        self.assertEqual(self.laptop.take()["session_id"], "made")
+        self.assertEqual(self.laptop.entry()["desk_taking"], 1)
+
+    def test_a_yes_that_waits_for_a_place_is_kept(self):
+        self.desk(review={"started": True})
+        self.laptop.take()
+        self.laptop.put("desk_yes=true")
+        self.assertEqual(self.laptop.entry()["desk_asked"]["about"], "unknown")
+        self.assertIn("YES", self.laptop.run("ledger", "list").stdout)
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take("--instead-of", "unknown")["verdict"], "start")
+        self.assertIsNone(self.laptop.entry()["desk_yes"])
+
+    def test_a_new_round_after_a_finished_one_starts(self):
+        self.laptop.take()
+        self.laptop.starts("s1")   # and it is still in Allele's list, waiting
+        self.laptop.put("status=done")
+        self.desk(review={"id": 14, "head_sha": "bbb2222", "taken": None})
+        self.laptop.claim()
+        self.laptop.put("head_sha=bbb2222")
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+
     def test_an_answer_with_a_part_missing_is_not_known(self):
         self.desk(mode={"take": "half"})
         self.assertEqual(self.laptop.take()["verdict"], "no-start")
@@ -380,8 +541,9 @@ class Take(unittest.TestCase):
         self.assertEqual(self.laptop.release()["verdict"], "released")
 
     def test_a_session_seen_with_no_list_from_before_is_not_certain(self):
+        self.alone(self.laptop)
         self.laptop.sessions = None
-        self.laptop.take()
+        self.assertEqual(self.laptop.take()["verdict"], "start")
         self.laptop.sessions = {"some": ("Review #7 acme/web", "running")}
         said = self.laptop.release()
         self.assertEqual((said["verdict"], said["status"]), ("kept", "queued"))
@@ -436,13 +598,13 @@ class Take(unittest.TestCase):
                 self.desk(mode=mode)
                 self.alone(self.laptop) if self.laptop.home.joinpath(
                     ".millryte/mac.json").exists() else None
-                self.laptop.claim()
+                self.laptop.later()
                 self.assertEqual(self.laptop.take()["verdict"], "start")
         self.laptop.config({"command": "/nowhere/review-desk"})
-        self.laptop.claim()
+        self.laptop.later()
         self.assertEqual(self.laptop.take()["verdict"], "start")
         self.laptop.config({"mode": "off"})
-        self.laptop.claim()
+        self.laptop.later()
         self.assertEqual(self.laptop.take()["verdict"], "start")
 
     def test_a_mac_that_has_left_the_other_one_is_on_its_own(self):
@@ -482,11 +644,11 @@ class Take(unittest.TestCase):
         self.laptop.sessions = None
         self.laptop.claim()
         said = self.laptop.take()
-        self.assertEqual((said["verdict"], said["ask_about"]), ("ask", "s1,s2"))
+        self.assertEqual((said["verdict"], said["ask_about"]), ("ask", "unknown,s2,s1"))
         self.assertIn("s1", said["why"])
         self.assertIn("s2", said["why"])
         self.laptop.claim()
-        self.assertEqual(self.laptop.take("--instead-of", "s1,s2")["verdict"], "start")
+        self.assertEqual(self.laptop.take("--instead-of", said["ask_about"])["verdict"], "start")
 
     def test_a_question_names_the_review_and_ends_with_the_answer(self):
         self.desk(review={"started": True})

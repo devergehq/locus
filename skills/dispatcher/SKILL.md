@@ -192,7 +192,7 @@ does not subdivide per mode, per ticket or per dispatch — and a brief whose li
   could not be read, which is not the same as headroom.
 - At the cap: `D ledger put <KEY> status=queued ... --by dispatcher`. The poller re-emits queued
   items every 15 minutes. Whenever a worker reports done, failed or stopped, check
-  `D ledger list` for `queued` items and dispatch the oldest that is not marked `ASKED`.
+  `D ledger list` for `queued` items and dispatch the oldest that is not marked `ASKED`. One marked `YES` may go.
 - allele also caps dispatched sessions globally, and finished-but-not-discarded sessions count
   against that cap. If `allele_sessions_create` returns a capacity error, revert the claim (put the
   trigger label back and set status `queued`; for a review, `D release <KEY>`) and say which `done` sessions could be let go.
@@ -287,8 +287,8 @@ Four things follow, and three of them are ways to get it wrong:
 Several dispatchers can see the same review request, also on two Macs that share one Review Desk.
 `D take` takes the review there first, so only one of them starts a session. **Run it for every
 review you are about to start a session for**, a replacement and a second round too, right after the
-claim. The one exception is the kind `nits_to_ticket`, below. It writes the ledger itself and prints
-one line. `review` in it is `owner/repo#number`: **use that name whenever you tell your principal
+claim. It also looks in Allele's list for a session that has this review's name. **There is no create
+for a review without its `start`.** It writes the ledger itself and prints one line. `review` in it is `owner/repo#number`: **use that name whenever you tell your principal
 about a review.**
 
 | `verdict` | What you do | Ledger now |
@@ -302,9 +302,14 @@ about a review.**
 **After an `ask`:**
 
 - **Yes:** claim it again (step 2), then `D take <KEY> --instead-of <ask_about>`, with all of `ask_about`.
+- **Yes, but no place is free:** `D ledger put <KEY> desk_yes=true --note "<their words>"`, and **no
+  `status`**, which would end the question. `D ledger list` then marks it `YES`. When a place is free,
+  read `desk_asked.about` with `D ledger get <KEY>`, then do the same as for a yes.
 - **No:** `D ledger put <KEY> status=skipped --by principal --note "<their words>"`.
 - **No answer yet:** leave it. Don't ask again, and don't take it from the queue. `D ledger list` marks
   it `ASKED`. The poller is silent about it until something about the review changes.
+- **The poller offers it again all the same:** something changed, such as a new commit. Claim and take
+  it as usual. If that is an `ask` again, it is a new question: ask once more, and say what changed.
 
 An exit without a verdict is a `no-start`. **Never work around a verdict**, and never run
 `review-desk review take` or `release` yourself.
@@ -315,23 +320,27 @@ after all. If the create ended without a clear answer, wait a minute first.
 | `verdict` | What you do |
 |---|---|
 | `released` | Another dispatcher can have it. It is queued here too. |
-| `kept`, with `"status": "active"` | A session for this review was made. The ledger names it: carry on with it, as after step 4. |
+| `kept`, with `"status": "active"` | A session for this review was made. The ledger has only its id. Verify it as in step 4, then do step 5 without `reply_to`, which only a create's answer gives. |
 | `kept`, with `"status": "queued"` | It stays taken by this Mac. Tell your principal the `why`. The poller offers it again. |
 
 A finished review stays taken: that tells a late dispatcher that somebody did it. Never release one.
 
 **`nits_to_ticket` is not taken**, because it comes after the post, and a posted review cannot be
-taken. Claim it and start it without `D take`, and if the create fails, set it to `queued` without
-`D release`. The poller offers it only on the Mac that has the review or its session. If that Mac is
+taken. Claim it and run `D take <KEY> --not-taken`: the same verdicts, and the review stays as it is.
+Keep `--not-taken` when you take it again after a yes. The poller offers it only on the Mac that has the review or its session. If that Mac is
 gone for good, your principal can release the review on its Review Desk page. **You are then offered
 it only if this Mac saw, before the release, that the other one had it.** If no offer comes within
-`limits.reemit_after_secs`, or there is nothing to release on the page, your principal has to ask for
-the ticket in a session of their own.
+`limits.reemit_after_secs`, or there is nothing to release on the page, tell your principal to open a
+session of their own and ask it: "File the held-back findings of review <review_desk_id> as one
+ticket, and record it with `review-desk review nit-ticket`." It has to look in Linear first, because
+the lost Mac may have filed that ticket already.
 
 **With a Review Desk that cannot take reviews yet, one Mac works as before**: the verdict is `start`.
 With a newer one, one Mac takes its reviews too, and three things change: a second dispatcher on it
 gets `elsewhere`; a commit that Review Desk refuses, because its review is already posted or
-dismissed or a newer commit is there, gets `no-start`; and you may get an `ask` after a restart. A
+dismissed or a newer commit is there, gets `no-start`; and you may get an `ask` after a restart.
+**Also new with any Review Desk:** an `ask` when Allele lists a session with this review's name that
+this ledger does not know, or when the last start is less than a minute old. A
 Mac that shares its records with another one also gets `no-start` when Review Desk cannot be reached
 or is too old, because then nothing would stop both from starting.
 
@@ -730,6 +739,5 @@ Don't push-notify claims, or anything your principal is clearly watching live.
   can come back to the session about it. An open one can, and a Linear ticket always can.
 - Dispatch past the cap, or dispatch the same key twice. The ledger and the working label are
   the lock; check both.
-- Start a session for a review without the verdict `start` from `D take`, except for a
-  `nits_to_ticket`.
+- Start a session for a review without the verdict `start` from `D take`.
 - Use native Task/Agent subagents.

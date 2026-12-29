@@ -122,6 +122,9 @@ ok "  released since: offered"                        "$(resumes)" 1
 asked null; item nits_to_ticket null null
 rc=$(run "$disp" poll 1)
 ok "  the ticket is no part of the question: offered" "$(resumes)" 1
+put gh-portal-412 'desk_asked={"at":1791520400,"head":"sha412","taken":null,"not_taken":true}' --by test
+rc=$(run "$disp" poll 1)
+ok "  a question about the ticket itself: silent"     "$(resumes)" 0
 asked null; put gh-portal-412 status=queued --by dispatcher; search_doc acme/portal 412 sha412
 rc=$(run "$disp" poll 1)
 ok "answered, by a status written by hand: offered"   "$(offers)" 1
