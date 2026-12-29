@@ -6,13 +6,13 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DISP="$root/skills/dispatcher/dispatcher.py" exec python3 - <<'PY'
-import json, os, pathlib, socket, subprocess, sys, tempfile, threading, unittest
+import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, unittest
 
 DISP = os.environ["DISP"]
 
 # What `review take`, `release` and `show` of Review Desk's several-macs branch (0fc2dd1) answer.
 DESK = r'''#!/usr/bin/env python3
-import fcntl, json, os, sys
+import fcntl, json, os, sys, time
 at, mac, workspace = os.environ["DESK"], os.environ["MAC"], os.environ["WORKSPACE"]
 argv = sys.argv[1:]
 opt = lambda name: next((argv[i + 1] for i, a in enumerate(argv) if a == name), None)
@@ -20,6 +20,15 @@ def end(code, doc):
     print(json.dumps(doc)); sys.exit(code)
 def refuse(code, message):
     end(1, {"error": {"code": code, "message": message, "kind": "refused"}})
+def killed():
+    """The test kills the program that called this. It started it, so nothing else can be hit."""
+    parent = os.getppid()
+    open(at + ".kill", "w").close()
+    for _ in range(200):
+        if os.getppid() != parent:
+            sys.exit(1)
+        time.sleep(0.05)
+    sys.exit(1)
 lock = open(at + ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
 desk = json.load(open(at))
 def save():
@@ -53,6 +62,8 @@ if argv[1] == "release":
     if mode == "lost":
         sys.exit(76)
     end(0, {"outcome": "released" if t else "not_taken", "review_id": review["id"]})
+if mode == "killed-before":
+    killed()
 if opt("--head") != review["head_sha"]:
     refuse("old_head", "the pull request has moved on")
 t = taken()
@@ -68,6 +79,10 @@ if not t:
     save()
 if mode == "lost":
     sys.exit(76)
+if mode == "killed-after":
+    killed()
+if mode == "half":
+    end(0, {"outcome": outcome, "taken": taken(), "review": shown()})
 end(0, {"outcome": outcome, "taken": taken(), "review": shown(), "started": review["started"]})
 '''
 
@@ -159,7 +174,7 @@ class Mac:
 
     def starts(self, sid):
         """What the dispatcher does after `start`: a session, and its id in the ledger."""
-        self.sessions[sid] = ("Review #7", "running")
+        self.sessions[sid] = ("Review #7 acme/web", "running")
         self.put("status=active", "session_id=" + sid)
 
 
@@ -221,9 +236,9 @@ class Take(unittest.TestCase):
         self.assertEqual(self.tower.take()["verdict"], "start")
 
     def test_a_create_that_failed_without_an_answer_and_made_a_session_keeps_it(self):
-        self.laptop.sessions = {"old": ("Review #7", "done"), "other": ("Review #70", "running")}
+        self.laptop.sessions = {"old": ("Review #7 acme/web", "done"), "other": ("Review #70 acme/web", "running")}
         self.laptop.take()
-        self.laptop.sessions["made"] = ("Review #7", "running")
+        self.laptop.sessions["made"] = ("Review #7 acme/web", "running")
         said = self.laptop.release()
         self.assertEqual((said["verdict"], self.laptop.entry()["session_id"]), ("kept", "made"))
         self.assertEqual(self.holder(), "Laptop")
@@ -255,6 +270,8 @@ class Take(unittest.TestCase):
         self.assertEqual(self.laptop.entry()["review_desk_id"], 13)
         self.assertEqual(self.laptop.release()["verdict"], "kept")
         self.assertEqual((self.holder(), self.calls("release")), ("Laptop", 0))
+        # Not `active` with the session that is dead.
+        self.assertEqual(self.laptop.entry()["status"], "queued")
 
     # ---- answers that are lost
     def test_a_lost_answer_starts_nothing_and_releases_nothing(self):
@@ -265,6 +282,120 @@ class Take(unittest.TestCase):
         self.laptop.claim()
         self.assertEqual(self.laptop.take()["verdict"], "start")   # `already_yours`
         self.assertEqual(self.desk()["takings"], 1)
+
+    def killed(self, mode):
+        self.desk(mode={"take": mode})
+        argv, env = self.laptop.command("take", "gh-web-7")
+        flag = pathlib.Path(str(self.desk_file) + ".kill")
+        flag.unlink(missing_ok=True)
+        with subprocess.Popen(argv, env=env, stdout=subprocess.DEVNULL) as running:
+            for _ in range(400):
+                if flag.exists():
+                    break
+                time.sleep(0.05)
+            running.kill()
+        self.assertTrue(flag.exists(), "it was killed too early")
+        self.assertEqual(running.returncode, -9)
+        self.assertEqual(self.laptop.entry()["status"], "claimed")
+        self.desk(mode={})
+
+    def test_killed_after_the_taking_and_back_in_a_new_workspace_asks(self):
+        self.killed("killed-after")
+        self.laptop.workspace = "ws-new"
+        said = self.laptop.take()
+        self.assertEqual((said["verdict"], said["ask_about"], said["status"]),
+                         ("ask", "unknown", "queued"))
+        self.assertIn("ws-Laptop", said["why"])
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["verdict"], "ask")   # still, without a yes
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take("--instead-of", "unknown")["verdict"], "start")
+        self.assertEqual(self.desk()["takings"], 1)
+
+    def test_a_lost_answer_and_back_in_a_new_workspace_asks(self):
+        self.desk(mode={"take": "lost"})
+        self.laptop.take()
+        self.desk(mode={})
+        self.laptop.workspace = "ws-new"
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["verdict"], "ask")
+
+    def test_killed_before_the_call_takes_as_if_new(self):
+        self.killed("killed-before")
+        self.assertIsNone(self.holder())
+        self.laptop.workspace = "ws-new"
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+
+    def test_killed_after_the_taking_in_the_same_workspace_starts(self):
+        self.killed("killed-after")
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+
+    def test_a_call_that_did_nothing_leaves_no_mark(self):
+        self.desk(mode={"take": "unreachable"})
+        self.laptop.take()
+        self.assertFalse(self.laptop.entry()["desk_unclear"])
+        self.desk(mode={}, review={"taken": {"id": 9, "mac": "Laptop", "mac_name": "Laptop",
+                                             "workspace": "ws-else"}})
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["verdict"], "elsewhere")
+
+    def test_a_call_that_did_nothing_keeps_an_earlier_mark(self):
+        self.killed("killed-after")
+        self.desk(mode={"take": "unreachable"})
+        self.laptop.take()
+        self.desk(mode={})
+        self.laptop.workspace = "ws-new"
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["verdict"], "ask")
+
+    def test_a_marked_review_on_the_other_mac_is_elsewhere(self):
+        self.killed("killed-before")
+        self.tower.take()
+        self.assertEqual(self.laptop.take()["taken_by"], "Tower")
+
+    def test_a_lost_answer_after_a_start_does_not_hide_the_session(self):
+        self.laptop.take()
+        self.laptop.sessions["made"] = ("Review #7 acme/web", "running")   # not in the ledger
+        self.laptop.claim()
+        self.desk(mode={"take": "lost"})
+        self.laptop.take()
+        self.desk(mode={})
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["session_id"], "made")
+
+    def test_an_answer_with_a_part_missing_is_not_known(self):
+        self.desk(mode={"take": "half"})
+        self.assertEqual(self.laptop.take()["verdict"], "no-start")
+        self.assertTrue(self.laptop.entry()["desk_unclear"])
+
+    def test_after_a_release_that_did_nothing_it_can_be_started_again(self):
+        self.laptop.take()
+        self.desk(mode={"release": "broken"})
+        self.assertEqual(self.laptop.release()["verdict"], "kept")
+        self.assertEqual(self.holder(), "Laptop")
+        self.desk(mode={})
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take()["verdict"], "start")
+        # Nobody has begun it, so this attempt may give it back.
+        self.assertEqual(self.laptop.release()["verdict"], "released")
+
+    def test_a_session_seen_with_no_list_from_before_is_not_certain(self):
+        self.laptop.sessions = None
+        self.laptop.take()
+        self.laptop.sessions = {"some": ("Review #7 acme/web", "running")}
+        said = self.laptop.release()
+        self.assertEqual((said["verdict"], said["status"]), ("kept", "queued"))
+
+    def test_the_same_number_in_another_repository_is_not_ours(self):
+        self.laptop.take()
+        self.laptop.sessions["api"] = ("Review #7 acme/api", "running")
+        self.assertEqual(self.laptop.release()["verdict"], "released")
+
+    def test_a_name_without_a_repository_is_not_certain(self):
+        self.laptop.take()
+        self.laptop.sessions["bare"] = ("Review #7", "running")
+        said = self.laptop.release()
+        self.assertEqual((said["verdict"], said["status"]), ("kept", "queued"))
 
     def test_already_yours_with_no_word_of_a_start_asks(self):
         self.desk(review={"taken": {"id": 9, "mac": "Laptop", "mac_name": "Laptop",
@@ -340,8 +471,34 @@ class Take(unittest.TestCase):
         self.assertEqual((said["verdict"], said["ask_about"], said["taken_by"]),
                          ("ask", "t1", "Tower"))
         self.assertEqual((self.holder(), self.laptop.entry()["status"]), (None, "elsewhere"))
+        self.assertIn("ASKED", self.laptop.run("ledger", "list").stdout)
         self.laptop.claim()
         self.assertEqual(self.laptop.take("--instead-of", "t1")["verdict"], "start")
+
+    def test_two_sessions_that_cannot_be_judged_are_one_question(self):
+        self.laptop.take()
+        self.laptop.starts("s1")
+        self.desk(review={"started": True, "session_id": "s2", "session_mac": "Laptop"})
+        self.laptop.sessions = None
+        self.laptop.claim()
+        said = self.laptop.take()
+        self.assertEqual((said["verdict"], said["ask_about"]), ("ask", "s1,s2"))
+        self.assertIn("s1", said["why"])
+        self.assertIn("s2", said["why"])
+        self.laptop.claim()
+        self.assertEqual(self.laptop.take("--instead-of", "s1,s2")["verdict"], "start")
+
+    def test_a_question_names_the_review_and_ends_with_the_answer(self):
+        self.desk(review={"started": True})
+        said = self.laptop.take()
+        self.assertEqual(said["review"], "acme/web#7")
+        self.assertTrue(said["why"].startswith("acme/web#7: "))
+        self.assertIn("ASKED", self.laptop.run("ledger", "list").stdout)
+        self.laptop.put("status=skipped", "--by", "principal", "--note", "not this one")
+        entry = self.laptop.entry()
+        self.assertIsNone(entry["desk_asked"])
+        self.assertEqual((entry["history"][-1]["note"], entry["history"][-1]["by"]),
+                         ("not this one", "principal"))
 
     def test_a_live_session_on_this_mac_is_kept_and_none_is_started(self):
         self.laptop.sessions["hand"] = ("my own", "idle")

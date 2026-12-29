@@ -90,6 +90,42 @@ search_doc acme/portal 412 sha999
 rc=$(run "$disp" poll 1)
 ok "a new round, which nobody has: offered"           "$(offers)" 1
 
+printf '\nA question the user has not answered yet\n'
+# asked <taken>: `take` asked at 1791520400 about the commit sha412.
+asked () {
+  fresh; preopen acme/portal 412 sha412 7
+  put gh-portal-412 mode=review status=queued desk_review=7 repo=acme/portal number=412 --by test
+  put gh-portal-412 "desk_asked={\"at\":1791520400,\"head\":\"sha412\",\"taken\":$1}" --by test
+}
+asked null; search_doc acme/portal 412 sha412
+rc=$(run "$disp" poll 1)
+ok "the request in GitHub: silent"                    "$(offers)" 0
+search_doc acme/portal 412 sha999
+rc=$(run "$disp" poll 1)
+ok "  a new commit: offered"                          "$(offers)" 1
+asked 4; search_doc acme/portal 412 sha412
+printf '{"taken":%s}\n' "$mine" > "$work/rd.taken"
+rc=$(run "$disp" poll 1)
+ok "still taken by this Mac: silent"                  "$(offers)" 0
+echo '{"taken":null}' > "$work/rd.taken"
+rc=$(run "$disp" poll 1)
+ok "  released on the page: offered"                  "$(offers)" 1
+asked null; item draft_sent_back null null
+rc=$(run "$disp" poll 1)
+ok "an item of Review Desk: silent"                   "$(resumes)" 0
+sed -i.bak 's/1791520400/1791520401/' "$work/rd.work"
+rc=$(run "$disp" poll 1)
+ok "  a newer state of it: offered"                   "$(resumes)" 1
+asked 4; item draft_sent_back null null
+rc=$(run "$disp" poll 1)
+ok "  released since: offered"                        "$(resumes)" 1
+asked null; item nits_to_ticket null null
+rc=$(run "$disp" poll 1)
+ok "  the ticket is no part of the question: offered" "$(resumes)" 1
+asked null; put gh-portal-412 status=queued --by dispatcher; search_doc acme/portal 412 sha412
+rc=$(run "$disp" poll 1)
+ok "answered, by a status written by hand: offered"   "$(offers)" 1
+
 printf '\nThe answer of a joined Mac that cannot reach the other one\n'
 fresh
 cat > "$work/desk69" <<'SH'

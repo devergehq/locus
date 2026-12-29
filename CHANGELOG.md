@@ -17,8 +17,8 @@ refuses to build when they disagree.
   the Dispatcher takes a review there before it starts a session, and the other one writes down which
   Mac has it. If the session cannot be started, the review is released. When Review Desk cannot be
   reached, a Mac that shares its records starts no review and says why. The poller no longer offers a
-  replacement for a session on another Mac. On one Mac, or with a Review Desk that cannot take
-  reviews yet, nothing changes.
+  replacement for a session on another Mac. With a Review Desk that cannot take reviews yet, one Mac
+  works as before.
 
 ## [0.5.36] — 2026-12-29
 

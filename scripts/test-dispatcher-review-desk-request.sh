@@ -941,8 +941,8 @@ ok "  and the only commands it runs of Review Desk are these" \
 ok "  and of \`message\`, only \`list\`, \`read\` and \`reply\`" "$(grep -oE '"message", "[a-z]+"' "$disp" | sort -u | tr '\n' ' ')" '"message", "list" "message", "read" "message", "reply" '
 ok "  where \`reply\` is only ever \`--help\`"           "$(grep -oE '"message", "reply"(, "[^"]+")?' "$disp" | sort -u | tr '\n' ' ')" '"message", "reply", "--help" '
 ok "  where \`facts\` is \`review open\` and nothing else"  "$(grep -c '"review", "open", "--repo"' "$disp")" 1
-# Two callers: the dismissal read, and DEV-2003's look at whether another Mac has let go of one.
-ok "  and the only \`review\` it reads with is \`show\`"    "$(grep -c '"review", "show", "--review"' "$disp")" 2
+# Three callers: the dismissal read, and DEV-2003's two looks at whether a review was let go.
+ok "  and the only \`review\` it reads with is \`show\`"    "$(grep -c '"review", "show", "--review"' "$disp")" 3
 # DEV-2003: taking a review has a runner of its own, and these are all the commands it is given.
 ok "  taking runs \`take\`, \`release\` and \`show\`, no more" \
    "$(grep -o 'take_call(rd, "[a-z]*"' "$disp" | sed 's/.*(rd, //' | sort -u | tr '\n' ' ')" '"release" "show" "take" '
