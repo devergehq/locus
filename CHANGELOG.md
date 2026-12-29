@@ -11,6 +11,15 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Two Dispatchers never start the same review** (DEV-2003). When two Macs share one Review Desk,
+  the Dispatcher takes a review there before it starts a session, and the other one writes down which
+  Mac has it. If the session cannot be started, the review is released. When Review Desk cannot be
+  reached, a Mac that shares its records starts no review and says why. The poller no longer offers a
+  replacement for a session on another Mac. On one Mac, or with a Review Desk that cannot take
+  reviews yet, nothing changes.
+
 ## [0.5.36] — 2026-12-29
 
 ### Added

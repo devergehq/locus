@@ -26,6 +26,10 @@ one instance installed. `doctor` prints both roots.
   label ISSUE STATE [--state NAME]       Set the ticket's one Agent-group label ('none' clears).
   comment ISSUE [--key KEY] [--mode M] [--reply-to ID]   Signed Linear comment, body on stdin.
   brief KEY                              Print the dispatch prompt for the ledger entry KEY.
+  take KEY [--instead-of SESSION]        May a session be started for this claimed review? Takes it
+                                         in Review Desk first, so that two dispatchers never start
+                                         the same one. Exits 0 only on the verdict `start`.
+  release KEY                            The session could not be created: let another have it.
   review-posted KEY --approved-at N --body-file P
                                          Read-only: is the principal's approved review already
                                          on that pull request? What makes posting once safe.
@@ -237,7 +241,12 @@ DECIDED = {"skipped", "deferred", "merged"}
 #               which every watcher gets regardless of status.
 #   `done`      NOT a member, and it is the membership DEV-795 and this file disagree about.
 #               See `watch_stop_reason`.
-WATCH_DEAD = {"discarded", "failed", "lost", "merged", "skipped", "deferred"}
+WATCH_DEAD = {"discarded", "failed", "lost", "merged", "skipped", "deferred", "elsewhere"}
+
+# A review that another dispatcher has, or whose session is on another Mac (DEV-2003). In none of
+# the sets above but WATCH_DEAD: there is no session of ours, and nobody has decided about it for
+# good, because it is offered again once the other one has released it. See `Poller.freed`.
+ELSEWHERE = "elsewhere"
 
 # A PR state that means the review is over. `Watcher.pull_request` already computes and persists
 # `pr_status`, so this is read from the cursor file rather than from GitHub.
@@ -1024,7 +1033,11 @@ def review_desk_detail(text: str) -> str:
         payload = json.loads(text)
     except (json.JSONDecodeError, TypeError):
         return ""
-    error = (payload or {}).get("error") or {}
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, str):
+        # Millryte itself, on a Mac that is joined to another: it could not pass the call on.
+        return error
+    error = error if isinstance(error, dict) else {}
     code, message = error.get("code"), error.get("message")
     return f"{code}: {message}" if code and message else (message or "")
 
@@ -1734,6 +1747,9 @@ class Poller:
         # a human has a one-line way back in: `D ledger put <KEY> status=lost` puts the key in
         # REDISPATCHABLE, where the ordinary branch offers it on its own cadence.
         self.state.setdefault("redispatched", {})
+        # Reviews that another Mac was seen to have, by review id: with nobody on one now, that
+        # Mac or the developer has released it. See `another_mac`.
+        self.state.setdefault("taken_elsewhere", [])
         # The keys GitHub has actually STOPPED asking about, with the reason read live when they
         # left: `{key: {"at": iso, "why": reason}}`. DEV-996's first test of a new request is
         # "it went away and came back", and this is the "went away" — written only for a reason
@@ -2551,7 +2567,8 @@ class Poller:
                 held = self.state["recorded"].get(key) or {}
                 begun = round_started(held, entry)
                 if moved in ("head_moved", "diff_unchanged") and begun:
-                    if moved == "head_moved":
+                    # A review another Mac has: its own dispatcher tells the session there.
+                    if moved == "head_moved" and status != ELSEWHERE:
                         self.head_moved(rd, cfg, key, repo, pr, entry, was, every)
                     continue
             common = dict(key=key, repo=repo, number=pr["number"], title=pr["title"], url=pr["url"],
@@ -2570,6 +2587,10 @@ class Poller:
                 # The principal said skip. It stays quiet until the request is withdrawn and made again.
                 if returned:
                     emit("review_request", backlog=False, rerequested=True, **common)
+            elif status == ELSEWHERE:
+                if recording and self.due(f"{key}|review_request", every) \
+                        and self.freed(rd, key, entry):
+                    emit("review_request", backlog=False, taken_by=entry.get("taken_by"), **common)
             elif status in REDISPATCHABLE:
                 if self.due(f"{key}|review_request", every):
                     # Backlog-ness sticks until the PR is claimed or skipped, so a 15-minute
@@ -5241,6 +5262,13 @@ class Poller:
         # sources agree about one pull request instead of opening a second entry for it.
         key = item.get("ledger_id") or pr_key(repo, number)
         entry = ledger.get(key) or {}
+        if self.another_mac(item, entry, every):
+            return
+        # One that was released comes back through the GitHub pass while GitHub still asks for it.
+        # `nits_to_ticket` outlives that request, so it is offered from here.
+        if entry.get("status") == ELSEWHERE and kind != "nits_to_ticket" \
+                and requested_key(key) in self.requested:
+            return
         # Before the liveness test, because none of its three shapes is about a session: they are
         # about whether this request is this section's to offer at all. See `request_spoken_for`.
         if kind == "review_requested" and self.request_spoken_for(key, entry, item):
@@ -5302,6 +5330,52 @@ class Poller:
         emit("review_desk_resume", kind=kind, note=item.get("note"),
              sign_off=item.get("sign_off"), draft=review_desk_link(rd, rid, draft=True),
              nit_ticket_status=item.get("nit_ticket_status"), **common)
+
+    def another_mac(self, item: dict, entry: dict, every: int) -> bool:
+        """Is this item somebody else's to act on? (DEV-2003)
+
+        Every Mac that shares the records reads the same work list. **This Mac's Allele knows
+        nothing of a session on another one and would call it gone**, and a replacement would be
+        offered for a review that is being worked on, also for an approved draft, which it posts.
+        So this is asked before anything about sessions.
+
+        The two fields are Review Desk's, and one without them offers what it always did. When
+        nobody has the review any more, it was released if another Mac was seen to have it before.
+        Otherwise it was never taken, and the Mac with its session acts on it.
+        """
+        taken, on, rid = item.get("taken"), item.get("session_on"), item["review_id"]
+        seen = self.state["taken_elsewhere"]
+        there = isinstance(on, dict) and on.get("same_mac") is not True
+        if taken:
+            if not isinstance(taken, dict) or taken.get("same_mac") is not True:
+                if rid not in seen:
+                    self.state["taken_elsewhere"] = [*seen, rid][-1000:]
+                return True
+            if entry.get("status") == ELSEWHERE and entry.get("desk_held") == taken.get("id"):
+                return True   # another dispatcher on this Mac
+            if there and self.due(f"review_desk|session_elsewhere|{rid}", every):
+                emit("review_desk_unavailable", state="unknown_liveness", review_desk_id=rid,
+                     detail=f"this Mac has the review, and its session is on "
+                            f"{on.get('mac_name') or 'another Mac'}, so only that Mac can say "
+                            "whether it still works. Nothing was started")
+            return there
+        held = entry.get("desk_held") if entry.get("desk_review") == rid else None
+        return there and rid not in seen and not (entry.get("status") == ELSEWHERE and held)
+
+    def freed(self, rd: dict, key: str, entry: dict) -> bool:
+        """Can a review that was elsewhere be offered again? A read, and no permission to start:
+        `take` decides. It can when it is another round than the one this entry is about, or when
+        the taking this entry names has ended. One that nobody had taken stays with the Mac of its
+        session, and the user has been asked about it.
+        """
+        rid = review_id((self.state["recorded"].get(key) or {}).get("review")) \
+            or review_id(entry.get("desk_review"))
+        if rid is None:
+            return False
+        state, doc, _ = review_desk_run(rd, "review", "show", "--review", str(rid), "--json")
+        if state != "ok" or not isinstance(doc, dict) or "taken" not in doc or doc["taken"]:
+            return False
+        return rid != review_id(entry.get("desk_review")) or bool(entry.get("desk_held"))
 
     def fresh_session(self, rd: dict, item: dict, key: str, entry: dict, every: int) -> None:
         """The developer asked for a fresh session: start one if Allele says the old one is gone.
@@ -6793,6 +6867,310 @@ def cmd_brief(args) -> None:
 Start now: read the two brief files, then begin.""")
 
 
+# --------------------------------------------------------------------------- taking a review
+# Two Macs can share one Review Desk, and a dispatcher on each sees the same review request. So a
+# review is TAKEN there before a session is started for it, and only one dispatcher gets it
+# (DEV-2003). `take_review` is the one place that decides whether a session may start: SKILL.md
+# follows its verdict and does not read Review Desk's answer itself.
+
+# Millryte's own launcher waits up to 60 seconds for an update, or for the link to the other Mac.
+TAKE_TIMEOUT = 90
+
+
+def shares_records() -> tuple[bool | None, str]:
+    """Can a dispatcher on another Mac see the same reviews? `(answer, why)`, None for "unknown".
+
+    Read from `~/.millryte/mac.json`, by the rules of Millryte's agreement between Macs. **The
+    file being there is not the answer**: a Mac that has left another one keeps the file, with
+    the role `records` and nobody in `macs`, and is on its own again.
+    """
+    path = Path.home() / ".millryte" / "mac.json"
+    try:
+        said = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        # A link that leads nowhere is not "no file".
+        if isinstance(exc, FileNotFoundError) and not path.is_symlink():
+            return False, "this Mac is joined to no other"
+        return None, f"{path} cannot be read: {exc}"
+    if isinstance(said, dict) and said.get("format") == 1:
+        if said.get("role") == "joined":
+            return True, "the records are on another Mac"
+        if said.get("role") == "records" and isinstance(said.get("macs"), list):
+            return ((True, "another Mac uses the records on this one") if said["macs"]
+                    else (False, "no other Mac is joined to this one"))
+    return None, f"{path} does not say which Mac has the records"
+
+
+def can_take(rd: dict) -> tuple[str, str]:
+    """Which Review Desk is this: `yes`, `no` (it is older than `review take`), `absent`, `broken`.
+
+    Asked with `--help`, which opens no store. Released versions without the command answer it
+    with exit 1 and "unrecognized subcommand 'take'".
+    """
+    state, text, detail = review_desk_run(rd, "review", "take", "--help", json_out=False)
+    if state == "ok":
+        return ("yes", "") if "review take" in text else ("broken", "its help is not about `take`")
+    if state == "refused" and review_desk_unknown(detail):
+        return "no", "this Review Desk cannot take reviews yet"
+    return ("absent" if state == "absent" else "broken"), detail
+
+
+def take_call(rd: dict, *args: str) -> tuple[str, dict, str]:
+    """One `review take`, `release` or `show`: `(state, document, detail)`.
+
+    `ok`, `held` and `refused` are answers. `not_done` is Millryte saying that the call did
+    nothing. **`unclear` is everything else: it may have happened**, also when nothing came back.
+    """
+    argv = [rd.get("command") or REVIEW_DESK_DEFAULTS["command"], "review", *args, "--json"]
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=TAKE_TIMEOUT)
+    except (FileNotFoundError, NotADirectoryError, PermissionError) as exc:
+        return "not_done", {}, f"{argv[0]} could not be run: {exc}"
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return "unclear", {}, f"review {args[0]} gave no answer: {exc}"
+    text = (done.stdout or "").strip()
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        doc = {}
+    doc = doc if isinstance(doc, dict) else {}
+    detail = (review_desk_detail(text) or (done.stderr or "").strip()[:300]
+              or f"review {args[0]} exited {done.returncode}")
+    if done.returncode == 0 and doc:
+        return "ok", doc, ""
+    if done.returncode == 1 and doc.get("outcome") == "held":
+        return "held", doc, detail
+    if done.returncode == 1 and isinstance(doc.get("error"), dict):
+        return "refused", doc, detail
+    # Millryte's own codes for "nothing was done": bad words, not reachable, not now, not allowed,
+    # versions that do not fit. Its other two, 74 and 76, mean that it did or may have.
+    return ("not_done" if done.returncode in (64, 69, 75, 77, 78) else "unclear"), doc, detail
+
+
+def named_sessions(cfg: dict, number) -> list | None:
+    """The ids of the sessions Allele lists under a review's name. None when it cannot say."""
+    listed = allele_listed(cfg)
+    if listed is None:
+        return None
+    name = f"Review #{number}"
+    return sorted(sid for sid, s in listed.items()
+                  if str(s.get("label") or "") == name
+                  or str(s.get("label") or "").startswith(name + " "))
+
+
+def begun_since(cfg: dict, entry: dict) -> tuple[str | None, bool]:
+    """Was a session made after the last `start` for this key? `(its id or None, is that certain)`
+
+    A create can end without an answer although the session was made, so the ledger's word is not
+    enough: Allele's list is compared with what it held when the start was allowed.
+    """
+    sid = entry.get("session_id")
+    if sid and sid != entry.get("desk_start_over"):
+        return str(sid), True
+    now, before = named_sessions(cfg, entry.get("number")), entry.get("desk_start_seen")
+    if now is None:
+        return None, False
+    if now and not isinstance(before, list):
+        return None, False
+    new = [s for s in now if s not in (before or [])]
+    return (new[0] if new else None), True
+
+
+def take_review(cfg: dict, key: str, instead_of: str | None = None) -> dict:
+    """May a session be started for this claimed review? Writes the ledger, returns the verdict.
+
+      start          yes. The review is this dispatcher's, or there is nobody to share it with.
+      elsewhere      no. Another dispatcher has it: `taken_by` names the Mac.
+      session-there  no. `session_id` is a live session on this Mac that is already on it.
+      ask            no, not before the user has decided. `ask_about` is what to pass to
+                     `--instead-of` after a yes.
+      no-start       no, and `why` says what is wrong.
+
+    **A review this call took is released again when no session follows**, or nobody could start
+    one. One that was taken before, or whose answer was lost, is never released here.
+    """
+    entry = ledger_get(key) or {}
+    if entry.get("mode") != "review" or not entry.get("repo") or not entry.get("number"):
+        raise SystemExit(f"{key} is not a review with a repository and a number in the ledger")
+    if entry.get("status") != "claimed":
+        raise SystemExit(f"{key} is `{entry.get('status')}`; claim it first (status=claimed)")
+    rd = review_desk_cfg(cfg)
+
+    def say(verdict: str, why: str, status: str = "queued", **fields) -> dict:
+        ledger_put(key, {"status": status, **fields}, by="dispatcher",
+                   note=f"take: {verdict}: {why}")
+        shown = {k: fields[k] for k in ("taken_by", "session_id") if fields.get(k)}
+        return {"verdict": verdict, "key": key, "why": why, **shown}
+
+    def start(why: str, taking=None, **fields) -> dict:
+        return say("start", why, "claimed", desk_taking=taking, desk_unclear=False, taken_by=None,
+                   desk_start=taking or "untaken", desk_start_over=entry.get("session_id"),
+                   desk_start_seen=named_sessions(cfg, entry["number"]), **fields)
+
+    if review_desk_off(rd):
+        return start("Review Desk is switched off for this instance")
+    shared, about = shares_records()
+    can, detail = can_take(rd)
+    if can != "yes":
+        if shared is False:
+            return start(f"as before: {detail}")
+        if can == "no":
+            return say("no-start", f"{detail}, and {about}. Update Review Desk on this Mac: "
+                                   "without it, both Macs could start this review")
+        return say("no-start", f"Review Desk cannot be used ({detail}), and {about}")
+
+    head, title = entry.get("head_sha"), entry.get("title")
+    which = (["--repo", canonical_repo(entry["repo"]), "--pr", str(entry["number"]),
+              "--head", str(head)] if head
+             else ["--review", str(entry.get("review_desk_id") or entry.get("desk_review") or "")])
+    state, doc, detail = take_call(rd, "take", *which, *([f"--title={title}"] if title else []),
+                                   "--ledger", key)
+    review, taken, outcome = review_of(doc) or {}, doc.get("taken"), doc.get("outcome")
+    rid = review_id(review.get("id"))
+    if state in ("ok", "held"):
+        whole = rid is not None and isinstance(taken, dict) and taken.get("id") is not None
+        if state == "ok":
+            whole = (whole and outcome in ("taken", "already_yours")
+                     and isinstance(doc.get("started"), bool))
+        if not whole:
+            state, detail = "unclear", "the answer of `review take` could not be read"
+
+    if state in ("unclear", "not_done") and shared is False:
+        return start(f"as before: Review Desk cannot be used ({detail})")
+    if state == "unclear":
+        # It may be ours now. Nothing is started and nothing released: the next take says
+        # `already_yours`, and `desk_unclear` then says that no session was started for it.
+        return say("no-start", f"it is not known whether the review was taken: {detail}",
+                   desk_unclear=True)
+    if state == "not_done":
+        return say("no-start", f"Review Desk cannot be reached: {detail}")
+    if state == "refused":
+        if doc["error"].get("code") == "already_posted":
+            # Finished, like every posted round: a new commit or a new request brings it back.
+            # Without its old session, which would otherwise be reported lost and replaced.
+            return say("no-start", detail, "done", session_id=None)
+        return say("no-start", detail)
+
+    ours = {"desk_review": rid, "desk_held": None}
+    if state == "held":
+        if taken.get("same_mac") is not True or taken["id"] != entry.get("desk_taking"):
+            where = taken.get("mac_name") or "another Mac"
+            if taken.get("same_mac") is True:
+                where += f", by another dispatcher (workspace {taken.get('workspace') or 'unknown'})"
+            return say("elsewhere", f"taken on {where}", ELSEWHERE, taken_by=where,
+                       desk_review=rid, desk_held=taken["id"], desk_unclear=False)
+        # This instance took it, from the Allele workspace the dispatcher was in before it was
+        # started again. The ledger is the same one, so it is still ours.
+        begun = bool(review.get("session_id"))
+    else:
+        begun = doc["started"]
+    fresh = outcome == "taken"
+
+    def ask(why: str, ask_about: str, status: str = "queued", **fields) -> dict:
+        """The user decides. Released if this very call took it, so that it is nobody's again."""
+        fields = {**ours, "desk_taking": None if fresh else taken["id"], **fields}
+        if fresh:
+            left, _, said = take_call(rd, "release", "--review", str(rid))
+            if left != "ok":
+                why += f". It could not be released ({said}), so it is still taken on this Mac"
+                fields.update(desk_taking=taken["id"], desk_unclear=True)
+        return {**say("ask", why, status, **fields), "ask_about": ask_about}
+
+    # Which sessions may be on it already: one that this dispatcher made and that has not linked
+    # itself yet, and the one that is linked to the review.
+    sessions, cleared = [], instead_of == "unknown"
+    if not fresh and not entry.get("desk_unclear"):
+        if entry.get("desk_start") == taken["id"]:
+            sid, certain = begun_since(cfg, entry)
+            if sid:
+                sessions.append(sid)
+            elif not certain and not cleared:
+                return ask("a session may have been made for it, and Allele's list does not "
+                           "settle it", "unknown")
+        elif not begun and not cleared:
+            return ask("it is taken in this dispatcher's name, and this ledger does not say what "
+                       "became of it", "unknown")
+    linked = str(review.get("session_id") or "")
+    if begun and linked and linked != instead_of:
+        if shared is not False:
+            looked, full, said = take_call(rd, "show", "--review", str(rid))
+            on = full.get("session_on") if looked == "ok" else None
+            if not isinstance(on, dict) or not isinstance(on.get("same_mac"), bool):
+                return ask(f"session {linked} began it, and it is not known on which Mac "
+                           f"({said or 'Review Desk does not say'})", linked)
+            if not on["same_mac"]:
+                mac = on.get("mac_name") or "another Mac"
+                return ask(f"a session on {mac} began it, and only that Mac can say whether it "
+                           "still works", linked, ELSEWHERE, taken_by=mac)
+        sessions.append(linked)
+    elif begun and not linked and not sessions:
+        if entry.get("session_id"):
+            sessions.append(str(entry["session_id"]))
+        elif not cleared:
+            return ask("somebody began it without saying which session", "unknown")
+    for sid in dict.fromkeys(sessions):
+        if sid == instead_of:
+            continue
+        verdict, said = allele_session_status(cfg, sid)
+        if verdict == "there":
+            # Kept taken: a session on this Mac is on it.
+            return say("session-there", f"Allele says {sid} is {said}", "active", session_id=sid,
+                       desk_taking=taken["id"], desk_unclear=False, **ours)
+        if verdict != "gone":
+            return ask(f"Allele cannot say whether session {sid} still works: {said}", sid)
+    # Only a review that was begun is resumed: `brief` tells the worker so by `review_desk_id`.
+    return start(f"review {rid} is taken for this dispatcher", taken["id"], desk_new=fresh,
+                 **ours, **({"review_desk_id": rid} if begun else {}))
+
+
+def release_review(cfg: dict, key: str) -> dict:
+    """The create failed: let somebody else have the review. `released` or `kept`, and why.
+
+    **Kept whenever a session may exist**, because releasing does not stop it and the other Mac
+    would start a second one. Kept too when this claim did not take it: that review was begun
+    before, and a finished one that stays taken tells a late dispatcher that it was picked up.
+    """
+    entry = ledger_get(key) or {}
+    if entry.get("status") != "claimed" or not entry.get("desk_start"):
+        raise SystemExit(f"{key} has no start to take back; `take` it first")
+
+    def say(verdict: str, why: str, status: str = "queued", **fields) -> dict:
+        ledger_put(key, {"status": status, **fields}, by="dispatcher",
+                   note=f"release: {verdict}: {why}")
+        return {"verdict": verdict, "key": key, "why": why, "status": status}
+
+    sid, certain = begun_since(cfg, entry)
+    if sid:
+        return say("kept", f"session {sid} was made for it", "active", session_id=sid)
+    if not certain:
+        return say("kept", "Allele does not settle whether a session was made")
+    # Certain from here on: no session followed the last start.
+    none = {"desk_start": None, "desk_unclear": True}
+    if not entry.get("desk_taking"):
+        return say("released", "it was started without being taken", **none)
+    if not entry.get("desk_new"):
+        return say("kept", "it was this Mac's before this attempt, and stays so", **none)
+    rd = review_desk_cfg(cfg)
+    state, doc, detail = take_call(rd, "release", "--review", str(entry["desk_review"]))
+    if state == "ok" and doc.get("outcome") in ("released", "not_taken"):
+        return say("released", f"review {entry['desk_review']} is free again",
+                   desk_start=None, desk_unclear=False, desk_taking=None)
+    return say("kept", f"it could not be released, so it is still taken on this Mac: {detail}",
+               **none)
+
+
+def cmd_take(args) -> None:
+    answer = take_review(load_config(), args.key, args.instead_of)
+    print(json.dumps(answer, ensure_ascii=False))
+    raise SystemExit(0 if answer["verdict"] == "start" else 1)
+
+
+def cmd_release(args) -> None:
+    answer = release_review(load_config(), args.key)
+    print(json.dumps(answer, ensure_ascii=False))
+    raise SystemExit(0 if answer["verdict"] == "released" else 1)
+
+
 # --------------------------------------------------------------- the posting check
 
 def normalise_body(text: str | None) -> str:
@@ -6896,7 +7274,7 @@ def cmd_ledger(args) -> None:
     if args.action == "list":
         for key, entry in ledger_all().items():
             if args.all or entry.get("status") in ALIVE | {"queued"}:
-                print(f"{key:<22} {entry.get('mode', ''):<12} {entry.get('status', ''):<12} {entry.get('session_name') or '-'}")
+                print(f"{key:<22} {entry.get('mode', ''):<12} {entry.get('status', ''):<12} {entry.get('session_name') or entry.get('taken_by') or '-'}")
     elif args.action == "children":
         # Parent fan-out recovery. A coordinator that died leaves live children, and this is
         # the only way to find them: `parent` is written on every child and, until this
@@ -8170,6 +8548,19 @@ def main() -> None:
     p = sub.add_parser("brief", parents=[common])
     p.add_argument("key")
     p.set_defaults(fn=cmd_brief)
+
+    p = sub.add_parser("take", parents=[common],
+                       help="may a session be started for this claimed review? takes it first")
+    p.add_argument("key")
+    p.add_argument("--instead-of", dest="instead_of", metavar="SESSION",
+                   help="the user said that this session no longer counts: the `ask_about` of the "
+                        "verdict `ask`")
+    p.set_defaults(fn=cmd_take)
+
+    p = sub.add_parser("release", parents=[common],
+                       help="the session could not be created: let another dispatcher have it")
+    p.add_argument("key")
+    p.set_defaults(fn=cmd_release)
 
     p = sub.add_parser("review-posted", parents=[common],
                        help="has the principal's approved review already been posted? read-only")
