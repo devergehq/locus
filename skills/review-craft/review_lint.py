@@ -299,6 +299,40 @@ def unhomed_diagrams(md: str) -> int:
     return n
 
 
+def says_none(verdict: str) -> bool:
+    """Does the verdict say outright that nothing was found: 0 Blockers, 0 Should and 0 Nits?
+
+    All three have to be there. An empty review and one that lost its findings look the same
+    from the rows alone, so only the review's own words can tell them apart.
+    """
+    counts = re.findall(r"(\d+)\s+(Blocker|Should|Nit|Question|open|fixed|raised)", verdict)
+    return ({"Blocker", "Should", "Nit"} <= {w for _, w in counts}
+            and all(int(n) == 0 for n, _ in counts))
+
+
+def says_none_open(verdict: str) -> bool:
+    """Does the verdict say that what was found is fixed: `0 open`, or `all fixed`?"""
+    opened = re.search(r"(\d+)\s+open\b", verdict)
+    return int(opened.group(1)) == 0 if opened else bool(re.search(r"\ball fixed\b", verdict, re.I))
+
+
+def draft_body(path: str) -> str:
+    """The body in a file: what `review-desk draft show --json` prints, or plain markdown."""
+    try:
+        with (sys.stdin if path == "-" else open(path, encoding="utf-8")) as fh:
+            text = fh.read()
+    except OSError as exc:
+        die(f"cannot read draft {path}: {exc}")
+    if text.lstrip().startswith("{"):
+        try:
+            text = json.loads(text)["draft"]["body"]
+        except (ValueError, KeyError, TypeError) as exc:
+            die(f"{path} is not what `review-desk draft show --json` prints: {exc!r}")
+    if not (text or "").strip():
+        die(f"draft {path} is empty")
+    return text
+
+
 class Lint:
     def __init__(self):
         self.results: list[tuple[bool, str, str]] = []
@@ -322,20 +356,35 @@ class Lint:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("pr", type=int)
-    ap.add_argument("--repo", required=True, metavar="OWNER/REPO",
+    ap.add_argument("pr", type=int, nargs="?")
+    ap.add_argument("--draft", metavar="PATH",
+                    help="lint a review before it is posted, without asking GitHub: what "
+                         "`review-desk draft show --json` prints, or markdown; - is standard input")
+    ap.add_argument("--repo", metavar="OWNER/REPO",
                     help="the repository the PR belongs to; no default, deliberately")
     ap.add_argument("--review-id", type=int, metavar="ID",
                     help="lint exactly this review, marker or not, whoever posted it")
     ap.add_argument("--evidence", metavar="PATH",
                     help="the evidence run's evidence.json: every E-id the review cites must be in it")
     a = ap.parse_args()
+    if a.draft and (a.pr or a.repo or a.review_id):
+        ap.error("--draft reads a file, so it takes no PR, --repo or --review-id")
+    if not a.draft and not (a.pr and a.repo):
+        ap.error("a PR and --repo are required, or --draft")
     L = Lint()
 
-    reviews = gh("api", f"repos/{a.repo}/pulls/{a.pr}/reviews", "--paginate") or []
-    me = gh("api", "user")["login"]
-    bodies = [r for r in reviews if r["user"]["login"] == me and MARKER.search(r["body"] or "")]
-    if a.review_id:
+    if a.draft:
+        reviews, me = [], "you"
+        index = {"id": 0, "user": {"login": me}, "body": draft_body(a.draft),
+                 "submitted_at": "not posted"}
+        bodies = [index]
+    else:
+        reviews = gh("api", f"repos/{a.repo}/pulls/{a.pr}/reviews", "--paginate") or []
+        me = gh("api", "user")["login"]
+        bodies = [r for r in reviews if r["user"]["login"] == me and MARKER.search(r["body"] or "")]
+    if a.draft:
+        pass
+    elif a.review_id:
         index = next((r for r in reviews if r["id"] == a.review_id), None)
         if not index:
             die(f"review {a.review_id} is not on {a.repo}#{a.pr}")
@@ -349,7 +398,7 @@ def main():
         index = mine[-1]
     agent = bool(MARKER.search(index["body"] or ""))
     author = index["user"]["login"]
-    print(f"review {index['id']} by {author} · " + ("agent review" if agent else "principal review, no marker")
+    print((f"draft {a.draft} · " if a.draft else f"review {index['id']} by {author} · ") + ("agent review" if agent else "principal review, no marker")
           + f" · submitted {index.get('submitted_at') or '?'}\n")
     b = index["body"]
     found = sections(b)
@@ -375,8 +424,10 @@ def main():
             "method line under the verdict")
     L.check("### Problem fit" in b, "index.problem_fit")
     open_rows, done_rows = rows(b, "Open"), rows(b, "Resolved")
-    L.check(open_rows or done_rows or found, "index.tables",
-            f"{len(open_rows)} open rows, {len(done_rows)} resolved rows, {len(found)} body sections")
+    none = bool(verdict) and says_none(verdict.group("v"))
+    L.check(open_rows or done_rows or found or none, "index.tables",
+            f"{len(open_rows)} open rows, {len(done_rows)} resolved rows, {len(found)} body sections"
+            + ("" if none else " — with no findings, say 0 Blockers · 0 Should · 0 Nits in the verdict"))
     L.check(re.search(r"Suppressed", b), "index.suppressed")
     L.check("](#" not in b, "index.no_dead_anchors", "anchors never resolve in a review body")
     words = len(re.sub(r"^\|.*\|$", "", vis, flags=re.M).split())
@@ -415,11 +466,15 @@ def main():
                     f"says {claimed.group(1)} {plural}, rows hold {actual}")
 
     # ---- threads
-    comments = gh("api", f"repos/{a.repo}/pulls/{a.pr}/comments?per_page=100", "--paginate") or []
+    comments = [] if a.draft else (
+        gh("api", f"repos/{a.repo}/pulls/{a.pr}/comments?per_page=100", "--paginate") or [])
+    # Everything found is fixed and in the Resolved table, so no thread is owed.
+    settled = (bool(done_rows) and not open_rows and not found
+               and bool(verdict) and says_none_open(verdict.group("v")))
     # replies (moved proof, answers to the author) are not findings and carry no shape rules
     if agent:
         mine = [c for c in comments if MARKER.search(c["body"] or "") and not c.get("in_reply_to_id")]
-        L.check(mine, "threads.exist", f"{len(mine)} agent threads")
+        L.check(mine or none or settled or a.draft and open_rows, "threads.exist", f"{len(mine)} agent threads")
         bad_marker = [c for c in mine if not MARKER.search(c["body"].strip().splitlines()[-1])]
         L.check(not bad_marker, "threads.marker_last", f"{len(bad_marker)} thread(s) not ending with the marker")
     else:
@@ -428,7 +483,19 @@ def main():
         mine = [c for c in comments if not c.get("in_reply_to_id") and (
                 c.get("pull_request_review_id") == index["id"]
                 or c["user"]["login"] == author and SEV.search(c["body"] or ""))]
-        L.check(mine or found, "threads.exist", f"{len(mine)} threads, {len(found)} body sections")
+        L.check(mine or found or none or settled or a.draft and open_rows, "threads.exist",
+                f"{len(mine)} threads, {len(found)} body sections")
+    if a.draft and open_rows:
+        # Review Desk keeps a comment on the code beside the body, so it is not in this file.
+        # Said out loud: a pass here must not read as "the comments are fine".
+        L.check(False, "threads.not_seen",
+                f"{len(open_rows)} open row(s): comments on the code are not in the draft and were "
+                "not checked", warn_only=True)
+    if none:
+        # Earlier rounds' threads are fine; a thread of this review contradicts its own verdict.
+        own = [c for c in mine if c.get("pull_request_review_id") == index["id"]]
+        L.check(not own, "verdict.none_found",
+                f"says nothing was found, but carries {len(own)} thread(s)")
     # read the title (the line carrying the severity), not line 0 — an alert marker sits above it,
     # and a check that depends on layout tests the wrong thing
     def title_of(c):
@@ -513,7 +580,8 @@ def main():
 
     # An unpaired backtick is the signature of a mis-paired span; a backtick *surviving into the
     # rendered text* is not — ``code with a `tick` inside`` is legitimate and renders correctly.
-    rendered = gh_full(f"repos/{a.repo}/pulls/{a.pr}/comments?per_page=100") or []
+    rendered = [] if a.draft else (
+        gh_full(f"repos/{a.repo}/pulls/{a.pr}/comments?per_page=100") or [])
     broken = []
     ids = {c["id"] for c in mine}
     for c in rendered:

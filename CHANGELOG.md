@@ -20,6 +20,16 @@ refuses to build when they disagree.
   replacement for a session on another Mac. With a Review Desk that cannot take reviews yet, one Mac
   works as before, except that you are asked first when Allele lists a session with the review's name
   that the Dispatcher doesn't know, or when it allowed a start less than a minute ago.
+- **`review_lint.py --draft FILE` lints a review before it is posted.** It takes what
+  `review-desk draft show --json` prints, or markdown, and doesn't ask GitHub. Comments on
+  lines of code aren't in that file, so it warns that it didn't check them.
+
+### Fixed
+
+- **`review_lint.py` can pass a review that found nothing.** It wanted at least one finding, so a
+  clean review always failed. The verdict has to say `0 Blockers · 0 Should · 0 Nits`; a review
+  without findings that doesn't say so still fails. A review whose findings are all fixed passes
+  too, if its verdict says `0 open` or `all fixed` and its Resolved table holds them.
 
 ## [0.5.36] — 2026-12-29
 

@@ -56,6 +56,11 @@ three is still three.
   approve it in the session. No agent header and no marker unless they ask for one. The style below
   still applies: it is a house style, not a bot signature.
 
+**Nothing found is a result, so say it in numbers**: `**0 Blockers · 0 Should · 0 Nits.**` as the
+verdict, with no findings table. All three have to be there: that is how the linter tells a clean
+review from one that lost its findings. Never invent a finding to get past it. When everything
+found is fixed, say `0 open` and keep the Resolved table: then no thread is owed.
+
 ## Shape of a review: the body is an index, the findings live on the code
 
 Do not rebuild in markdown what GitHub already does. **Each finding is an inline thread on the line

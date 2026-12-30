@@ -511,6 +511,96 @@ import json
 threads = json.load(open('$work/fix/comments.json'))
 print(len(set([(t['path'], t['line']) for t in threads])), 'key for', len(threads), 'threads')")" "1 key for 2 threads"
 
+echo "A review that found nothing"
+clean () { cat > "$work/clean.md" <<EOF2
+$1
+
+**Method** · read the diff and its callers · **0 suppressed** · **1 area not reviewed** (the migration) — Suppressed: none.
+
+### Problem fit
+Right shape.
+EOF2
+}
+clean '**0 Blockers · 0 Should · 0 Nits.** Nothing to change.'
+fixture "[$(review 5 principal "$work/clean.md")]" '[]'
+ok "a principal's review saying so passes"      "$(run)" 0
+own='[{"id":9,"pull_request_review_id":5,"user":{"login":"principal"},"path":"a","line":1,"body":"a note"}]'
+fixture "[$(review 5 principal "$work/clean.md")]" "$own"
+run >/dev/null
+ok "but not with a thread of its own"           "$(rule verdict.none_found)" yes
+clean '🤖 **Agent review · round 1** · `agent:DEV-9/review`
+
+**0 Blockers · 0 Should · 0 Nits — 0 open.** Nothing to change.'
+printf '\n<sub>agent:DEV-9/review</sub>\n' >> "$work/clean.md"
+fixture "[$(review 5 principal "$work/clean.md")]" '[]'
+run >/dev/null
+ok "an agent's: no missing table"               "$(rule index.tables)" no
+ok "  and no missing thread"                    "$(rule threads.exist)" no
+for v in '**No Blocker found.** Fine.' '**0 Blockers · 0 Should.** Fine.' \
+         '**0 Blockers · 0 Should · 2 Nits.** Fine.' '**0 Blockers · 0 Should · 0 Nits · 1 Question.** Fine.'; do
+  clean "$v"
+  fixture "[$(review 5 principal "$work/clean.md")]" '[]'
+  run >/dev/null
+  ok "still fails: $v"                          "$(rule index.tables)$(rule threads.exist)" yesyes
+done
+
+echo "A review whose findings are all fixed"
+settled () { cat > "$work/settled.md" <<EOF2
+$1
+
+**Method** · read the diff · **0 suppressed** · **1 area not reviewed** (the migration) — Suppressed: none.
+
+### Problem fit
+Right shape.
+$2
+EOF2
+fixture "[$(review 5 principal "$work/settled.md")]" '[]'; run >/dev/null; }
+table='
+### Resolved in this PR
+| | Finding | Fixed in |
+|---|---|---|
+| Nit | A stale comment | [abc](https://github.com/o/r/commit/abc) |'
+settled '**0 Blockers · 0 Should · 1 Nit — 1 fixed, 0 open.** Fine.' "$table"
+ok "fixed and 0 open owes no thread"            "$(rule threads.exist)" no
+settled '**0 Blockers · 0 Should · 1 Nit, all fixed.** Fine.' "$table"
+ok "and so does all fixed"                      "$(rule threads.exist)" no
+settled '**0 Blockers · 0 Should · 2 Nits — 1 fixed, 1 open.** Fine.' "$table"
+ok "one still open does"                        "$(rule threads.exist)" yes
+settled '**0 Blockers · 0 Should · 1 Nit — 1 fixed, 0 open.** Fine.' ''
+ok "and fixed without its table is not enough"  "$(rule threads.exist)" yes
+
+echo "A draft, before it is posted"
+nogh="$work/nogh"; mkdir "$nogh"
+printf '#!/bin/sh\ntouch "%s/asked"\nexit 1\n' "$work" > "$nogh/gh"; chmod +x "$nogh/gh"
+draft () { set +e; PATH="$nogh:$PATH" python3 "$lint" "$@" >"$work/out" 2>&1; c=$?; set -e; echo "$c"; }
+python3 -c 'import json,sys; print(json.dumps({"draft":{"body":open(sys.argv[1]).read()}}))' "$work/sectioned.md" > "$work/show.json"
+ok "what draft show prints passes"              "$(draft --draft "$work/show.json")" 0
+ok "so does the same body as markdown"          "$(draft --draft "$work/sectioned.md")" 0
+ok "and on standard input"                      "$(draft --draft - < "$work/show.json")" 0
+ok "a bad one fails"                            "$(draft --draft "$work/squashed.md")" 1
+cat > "$work/index.md" <<'EOF2'
+**1 Should · 1 open.** One thing to settle.
+
+**Method** · read the diff · **0 suppressed** · **1 area not reviewed** (the migration) — Suppressed: none.
+
+### Problem fit
+Right shape.
+
+### Open — needs a decision
+| | Where | Finding | Status |
+|---|---|---|---|
+| Should · F1 | [`a.php:1`](https://github.com/o/r/blob/abc/a.php#L1) | It throws | Open |
+EOF2
+ok "comments kept beside the body don't fail it" "$(draft --draft "$work/index.md")" 0
+ok "  but it says they were not checked"        "$(rule threads.not_seen)" yes
+ok "GitHub was not asked"                       "$([ -e "$work/asked" ] && echo asked || echo no)" no
+echo '{"error":{}}' > "$work/refused.json"
+ok "an error instead of a draft exits 2"        "$(draft --draft "$work/refused.json")" 2
+: > "$work/empty"
+ok "an empty draft exits 2"                     "$(draft --draft "$work/empty")" 2
+ok "a draft and a PR together exit 2"           "$(draft 1 --draft "$work/show.json")" 2
+ok "neither exits 2"                            "$(draft)" 2
+
 echo "Evidence ids the review cites (evidence-run)"
 cat > "$work/cited.md" <<'EOF2'
 **1 Should · 1 open.** Deleting the last Draft answers 503 and rolls back.
