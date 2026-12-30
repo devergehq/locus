@@ -706,6 +706,30 @@ mod drift_tests {
         );
     }
 
+    /// By 30 December 2026 agents had written down 43 times that a rule helped
+    /// and never that one got in the way (DEV-2092). Both texts an agent finishes
+    /// by must ask for the cost too, and must leave room for "None": without it,
+    /// an agent makes up a note to have an answer.
+    #[test]
+    fn finishing_a_job_asks_which_rules_got_in_the_way() {
+        let root = repo_root();
+        let algorithm = format!("algorithm/{}", locus_core::ALGORITHM_FILE);
+        for file in [&*algorithm, "skills/dispatcher/workers/_common.md"] {
+            let text = std::fs::read_to_string(root.join(file)).expect("file missing");
+            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            for needed in [
+                "rulebook applied R7 --on",
+                "rulebook hindered R7 --on",
+                "even if following them was right?",
+                "A cost is not a complaint",
+                "\"None\" is a good answer to either",
+                "never make up a note",
+            ] {
+                assert!(text.contains(needed), "{file} no longer says `{needed}`");
+            }
+        }
+    }
+
     /// The dispatcher is injected next to every single prompt, so its size is
     /// paid on every turn of every session. One kilobyte is the budget the
     /// design set; without a test, prose grows and nobody notices the bill.

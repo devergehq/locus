@@ -11,6 +11,13 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Agents say which rules helped and which got in the way** (DEV-2092). At the end of a job, the LEARN
+  phase and the Dispatcher's workers ask two questions about your Rulebook: which rules changed what
+  was done, and which cost time, even if following them was right. Until now only the good side was
+  written down. "None" is an answer, and without `rulebook` nothing is asked.
+
 ## [0.5.37] — 2026-12-31
 
 ### Added
