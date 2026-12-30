@@ -17,6 +17,11 @@ refuses to build when they disagree.
   phase and the Dispatcher's workers ask two questions about your Rulebook: which rules changed what
   was done, and which cost time, even if following them was right. Until now only the good side was
   written down. "None" is an answer, and without `rulebook` nothing is asked.
+
+## [0.5.37] — 2026-12-31
+
+### Added
+
 - **Two Dispatchers never start the same review** (DEV-2003). When two Macs share one Review Desk,
   the Dispatcher takes a review there before it starts a session, and the other one writes down which
   Mac has it. If the session cannot be started, the review is released. When Review Desk cannot be
@@ -24,6 +29,16 @@ refuses to build when they disagree.
   replacement for a session on another Mac. With a Review Desk that cannot take reviews yet, one Mac
   works as before, except that you are asked first when Allele lists a session with the review's name
   that the Dispatcher doesn't know, or when it allowed a start less than a minute ago.
+
+### Before you update
+
+- **Taking reviews needs Review Desk 0.5.0**, which comes with Millryte 0.19.0. With an older one:
+  - A Mac that shares its records with another Mac starts no review. The Dispatcher says that Review
+    Desk cannot take reviews yet and asks you to update it.
+  - A Mac that shares with no other starts reviews as before. Two such Macs don't know of each other,
+    so run the Dispatcher for a repository on one of them only.
+- **Update Locus on every Mac that runs a Dispatcher, then restart each Dispatcher.** One that still
+  runs 0.5.36 takes no reviews, so it can start one that another Mac already has.
 
 ## [0.5.36] — 2026-12-29
 
