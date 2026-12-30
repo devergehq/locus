@@ -76,7 +76,7 @@ The Dispatcher set your working label when it claimed the ticket. From then on, 
 | Situation | Command | Also |
 |---|---|---|
 | You need a human answer | `D label <KEY> needs-input` | Ask the question(s) in one comment first. `D ledger put <KEY> status=needs-input`. Message the Dispatcher. Keep working on anything the answer doesn't block; when a reply `comment` arrives, restore your working label and carry on. |
-| Your pass is finished | `D label <KEY> done` | `D ledger put <KEY> status=done` plus any `pr_url=`. Message the Dispatcher. |
+| Your pass is finished | `D label <KEY> done` | Answer the two questions in **The rulebook** first. `D ledger put <KEY> status=done` plus any `pr_url=`. Message the Dispatcher. |
 | You cannot finish | `D label <KEY> failed` | A comment saying what you tried and where it stopped. `D ledger put <KEY> status=failed`. Message the Dispatcher. |
 
 Ask rather than guess on **business rules, money, tax, compliance, or anything a customer or a
@@ -113,6 +113,12 @@ follow the active rules it returns. A proposed rule is not in force; only the us
 - A rule changed what you did: `rulebook applied R7 --on <PR or ticket> --note "what it changed"`.
 - A rule got in the way: `rulebook hindered R7 --on <PR or ticket> --note "what it cost"`.
 - The same mistake turned up in two places: `rulebook propose`, with both as evidence.
+
+**When you finish, ask yourself two questions**, and record with the commands above what you haven't
+recorded yet: which rules changed what you did, and which got in the way or cost time, even if
+following them was right? A cost is not a complaint, and not a request to drop the rule. "None" is a
+good answer to either: say it in your last message to the Dispatcher, and never make up a note to have
+an answer. If you also run the Algorithm, its LEARN phase asks the same two, so answer them once.
 
 Without the binary, carry on. If it is there and fails, say so in one line and carry on.
 

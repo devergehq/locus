@@ -13,6 +13,10 @@ refuses to build when they disagree.
 
 ### Added
 
+- **Agents say which rules helped and which got in the way** (DEV-2092). At the end of a job, the LEARN
+  phase and the Dispatcher's workers ask two questions about your Rulebook: which rules changed what
+  was done, and which cost time, even if following them was right. Until now only the good side was
+  written down. "None" is an answer, and without `rulebook` nothing is asked.
 - **Two Dispatchers never start the same review** (DEV-2003). When two Macs share one Review Desk,
   the Dispatcher takes a review there before it starts a session, and the other one writes down which
   Mac has it. If the session cannot be started, the review is released. When Review Desk cannot be
