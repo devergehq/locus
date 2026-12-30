@@ -11,7 +11,7 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
-## [0.5.37] — 2026-12-30
+## [0.5.37] — 2026-12-31
 
 ### Added
 
