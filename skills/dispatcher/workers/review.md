@@ -761,7 +761,7 @@ you found in this one. `<id>` is this review:
 
 ```bash
 for i in $(seq $(( <id> > 60 ? <id> - 60 : 1 )) $(( <id> - 1 ))); do
-  review-desk --json review show --review "$i" 2>/dev/null | tr -d '\n'; echo; done | python3 -c '
+  review-desk --json review show --review "$i" | tr -d '\n'; echo; done | python3 -c '
 import json, sys
 docs = [json.loads(line) for line in sys.stdin if line.strip()]
 for doc in docs:
@@ -772,7 +772,8 @@ for doc in docs:
 print(len(docs), "earlier reviews read")'
 ```
 
-`0 earlier reviews read` means that the search failed, not that there was nothing to find. The same
+A number that was never used, or that another Mac holds, gives an error line; any other error means the
+search is incomplete, so say so. The same
 mistake means the same cause, not the same words or the same file, and on **another pull request**: a
 second round of this one doesn't count. Then look at `rulebook list`, which shows proposals too:
 

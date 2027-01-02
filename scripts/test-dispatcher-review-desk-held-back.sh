@@ -75,7 +75,7 @@ ok "  by carrying the request's status"                "$(says '"nit_ticket_stat
 printf '\n  the poller sends a replacement when the session is gone\n'
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=dead-1 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=dead-1 --not-ready closed --by test
 rc=$(run "$disp" poll 1)
 ok "a nits_to_ticket with no live session resumes"     "$(count '"event": "review_desk_resume"')" 1
 ok "  naming the kind"                                 "$(says '"kind": "nits_to_ticket"')" yes
@@ -119,7 +119,7 @@ printf '\n  a live session whose watcher has stopped is not told, so somebody el
 # cursor is what settles it, which is where `watch_stop_reason` reads it too.
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"pr_status":"merged","pr":{"repo":"acme/portal","number":418}}' \
@@ -137,7 +137,7 @@ ok "  with the status that says its watcher is shut"   "$(says '"ledger_status":
 # request reached nobody for ever on a documented path, and this assertion pinned it as correct.
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"state":"MERGED"}' > "$work/pr.418.json"
@@ -149,7 +149,7 @@ ok "  and the tick exits clean"                        "$rc" 0
 # and `_common.md` tells the worker to re-arm after them.
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"pr_status":"open","pr":{"repo":"acme/portal","number":418}}' \
@@ -159,7 +159,7 @@ ok "  an open pull request keeps it with its session"  "$(count review_desk)" 0
 # One armed and not yet past `pull_request`, which is also a watcher that is listening.
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"pr":{"repo":"acme/portal","number":418}}' > "$inst/runtime/watch/gh-portal-418.json"
@@ -171,7 +171,7 @@ ok "  a cursor with no pr_status keeps it too"         "$(count review_desk)" 0
 # raise -- so the loose count flipped for the wrong reason and `rc` was 0 either way.
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '[]' > "$inst/runtime/watch/gh-portal-418.json"
@@ -249,7 +249,7 @@ no_sessions
 # kind half is the only thing deciding.
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"pr_status":"merged","pr":{"repo":"acme/portal","number":418}}' \
@@ -259,7 +259,7 @@ rc=$(run "$disp" poll 1)
 ok "the bypass is the cursor's doing, not the merge's" "$(count '"event": "review_desk_resume"')" 1
 instance '{"mode":"auto"}'
 work_doc draft_approved 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"pr_status":"merged","pr":{"repo":"acme/portal","number":418}}' \

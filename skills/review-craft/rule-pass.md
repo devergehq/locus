@@ -16,7 +16,8 @@ say so to whoever dispatched you, because work can't be reported ready on rules 
 runs with 13, 30 and 100 rules. The number of rules made no difference. Going rule by rule straight away
 missed a second copy of an existing mechanism 7 times out of 7; listing first what the change adds, and
 how the project already does it, found it 6 times out of 6. A session that checked its own review dropped
-a finding it had made itself, 2 times out of 2. Two changes are a small sample: changes over a few
+a finding it had made itself, 2 times out of 2. The brief below was then run 6 times on one of them, 3 with
+13 rules and 3 with 100, and raised that second copy under the right rule each time. Two changes are a small sample: changes over a few
 hundred lines, and more than 100 rules, were not tried.
 
 ## 1. Start it
@@ -122,7 +123,8 @@ that was added while you worked has no answer yet. Exit 1 names what is missing.
 check, which is not a pass.
 
 **A dispatched worker hands the record to the ledger, which runs the same check and refuses `status=done`
-without it**: `D ledger put <KEY> status=done head_sha=<HEAD SHA> rules=$dir/answers.json`.
+without it**: `D ledger put <KEY> status=done head_sha=<HEAD SHA> rules=$dir/answers.json`. Write the commit in full, as
+`git rev-parse` prints it, there and in the record. A commit you report later is checked again.
 
 **Show your principal what was set aside.** Copy every `show` line into your report: the rule, the reason
 and what was checked. That is the one place they can see a finding that went no further.

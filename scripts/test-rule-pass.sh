@@ -39,6 +39,8 @@ SET_ASIDE = {"outcome": "set_aside", "reason": "the first list is read only", "c
 
 
 class Case(unittest.TestCase):
+    unsigned = []
+
     def setUp(self):
         self.dir = pathlib.Path(tempfile.mkdtemp(prefix="locus.", dir=os.environ.get("TMPDIR") or None))
         self.addCleanup(shutil.rmtree, self.dir)
@@ -53,12 +55,13 @@ class Case(unittest.TestCase):
     def active(self, **stages):
         for stage, keys in stages.items():
             (self.dir / f"{stage}.json").write_text(json.dumps(
-                {"read": True, "rules": [{"key": k} for k in keys], "unsigned": []}))
+                {"read": True, "rules": [{"key": k} for k in keys], "unsigned": self.unsigned}))
 
     def record(self, *answers, **more):
         path = self.dir / "answers.json"
         path.write_text(json.dumps({"head": HEAD, "by": "fresh session", "answers": list(answers),
-                                    "took_stock": [{"adds": "a price list"}], **more}))
+                                    "took_stock": [{"adds": "a price list", "project_already": "none", "kinds": "one"}],
+                                    **more}))
         return path
 
     def run_it(self, *command, **env):
@@ -142,6 +145,17 @@ class Lint(Case):
     def test_the_record_says_who_answered_and_took_stock(self):
         self.fails(self.lint(holds("R1"), holds("R2"), by="me"), "`by` must say who answered")
         self.fails(self.lint(holds("R1"), holds("R2"), took_stock=[]), "`took_stock` is empty")
+        self.fails(self.lint(holds("R1"), holds("R2"), took_stock=[{"adds": "a price list"}]),
+                   "`took_stock` entry 1 needs adds, project_already, kinds")
+
+    def test_a_rule_that_holds_has_no_outcome(self):
+        self.fails(self.lint(holds("R1", **SET_ASIDE), holds("R2")), "R1: `holds` with an outcome")
+
+    def test_unsigned_rules_are_named_in_the_line_for_the_ledger(self):
+        self.unsigned = ["R9"]
+        self.active(review=["R1"])
+        self.assertEqual(self.lint(holds("R1")).stdout.strip(),
+                         "1 active rules answered by fresh session; unsigned, not checked: R9")
 
     def test_what_cannot_be_read_is_not_a_pass(self):
         answers = holds("R1"), holds("R2")
@@ -151,7 +165,7 @@ class Lint(Case):
         refused(self.lint(*answers, env={"PATH": PLAIN}), "`rulebook` is not on PATH")
         refused(self.lint(*answers, head="HEAD"), "not a commit")
         review = self.dir / "review.json"
-        for text in ("", "{}", '{"rules": null}', '{"read": false, "rules": []}'):
+        for text in ("", "{}", '{"rules": []}', '{"read": true, "rules": null}', '{"read": false, "rules": []}'):
             review.write_text(text)
             refused(self.lint(*answers), "gave an answer this can't read")
         (self.dir / "fail").touch()
@@ -242,10 +256,24 @@ class Ledger(Case):
 
     def test_done_again_is_checked_only_for_a_new_commit(self):
         self.working(head_sha=OLD)
-        self.put("gh-web-7", "status=done", "--not-ready", "draft")
+        self.put("gh-web-7", "status=done", f"head_sha={HEAD}", f"rules={self.record(holds('R1'), holds('R2'))}")
         self.assertEqual(self.put("gh-web-7", "status=done", "--note", "merged").returncode, 0)
-        self.assertEqual(self.put("gh-web-7", "status=done", f"head_sha={OLD}").returncode, 0)
+        self.assertEqual(self.put("gh-web-7", "status=done", f"head_sha={HEAD}").returncode, 0)
+        self.refused(self.put("gh-web-7", "status=done", f"head_sha={FIX}"), "Add rules=", status="done")
+
+    def test_done_without_a_check_does_not_count_as_checked(self):
+        self.working(head_sha=HEAD)
+        self.put("gh-web-7", "status=done", "--not-ready", "draft")
         self.refused(self.put("gh-web-7", "status=done", f"head_sha={HEAD}"), "Add rules=", status="done")
+
+    def test_a_key_without_an_entry_is_checked_too(self):
+        done = self.put("gh-web-8", "mode=review", "repo=acme/web", "status=done", f"head_sha={HEAD}")
+        self.assertEqual(done.returncode, 1)
+        self.assertFalse((self.inst / "runtime/ledger/gh-web-8.json").exists())
+
+    def test_the_mode_cannot_be_changed_on_the_way_out(self):
+        self.working()
+        self.refused(self.put("gh-web-7", "mode=investigate", "status=done", f"head_sha={HEAD}"), "Add rules=")
 
     def test_other_modes_and_other_statuses_are_left_alone(self):
         self.working("EX-6", "investigate")
@@ -257,6 +285,7 @@ class Ledger(Case):
     def test_a_record_nobody_would_check_is_refused(self):
         self.working()
         self.refused(self.put("gh-web-7", f"rules={self.record(holds('R1'))}"), "Nothing was written")
+        self.refused(self.put("gh-web-7", "--not-ready", "draft"), "Nothing was written")
 
     def test_the_label_waits_for_the_ledger(self):
         self.working("EX-5", "implement")

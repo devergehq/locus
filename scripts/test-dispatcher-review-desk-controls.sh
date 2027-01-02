@@ -118,7 +118,7 @@ sed 's/^        if kind != "nits_to_ticket" or entry\.get("status") not in WORKE
 ok "the deaf-session reversal changed one line"        "$(grep -c 'DEAF SESSION REVERSED' "$work/nodeaf.py")" 1
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"pr_status":"merged","pr":{"repo":"acme/portal","number":418}}' \
@@ -136,7 +136,7 @@ sed 's/^        if not isinstance(cursor, dict) or not cursor:$/        if False
 ok "the absent-cursor reversal changed one line"       "$(grep -c 'ABSENT CURSOR REVERSED' "$work/nocursor2.py")" 1
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"state":"MERGED"}' > "$work/pr.418.json"
@@ -145,7 +145,7 @@ ok "read as 'not yet': a deleted cursor loses the ticket" "$(count review_desk)"
 # And the same reversal on a cursor that is not an object, which is where it raises.
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '[]' > "$inst/runtime/watch/gh-portal-418.json"
@@ -161,7 +161,7 @@ sed 's/^        return cursor\.get("pr_status") in PR_CLOSED$/        return Tru
 ok "the cursor-test reversal changed one line"         "$(grep -c 'CURSOR TEST REVERSED' "$work/nocursortest.py")" 1
 instance '{"mode":"auto"}'
 work_doc nits_to_ticket 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"pr_status":"open","pr":{"repo":"acme/portal","number":418}}' \
@@ -177,7 +177,7 @@ sed 's/^        if kind != "nits_to_ticket" or entry\.get("status") not in WORKE
 ok "the kind-half reversal changed one line"           "$(grep -c 'KIND HALF REMOVED' "$work/nokindhalf.py")" 1
 instance '{"mode":"auto"}'
 work_doc draft_approved 9 acme/portal 418 1791520400 gh-portal-418
-put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --by test
+put gh-portal-418 mode=review status=done repo=acme/portal number=418 session_id=live-7 --not-ready closed --by test
 no_sessions
 session live-7
 echo '{"pr_status":"merged","pr":{"repo":"acme/portal","number":418}}' \

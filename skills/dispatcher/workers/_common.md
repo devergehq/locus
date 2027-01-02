@@ -113,7 +113,8 @@ follow the active rules it returns. A proposed rule is not in force; only the us
 - A rule changed what you did: `rulebook applied R7 --on <PR or ticket> --note "what it changed"`.
 - A rule got in the way: `rulebook hindered R7 --on <PR or ticket> --note "what it cost"`.
 - The same mistake was found on two pull requests: `rulebook evidence` if a rule covers it, and otherwise
-  `rulebook propose` with both as evidence. Found once, it is a finding and not yet a rule: don't propose
+  `rulebook propose` with both as evidence (a review with Review Desk proposes from its findings instead:
+  `review.md`, "Earlier findings, and a new rule"). Found once, it is a finding and not yet a rule: don't propose
   it, unless your principal asks for the rule.
 - Building and reviewing each have a stage where **every** active rule gets a recorded answer:
   `review-craft`'s `rule-pass.md`, at the step your brief names.

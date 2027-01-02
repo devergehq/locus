@@ -125,7 +125,8 @@ does **not** stop merely because you reported `done` — but it does stop once t
 closed, because at that point there is nothing left on it to hear. Expect a `watch_stopped` with
 `status: done` then, and treat it as the end of the pass rather than a fault.
 
-- `pr_review` / `pr_comment` from a human asking for a change: make it, push, and reply once on
+- `pr_review` / `pr_comment` from a human asking for a change: make it, look again at the rules it touches
+  (`rule-pass.md`, "After a fix, look again"), push, report it as in step 8, and reply once on
   GitHub, signed — start the reply with `🤖 agent:<KEY>/implement` — saying what changed.
 - A judgement call, or a comment you disagree with: don't argue on GitHub. Needs Input on the
   ticket, quoting the comment, and let your principal decide.

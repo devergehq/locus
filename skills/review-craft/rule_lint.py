@@ -21,7 +21,8 @@ import sys
 
 ANSWERS = ("broken", "holds", "not_applicable", "cannot_tell")
 NEEDS = {"fixed": ("commit", "checked_again"), "raised": ("ref",), "set_aside": ("reason", "checked")}
-SHA = re.compile(r"[0-9a-f]{7,40}")
+STOCK = ("adds", "project_already", "kinds")
+SHA = re.compile(r"[0-9a-f]{7,40}", re.I)
 
 
 class CannotCheck(Exception):
@@ -45,9 +46,10 @@ def active_rules(repo: str, stages: list[str]) -> tuple[list[str], list[str]]:
                               f"{(done.stderr or done.stdout).strip()[:300]}")
         try:
             answer = json.loads(done.stdout)
-            # `read: false` is a rulebook that answered without having read its rules.
-            if answer.get("read") is False:
-                raise ValueError("it says it could not read its rules")
+            # A rulebook with no rules and one that couldn't read them both list none. `read` tells
+            # them apart, so an answer without it is no answer.
+            if answer.get("read") is not True:
+                raise ValueError("it doesn't say that it read its rules")
             keys.update(dict.fromkeys(str(rule["key"]) for rule in answer["rules"]))
             unsigned.update(dict.fromkeys(
                 str(r.get("key", r)) if isinstance(r, dict) else str(r)
@@ -85,7 +87,7 @@ def answer_faults(item: dict) -> list[str]:
         faults.append(f"`{answer}` without `where`: name what was looked at")
     outcome = item.get("outcome")
     if answer in ("holds", "not_applicable"):
-        return faults
+        return faults + ([f"`{answer}` with an outcome: only a broken rule has one"] if outcome else [])
     if answer == "cannot_tell" and outcome != "raised":
         return faults + ["nobody settled it: find out and replace the answer, or raise it as a question"]
     if outcome not in NEEDS:
@@ -106,13 +108,17 @@ def lint(record: dict, active: list[str], head: str) -> tuple[list[str], list[st
     seen = said(record, "head")
     if not SHA.fullmatch(seen):
         faults.append("`head` is missing: say which commit was checked")
-    elif not (seen.startswith(head) or head.startswith(seen)):
+    elif seen.lower() != head.lower():
         faults.append(f"the answers are about {seen[:12]}, and the work is at {head[:12]}: "
                       "look again at the rules the new commits touch")
     if record.get("by") not in ("fresh session", "this session"):
         faults.append("`by` must say who answered: `fresh session` or `this session`")
-    if not record.get("took_stock") or not isinstance(record["took_stock"], list):
+    stock = record.get("took_stock")
+    if not stock or not isinstance(stock, list):
         faults.append("`took_stock` is empty: the list of what the change adds comes before the answers")
+    else:
+        faults += [f"`took_stock` entry {n} needs {', '.join(STOCK)}" for n, item in enumerate(stock, 1)
+                   if not isinstance(item, dict) or not all(said(item, field) for field in STOCK)]
     have = {said(a, "rule") for a in answers}
     faults += [f"{key}: no answer" for key in active if key not in have]
     for item in answers:
@@ -125,14 +131,14 @@ def lint(record: dict, active: list[str], head: str) -> tuple[list[str], list[st
     return faults, show
 
 
-def summary(record: dict, active: list[str]) -> str:
+def summary(record: dict, active: list[str], unsigned: list[str]) -> str:
     """One line of rule numbers and counts. It goes into the ledger, so it carries no other text."""
     line = f"{len(active)} active rules answered by {record['by']}"
     for outcome in NEEDS:
         keys = dict.fromkeys(said(a, "rule") for a in record["answers"] if a.get("outcome") == outcome)
         if keys:
             line += f"; {outcome.replace('_', ' ')}: {', '.join(keys)}"
-    return line
+    return line + (f"; unsigned, not checked: {', '.join(unsigned)}" if unsigned else "")
 
 
 def main() -> int:
@@ -154,14 +160,12 @@ def main() -> int:
     faults, show = lint(record, active, a.head)
     for line in show:
         print(f"  show  {line}")
-    if unsigned:
-        print(f"  show  the rulebook lists these as unsigned, so nobody checked them: {', '.join(unsigned)}")
     for fault in faults:
         print(f"  FAIL  {fault}")
     if faults:
         print(f"{len(faults)} missing. {len(active)} rules are active for {a.repo}.")
         return 1
-    print(summary(record, active))
+    print(summary(record, active, unsigned))
     return 0
 
 

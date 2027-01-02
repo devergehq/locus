@@ -6925,30 +6925,33 @@ RULE_STAGES = {"implement": ("build", "integrate"), "review": ("review",)}
 NOT_READY = ("merged", "closed", "draft", "withdrawn", "sub-issues")
 
 
-def rules_answered(key: str, entry: dict | None, fields: dict, record, not_ready: str | None) -> str | None:
-    """The note for the ledger when `status=done` may be written; None when no rule pass is asked for.
+def rules_answered(key: str, entry: dict | None, fields: dict, record,
+                   not_ready: str | None) -> tuple[str, str | None] | None:
+    """May `status=done` be written? Exits with the reason when it may not.
 
-    Exits with the reason when it may not. An entry that is already `done` was checked when it became
-    so; a new `head_sha` is new work to report, and is checked again.
+    Returns what the ledger should say about the rules and the commit they were checked on, or None
+    for a write that reports no work as ready. The commit is None when nothing was checked.
     """
-    if fields.get("status") != "done" or not entry:
+    entry = entry or {}
+    mode = key_mode(key, entry if entry.get("mode") else fields)   # a caller can't change it on the way out
+    if fields.get("status") != "done" or mode not in RULE_STAGES:
+        if record or not_ready:
+            raise SystemExit("rules= and --not-ready go with status=done on a review or an implement key. "
+                             "Nothing was written.")
         return None
-    merged = {**entry, **fields}
-    mode = key_mode(key, merged)
-    if mode not in RULE_STAGES:
-        return None
-    new_head = fields.get("head_sha") and not same_commit(str(fields["head_sha"]), str(entry.get("head_sha") or ""))
-    if entry.get("status") == "done" and not new_head and not record:
+    head = str(fields.get("head_sha") or "")
+    if entry.get("status") == "done" and not record and (
+            not head or same_commit(head, str(entry.get("rules_head") or ""))):
         return None
     if not_ready:
-        return f"rules not checked: nothing reported ready ({not_ready})"
+        return f"rules not checked: nothing reported ready ({not_ready})", None
     if not shutil.which("rulebook"):
-        return "rules not checked: rulebook is not installed"
+        return "rules not checked: rulebook is not installed", None
     how = ("`review-craft`'s rule-pass.md says how. A pass that ends without reporting work ready says "
            f"why instead: --not-ready {'|'.join(NOT_READY)}")
+    merged = {**entry, **fields}
     url = PR_URL.search(str(merged.get("pr_url") or ""))
     repo = merged.get("repo") or (url and url.group(1))
-    head = fields.get("head_sha")
     lacks = [name for name, value in (("rules=<the rule pass record>", record),
                                       ("head_sha=<the commit it is about>", head),
                                       ("pr_url=<the pull request>", repo)) if not value]
@@ -6956,14 +6959,14 @@ def rules_answered(key: str, entry: dict | None, fields: dict, record, not_ready
         raise SystemExit(f"{key}: not reported ready, the active rules have no answers yet. "
                          f"Add {', '.join(lacks)}. {how}")
     lint = CODE_DIR.parent / "review-craft" / "rule_lint.py"
-    command = [sys.executable, str(lint), str(record), "--repo", str(repo), "--head", str(head)]
+    command = [sys.executable, str(lint), str(record), "--repo", str(repo), "--head", head]
     for stage in RULE_STAGES[mode]:
         command += ["--stage", stage]
-    done = subprocess.run(command, capture_output=True, text=True)
+    done = subprocess.run(command, capture_output=True, text=True)   # it limits its own calls
     print(done.stdout, end="")
     if done.returncode:
         raise SystemExit(f"{done.stderr}{key}: not reported ready, the rule pass is not complete. {how}")
-    return f"rules: {done.stdout.strip().splitlines()[-1]}"
+    return f"rules: {done.stdout.strip().splitlines()[-1]}", head
 
 
 # --------------------------------------------------------------------------- taking a review
@@ -7528,13 +7531,13 @@ def cmd_ledger(args) -> None:
             fields.setdefault("desk_asked", None)   # the question of `take` is answered
         record = fields.pop("rules", None)   # a path to a file that goes away: checked, not kept
         rules = rules_answered(args.key, ledger_get(args.key), fields, record, args.not_ready)
-        if record and not rules:
-            raise SystemExit("rules= is checked with status=done on a review or an implement key that is "
-                             "already in the ledger. Nothing was written.")
-        note = "; ".join(part for part in (args.note, rules) if part) or None
+        note = args.note
+        if rules:
+            said, fields["rules_head"] = rules
+            note = f"{note}; {said}" if note else said
+            if not fields["rules_head"]:
+                print(said)
         entry = ledger_put(args.key, fields, note=note, by=args.by)
-        if rules and rules.startswith("rules not checked"):
-            print(rules)
         print(f"{args.key}: {entry.get('status')}")
 
 

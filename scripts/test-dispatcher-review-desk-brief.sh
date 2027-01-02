@@ -124,7 +124,7 @@ printf '\nThe posting check -- what makes posting once safe\n'
 # fixture is a list of lists -- which is also what proves the flattening is real.
 
 instance '{"mode":"auto"}'
-put gh-portal-412 mode=review status=done repo=acme/portal number=412 review_desk_id=7 --by test
+put gh-portal-412 mode=review status=done repo=acme/portal number=412 review_desk_id=7 --not-ready closed --by test
 printf 'The queue-with-backoff approach fits the ticket.\n\n### Problem fit\n\nIt does.\n' \
   > "$work/body.md"
 reviews () { cat > "$work/reviews.json"; }
@@ -1227,7 +1227,7 @@ sed 's/^    lines = (text or "")\.replace("\\r\\n", "\\n")\.replace("\\r", "\\n"
     "$disp" > "$work/nonorm.py"
 ok "the normalise reversal changed one line"           "$(grep -c 'NORMALISE REVERSED' "$work/nonorm.py")" 1
 instance '{"mode":"auto"}'
-put gh-portal-412 mode=review status=done repo=acme/portal number=412 --by test
+put gh-portal-412 mode=review status=done repo=acme/portal number=412 --not-ready closed --by test
 reviews <<'JSON'
 [[{"id": 9005, "state": "COMMENTED", "submitted_at": "2026-10-09T05:00:00Z",
    "user": {"login": "devdeveloper"},
