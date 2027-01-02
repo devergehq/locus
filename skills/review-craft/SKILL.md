@@ -136,6 +136,7 @@ Everything below is argued in `house-style.md`. This is the part worth holding i
 ```bash
 python3 review_lint.py <PR> --repo OWNER/REPO         # a posted review: agent's, else your latest
 python3 review_lint.py <PR> --repo OWNER/REPO --review-id <ID>   # exactly that review
+review-desk draft show --review <ID> --json | python3 review_lint.py --draft -   # before it is posted
 python3 review_lint.py <PR> --repo OWNER/REPO --evidence EV_DIR/site/evidence.json  # + cited E-ids
 python3 pr_lint.py --repo OWNER/REPO --pr <PR>        # a PR description
 python3 pr_lint.py draft.md --changed-lines 50        # a description before the PR exists

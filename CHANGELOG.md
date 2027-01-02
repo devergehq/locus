@@ -26,6 +26,16 @@ refuses to build when they disagree.
   phase and the Dispatcher's workers ask two questions about your Rulebook: which rules changed what
   was done, and which cost time, even if following them was right. Until now only the good side was
   written down. "None" is an answer, and without `rulebook` nothing is asked.
+- **`review_lint.py --draft FILE` lints a review before it is posted.** It takes what
+  `review-desk draft show --json` prints, or markdown, and doesn't ask GitHub. Comments on
+  lines of code aren't in that file, so it warns that it didn't check them.
+
+### Fixed
+
+- **`review_lint.py` can pass a review that found nothing.** It wanted at least one finding, so a
+  clean review always failed. The verdict has to say `0 Blockers · 0 Should · 0 Nits`; a review
+  without findings that doesn't say so still fails. A review whose findings are all fixed passes
+  too, if its verdict says `0 open` or `all fixed` and its Resolved table holds them.
 
 ## [0.5.37] — 2026-12-31
 
