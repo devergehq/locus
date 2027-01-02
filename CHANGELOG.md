@@ -11,6 +11,8 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+## [0.5.38] — 2027-01-02
+
 ### Added
 
 - **Building and reviewing check the work against every active rule** (DEV-2228). Before a pull request
@@ -45,6 +47,15 @@ refuses to build when they disagree.
   clean review always failed. The verdict has to say `0 Blockers · 0 Should · 0 Nits`; a review
   without findings that doesn't say so still fails. A review whose findings are all fixed passes
   too, if its verdict says `0 open` or `all fixed` and its Resolved table holds them.
+
+### Before you update
+
+- **Restart each Dispatcher after the update.** A worker that started before it doesn't know about the rule
+  pass. When it reports `status=done`, the ledger refuses once and says what to add.
+- **The rule pass costs time and tokens.** On small changes one look took 2 to 3 minutes and $1.20 to $1.60
+  with Opus 5.6, and there are two at most. Large changes and more than 100 rules were not tried. It runs
+  only where `rulebook` is installed.
+- **Searching all earlier findings needs a Review Desk that has the search.** 0.5.0 doesn't.
 
 ## [0.5.37] — 2026-12-31
 
