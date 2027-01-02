@@ -772,8 +772,9 @@ mistake.
 
 **If this Review Desk can't search, use the loop below instead.** That is so when you have no
 `review_search` and the command says `unrecognized subcommand 'search'` (this Review Desk is older than the
-search), or ends with exit 64 or 77 (this Mac has joined another one, and Millryte doesn't pass the command
-on yet). Any other exit 1 is about what you asked: fix that and search again. Any other exit means that
+search), or it ends with exit 77 and says `cannot be run from another Mac` or `Update Millryte on` (this Mac
+has joined another one, whose Millryte doesn't pass the command on yet). Any other exit 1, exit 64, and exit
+77 with `cannot be used with` are about what you asked: fix that and search again. Any other exit means that
 Review Desk can't answer now, and the loop can't either: try again later, and if it stays so, say that the
 search was not done. The loop sees only the last 60 reviews. `<id>` is this review:
 

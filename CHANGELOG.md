@@ -37,6 +37,9 @@ refuses to build when they disagree.
 
 ### Fixed
 
+- **A mistyped finding search no longer counts as "can't search"** (DEV-2329). On a Mac that has joined another
+  one, exit 64 means that an argument is wrong. The review brief took it for a Millryte that doesn't know the
+  search, and sent the reviewer to the last 60 reviews instead. Exit 77 with its two messages means that.
 - **The review brief names findings as `rules propose` takes them**: `71/6`, not `71/F6`, which it refuses.
 - **`review_lint.py` can pass a review that found nothing.** It wanted at least one finding, so a
   clean review always failed. The verdict has to say `0 Blockers · 0 Should · 0 Nits`; a review
