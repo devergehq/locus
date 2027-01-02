@@ -773,8 +773,9 @@ mistake.
 **If this Review Desk can't search, use the loop below instead.** That is so when you have no
 `review_search` and the command says `unrecognized subcommand 'search'` (this Review Desk is older than the
 search), or ends with exit 64 or 77 (this Mac has joined another one, and Millryte doesn't pass the command
-on yet). Any other refusal is about what you asked: fix that and search again. The loop sees only the last
-60 reviews. `<id>` is this review:
+on yet). Any other exit 1 is about what you asked: fix that and search again. Any other exit means that
+Review Desk can't answer now, and the loop can't either: try again later, and if it stays so, say that the
+search was not done. The loop sees only the last 60 reviews. `<id>` is this review:
 
 ```bash
 for i in $(seq $(( <id> > 60 ? <id> - 60 : 1 )) $(( <id> - 1 ))); do
@@ -785,7 +786,7 @@ found = [doc for doc in docs if "review" in doc]
 for doc in found:
     for f in doc.get("findings") or []:
         r = doc["review"]
-        print("%s#%s" % (r["repo"], r["pr"]), "%s/F%s" % (r["id"], f["seq"]), f.get("rule_key") or "-",
+        print("%s#%s" % (r["repo"], r["pr"]), "%s/%s" % (r["id"], f["seq"]), f.get("rule_key") or "-",
               f.get("title") or f["claim"][:120])
 print(len(found), "earlier reviews read")
 for doc in docs:
