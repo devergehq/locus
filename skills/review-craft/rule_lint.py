@@ -30,7 +30,12 @@ class CannotCheck(Exception):
 
 
 def active_rules(repo: str, stages: list[str]) -> tuple[list[str], list[str]]:
-    """The active rules of these stages, each once, and the ones the rulebook calls unsigned."""
+    """The active rules of these stages, each once, and the ones the rulebook calls unsigned.
+
+    Unsigned means that an entry in the rule's history was ignored, not that the rule is out of
+    force. A rule can be in both lists, and then it needs an answer like any other. The rulebook
+    names unsigned rules of every project and stage.
+    """
     keys: dict[str, None] = {}
     unsigned: dict[str, None] = {}
     for stage in stages:
@@ -138,7 +143,7 @@ def summary(record: dict, active: list[str], unsigned: list[str]) -> str:
         keys = dict.fromkeys(said(a, "rule") for a in record["answers"] if a.get("outcome") == outcome)
         if keys:
             line += f"; {outcome.replace('_', ' ')}: {', '.join(keys)}"
-    return line + (f"; unsigned, not checked: {', '.join(unsigned)}" if unsigned else "")
+    return line + (f"; unsigned: {', '.join(unsigned)}" if unsigned else "")
 
 
 def main() -> int:
@@ -161,7 +166,8 @@ def main() -> int:
     for line in show:
         print(f"  show  {line}")
     if unsigned:
-        print(f"  show  the rulebook lists these as unsigned, and nobody checked them: {', '.join(unsigned)}")
+        print(f"  show  the rulebook ignored an unsigned entry in the history of {', '.join(unsigned)}. "
+              f"In force here, and needing an answer: {', '.join(k for k in unsigned if k in active) or 'none'}")
     for fault in faults:
         print(f"  FAIL  {fault}")
     if faults:
