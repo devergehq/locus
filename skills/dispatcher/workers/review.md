@@ -223,6 +223,7 @@ and what they say about when, why and in what words holds for the tools too.
 | Write the draft | `review_draft`: `blocks` for `--sections`, `finding` for `finding_seq`, `unfinished` for `--drafting` | `draft put` |
 | Mark a message read and answer it | `review_message`: first with `message` and `session` alone, then again with the answer. One call will do only if the answer needs no work | `message read`, `message reply` |
 | Read the rules | `review_read` with `rules_for` | `rules list` |
+| Look for a mistake in the findings of all reviews (step 13b) | `review_search` | `finding search` |
 
 A tool's own definition says which fields it takes, so the `--help` probes and the drop-one-flag
 retries below are for the commands. A call is recorded whole or not at all, and a refusal says what
@@ -756,8 +757,24 @@ checked.
 
 ### Earlier findings, and a new rule
 
-Step 13b. Review Desk has no search over findings, so read the earlier reviews and look for the mistakes
-you found in this one. `<id>` is this review:
+Step 13b. For each mistake you found in this review, search the findings of all reviews for its cause, with
+the tool `review_search` or with the command. The command takes the words in one pair of quotes:
+
+```bash
+review-desk finding search "retry key" --json
+```
+
+**All the words have to be in one finding, and the same mistake is often put in other words.** So give one
+or two words of the cause, and search again with others before you say that it is new. `rule` (`--rule R7`)
+finds what was raised under a rule, with or without words. Say how many reviews were searched: the answer
+has it as `reviews_searched`. A result has a title, so read a finding in full before you call it the same
+mistake.
+
+**If this Review Desk can't search, use the loop below instead.** That is so when you have no
+`review_search` and the command says `unrecognized subcommand 'search'` (this Review Desk is older than the
+search), or ends with exit 64 or 77 (this Mac has joined another one, and Millryte doesn't pass the command
+on yet). Any other refusal is about what you asked: fix that and search again. The loop sees only the last
+60 reviews. `<id>` is this review:
 
 ```bash
 for i in $(seq $(( <id> > 60 ? <id> - 60 : 1 )) $(( <id> - 1 ))); do
@@ -777,14 +794,15 @@ for doc in docs:
 ```
 
 A number that was never used is a `not read` line with `not_found`. Any other `not read` line means that the
-search is incomplete, so say so. The same
-mistake means the same cause, not the same words or the same file, and on **another pull request**: a
-second round of this one doesn't count. Then look at `rulebook list`, which shows proposals too:
+loop's search is incomplete, so say so.
+
+Whichever way you searched, the same mistake means the same cause, not the same words or the same file, and
+on **another pull request**: a second round of this one doesn't count. Then look at `rulebook list`, which shows proposals too:
 
 | | Do |
 |---|---|
 | A rule or a proposal covers it | `rulebook evidence R7 "OWNER/REPO#<n> \| what happened"`, once per pull request it doesn't name yet |
-| None does | `review-desk rules propose`, with both findings as `--finding <review>/F<seq>`. Your principal decides whether it becomes a rule |
+| None does | `review-desk rules propose`, with both findings as `--finding <review>/<number>`, such as `71/6`. Your principal decides whether it becomes a rule |
 | It was found once | Nothing. It is a finding. Propose a rule for it only if your principal asks |
 
 ### The commit a line was read on
