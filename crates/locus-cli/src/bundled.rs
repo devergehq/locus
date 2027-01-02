@@ -317,6 +317,17 @@ pub fn bundled_files() -> Vec<(String, &'static str)> {
             "skills/review-craft/brief_lint.py".into(),
             include_str!("../../../skills/review-craft/brief_lint.py"),
         ),
+        // The rule pass and the check on its record. implement.md and review.md send a
+        // worker to the first, and the dispatcher runs the second before it writes
+        // `status=done`, so a sync without them leaves work that can't be reported.
+        (
+            "skills/review-craft/rule-pass.md".into(),
+            include_str!("../../../skills/review-craft/rule-pass.md"),
+        ),
+        (
+            "skills/review-craft/rule_lint.py".into(),
+            include_str!("../../../skills/review-craft/rule_lint.py"),
+        ),
         (
             "skills/review-craft/examples/synthetic-billing-review.md".into(),
             include_str!("../../../skills/review-craft/examples/synthetic-billing-review.md"),
@@ -726,6 +737,68 @@ mod drift_tests {
                 "never make up a note",
             ] {
                 assert!(text.contains(needed), "{file} no longer says `{needed}`");
+            }
+        }
+    }
+
+    /// A rule pass that one brief forgets to ask for is skipped without a trace
+    /// (DEV-2228). Each line here is one link of the chain: the two briefs send a
+    /// worker to the pass and hand its record to the ledger, the pass takes stock
+    /// before it answers, and no blind brief may show the rules.
+    #[test]
+    fn building_and_reviewing_both_answer_every_active_rule() {
+        let skills = repo_root().join("skills");
+        for (file, needed) in [
+            (
+                "dispatcher/workers/implement.md",
+                &[
+                    "7b. **Check the finished change against every active rule.**",
+                    "head_sha=<sha> rules=<the rule pass record>",
+                    "Without `rulebook` on PATH, skip this step.",
+                ][..],
+            ),
+            (
+                "dispatcher/workers/review.md",
+                &[
+                    "10b. **Check the change against every active rule.**",
+                    "head_sha=<sha> rules=<the rule pass record>",
+                    "Without `rulebook` on PATH, skip this step.",
+                    "neither your findings nor the rules",
+                    "13b. **Look for the same mistake on another pull request.**",
+                    "Propose a rule for it only if your principal asks",
+                ][..],
+            ),
+            (
+                "dispatcher/workers/_common.md",
+                &[
+                    "until it has reported, and does not read the rulebook",
+                    "Found once, it is a finding and not yet a rule: don't propose it",
+                ][..],
+            ),
+            (
+                "review-craft/understand.md",
+                &[
+                    "Do not run `rulebook` or read its rules",
+                    "Does the project already have a way to do this?",
+                    "Does one type stand for several kinds of thing?",
+                ][..],
+            ),
+            (
+                "review-craft/rule-pass.md",
+                &[
+                    "First take stock, in writing.",
+                    "answer \"broken\" under each of them",
+                    "never delete it or turn it into another answer",
+                    "The pass adds to a review, it never takes away.",
+                    "Two rounds at most.",
+                    "Show your principal what was set aside.",
+                ][..],
+            ),
+        ] {
+            let text = std::fs::read_to_string(skills.join(file)).expect("file missing");
+            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            for line in needed {
+                assert!(text.contains(line), "{file} no longer says `{line}`");
             }
         }
     }

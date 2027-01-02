@@ -1,7 +1,7 @@
 ---
 id: review-craft
 name: Review Craft
-description: How to understand a change before you judge it, how to read it, how to write what you found, and how to write the PR description that carries the decision — three understanding steps with a blind options pass, eight review lenses, four severities, a visible budget, evidence folded or moved to a comment rather than dropped, and three linters that check the result. Hands over method; it does not perform a review. USE WHEN reviewing a PR, explaining what a change is for before reading its code, writing review comments, deciding a severity, judging whether a finding is worth raising, checking a brief or a drafted review before it is shown, or writing or shortening a PR description.
+description: How to understand a change before you judge it, how to read it, how to write what you found, and how to write the PR description that carries the decision — three understanding steps with a blind options pass, eight review lenses, four severities, a visible budget, evidence folded or moved to a comment rather than dropped, a pass over every active rule, and four linters that check the result. Hands over method; it does not perform a review. USE WHEN reviewing a PR, explaining what a change is for before reading its code, writing review comments, deciding a severity, judging whether a finding is worth raising, checking a brief or a drafted review before it is shown, or writing or shortening a PR description.
 triggers:
   - review craft
   - review style
@@ -49,6 +49,8 @@ waits for a human to approve it before anything reaches GitHub.
 | `house-style.md` | The shape of a review: the one rule, the word budget, the four severities, `<details>` proofs, suggestion blocks, posting mechanics — **and the shape of a PR description**: the record/working split and the budget for a diff | Before you write anything down |
 | `brief_lint.py` | The same, for the *brief* — the headline, the two flows, the numbered problems, the plain top layer and its 150-word budget, and whether the problem half still reads as blind | Before you show the understanding, and before you save it |
 | `review_lint.py` | A deterministic, read-only check of a *posted* review against those rules | Before you tell anyone the review is ready |
+| `rule-pass.md` | The stage where one fresh session checks a change against **every** active rule of the rulebook, for building and for reviewing: its brief, what you do with each answer, and when it ends | After your own read and the lenses, or when your change is finished. Skip it where `rulebook` isn't installed |
+| `rule_lint.py` | Whether every active rule has an answer, and every broken one an outcome | Before you report the work as ready |
 | `pr_lint.py` | The same, for a *PR description* — its budget for that diff, headings, placeholders, rotting dates, and the comment its working notes link to | Before you tell anyone the PR is ready |
 | `examples/synthetic-billing-review.md` | One worked review, end to end | When you want the shape rather than the rules |
 | *the `evidence-run` skill* | The QA and requirements layer: the change driven end to end, every requirement traced original → ticket → work, a matrix and a verdict on one page, with ids a finding cites (`E-14`) | When the change can be exercised — `understand.md`, "Then exercise it" |
@@ -61,6 +63,8 @@ Everything below is argued in `house-style.md`. This is the part worth holding i
   alternatives, then the solution — all three before a test is run or a lens applied, because an
   understanding written after the diff argues for the diff. `understand.md` has the slots, and
   the top layer of each one is plain: no class names, no paths, no `::`.
+- **Two design questions, every time:** does the project already have a way to do this, and does one type
+  stand for several kinds of thing? `understand.md`, "Solution", says what to look for.
 - **The body tells the story; the findings live on the code; only proof is folded away.** Nothing
   is deleted — evidence is demoted, not dropped.
 - **150 visible words in the body. Hard ceiling 400, whatever the size of the diff.** Table rows
@@ -138,6 +142,7 @@ python3 pr_lint.py draft.md --changed-lines 50        # a description before the
 python3 brief_lint.py brief.json                      # a brief before it is written
 python3 brief_lint.py --review <N>                    # the brief Review Desk already holds
 python3 brief_lint.py --limits                        # the limits, and where each came from
+python3 rule_lint.py answers.json --repo OWNER/REPO --stage review --head SHA   # a rule pass's record
 ```
 
 **Post the `## Working notes` comment before you shorten the body.** `pr_lint.py` errors when the
@@ -149,7 +154,7 @@ with a dead link in its description. Comment first, then edit the body to link i
 `gh pr diff <n> --stat | tail -1`, or `additions + deletions` from the API. A budget checked
 against a guessed denominator reports PASS about nothing.
 
-All three exit **0** on pass, **1** on a fault and **2** when they could not run, and all three
+All four exit **0** on pass, **1** on a fault and **2** when they could not run, and all four
 check **mechanics only**: a clean run means nothing is broken, not that anything is worth reading.
 `pr_lint.py` and `review_lint.py` carry a warning state that still exits 0; `brief_lint.py` has
 none, because every rule it holds is a rule.
@@ -219,6 +224,10 @@ line. **Copy its judgement, not its index**: the index to copy is the template i
 `house-style.md`, which is what the linter checks.
 
 ## Revision
+
+**2 January 2027.** The rule pass (DEV-2228). `rule-pass.md` and `rule_lint.py` are new, `understand.md`
+asks two design questions under "Solution", and its blind brief now keeps the rules out as well as the
+Floor. Two reviews had missed or dropped a design problem that a rule covered.
 
 **16 December 2026.** The evidence layer. `understand.md` gains "Then exercise it": when a change
 can be exercised, the review carries an evidence run from the new `evidence-run` skill at

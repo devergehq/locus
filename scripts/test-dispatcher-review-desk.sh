@@ -174,7 +174,7 @@ rc=$(run "$disp" poll 1)
 ok "an item with a live session emits nothing"         "$(count review_desk)" 0
 ok "  and the tick is otherwise clean"                 "$rc" 0
 # `done` is in ALIVE on purpose: a review worker reports done and stays up with its watcher.
-put gh-portal-416 status=done --by test
+put gh-portal-416 status=done --not-ready closed --by test
 rc=$(run "$disp" poll 1)
 ok "a \`done\` key with a live session still owns it"    "$(count review_desk)" 0
 # The session dies. Now it is a replacement's.

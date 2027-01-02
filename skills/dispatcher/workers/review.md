@@ -144,13 +144,18 @@ are written to, the blind pass's brief, and a worked example. Read it before you
    links, whether a finding may cite a screenshot, and what waits until your principal has
    approved the draft; it comes before the general advice here and in `house-style.md`.
 9. **Get a second lens on the code, blind.** Dispatch an independent reviewer (see "Independent
-   help") with different traits. Give it the ticket and the diff, but not your findings, and tell it
-   not to search or read the Floor until it has reported, and to say so if a lesson it was shown at
+   help") with different traits. Give it the ticket and the diff, but neither your findings nor the
+   rules, and tell it not to read the rulebook, not to search or read the Floor until it has reported, and to say so if a lesson it was shown at
    the start touches this change. Merge its
    findings with yours, and mark where you disagree rather than smoothing it over. This is a second
    session and a different job from step 3's: that one never sees the diff, this one starts from it.
 10. **Only then** — not before, so it doesn't anchor you — run through the `review-craft` skill's
     lenses and add anything they surface.
+10b. **Check the change against every active rule.** Follow `review-craft`'s `rule-pass.md`: one fresh
+    session answers each `review` rule. What it calls broken is a finding, citing the rule, or is set
+    aside with the reason and what you checked. It adds to your findings and never removes one. A
+    finding of your own that a rule covers and that you set aside is recorded the same way. Without
+    `rulebook` on PATH, skip this step.
 11. **Lint the description you were given.** `python3 $LOCUS_SKILLS/review-craft/pr_lint.py
     --repo OWNER/REPO --pr <n>`. A description wildly over its budget for the diff is a
     `correction`-tagged finding, not a nit: where the repo squash-merges with `PR_BODY` it becomes
@@ -171,7 +176,12 @@ are written to, the blind pass's brief, and a worked example. Read it before you
     the `review-craft` skill, must pass. Paste the final output in your report. It reads only what
     is posted, so once your principal's review is up, run it again with `--review-id <id>` from the
     post's response and fix what it names by editing the review, not by posting another.
-14. `D ledger put <KEY> status=done head_sha=<sha>` → message the Dispatcher: `Review #<n> <owner/repo> ready`.
+13b. **Look for the same mistake on another pull request.** With Review Desk and `rulebook` both there,
+    search the earlier findings ("With Review Desk", **Earlier findings, and a new rule**). Found on two
+    pull requests: add the evidence to the rule that covers it, or propose one. Found once: don't.
+14. `D ledger put <KEY> status=done head_sha=<sha> rules=<the rule pass record>`, which refuses while an
+    active rule has no answer → message the Dispatcher: `Review #<n> <owner/repo> ready`, with every
+    finding set aside under a rule: the rule, the reason and what you checked.
 15. Wait. Your principal will push back, ask questions, and edit. That conversation is the review.
 
 ## With Review Desk
@@ -345,7 +355,7 @@ one twice is the same as writing it once, so you can report progress without rea
 | 2 understand | step 2 | left to the store: **each** of your two brief writes settles or unsettles this layer | **none, and none from you.** Facts arrive through `layer set`, which writes a state, and you never write this layer's state at all |
 | 3 alternatives | step 3's blind options pass and step 4's table | `9 options, C built` | Options · `9: 4 ticket, 6 blind` / On both · `3` / Blind pick · `C, same as built` / Not assessed · `2 of 27 cells` / Base commit · `a1b2c3d, exported` |
 | 4 solution map | step 5 | `right shape, one departure` | Parts · `7, one outside the diff` / Problems fixed · `3 of 3` / Choices · `3 open, 1 departs` / Disagreements · `2, both raised` |
-| 5 code review | step 7's read, step 9's blind second lens, step 10's `review-craft` lenses | `6 findings, 2 blockers` | Findings · `6 raised, 2 blockers` / Lenses · `8 applied` / Second lens · `2 findings, 1 agreed` / Held back · `1, ticketed` / Suppressed · `3, with reasons` |
+| 5 code review | step 7's read, step 9's blind second lens, step 10's `review-craft` lenses, step 10b's rule pass | `6 findings, 2 blockers` | Findings · `6 raised, 2 blockers` / Lenses · `8 applied` / Second lens · `2 findings, 1 agreed` / Held back · `1, ticketed` / Suppressed · `3, with reasons` |
 | 6 draft | step 12's draft and step 13's `review_lint` | `running` while you write, then `waiting_on_you` with `6 findings, 118 words` once `draft put` has landed | Blocks · `9: 6 findings, 3 prose` / Visible words · `118 of 150` / Lint · `passes` / Waiting on · `you, in the dashboard` |
 | 7 harvest | **not you — the Dispatcher's poller.** It runs `review-desk harvest` for each repository it serves, no more often than `limits.harvest_interval_secs`, which is how the replies and resolutions that arrive after you are discarded reach the record. Posting makes a harvest possible; it is not the harvest, and running one yourself would ask about every review in the repository and read what nobody has answered yet | — | — |
 
@@ -728,8 +738,8 @@ that something was.
 
 ### Rules, and every finding
 
-`review-desk rules list --repo OWNER/REPO` **before the code review**, and cite the rule on any
-finding you raise under one: `"rule": "R7"` in the finding, as the list shows it. An older Review
+`review-desk rules list --repo OWNER/REPO` **at step 10b and not before**, so that the rules don't narrow
+your own reading. Then cite the rule on every finding it covers, also the ones you already had: `"rule": "R7"` in the finding, as the list shows it. An older Review
 Desk refuses that field and names `rule_id` instead, which takes the number alone. Without the citation a rule cannot
 be said to have been cited, or to have gone stale, and the whole feedback loop runs through that
 one field.
@@ -741,6 +751,36 @@ number. `lens`, `severity` and `claim` are required; `file`, `line`, `line_sha`,
 ticket** and the ones you **suppressed**, each with its reason — `--disposition held_back` or `suppressed`
 through `finding set`, or the fields on the way in. A finding you dropped silently is a finding
 the next round will raise again, which is the repetition this whole project exists to stop.
+**A finding suppressed under a rule still names it**: `rule`, and a `disposition_reason` that says what you
+checked.
+
+### Earlier findings, and a new rule
+
+Step 13b. Review Desk has no search over findings, so read the earlier reviews and look for the mistakes
+you found in this one. `<id>` is this review:
+
+```bash
+for i in $(seq $(( <id> > 60 ? <id> - 60 : 1 )) $(( <id> - 1 ))); do
+  review-desk --json review show --review "$i" 2>/dev/null | tr -d '\n'; echo; done | python3 -c '
+import json, sys
+docs = [json.loads(line) for line in sys.stdin if line.strip()]
+for doc in docs:
+    for f in doc.get("findings") or []:
+        r = doc["review"]
+        print("%s#%s" % (r["repo"], r["pr"]), "%s/F%s" % (r["id"], f["seq"]), f.get("rule_key") or "-",
+              f.get("title") or f["claim"][:120])
+print(len(docs), "earlier reviews read")'
+```
+
+`0 earlier reviews read` means that the search failed, not that there was nothing to find. The same
+mistake means the same cause, not the same words or the same file, and on **another pull request**: a
+second round of this one doesn't count. Then look at `rulebook list`, which shows proposals too:
+
+| | Do |
+|---|---|
+| A rule or a proposal covers it | `rulebook evidence R7 "OWNER/REPO#<n> \| what happened"`, once per pull request it doesn't name yet |
+| None does | `review-desk rules propose`, with both findings as `--finding <review>/F<seq>`. Your principal decides whether it becomes a rule |
+| It was found once | Nothing. It is a finding. Propose a rule for it only if your principal asks |
 
 ### The commit a line was read on
 
@@ -1602,7 +1642,8 @@ GitHub carries on.
   head MOVES your round, so revise the findings and draft blocks the delta reaches and leave the
   rest alone. Do not open a round, do not start the review again, and do not write a second
   draft. A finding you re-read at the new head records that as its status commit and keeps the
-  `line_sha` it had; only a finding you raise there for the first time carries the new head. If
+  `line_sha` it had; only a finding you raise there for the first time carries the new head. Look again
+  at the rules the delta touches (`rule-pass.md`, "After a fix, look again"), and report it as in step 14. If
   the Dispatcher relays the same push to you as a message, it is the same push — act on
   whichever reached you first and say so once.
 
@@ -1669,8 +1710,8 @@ So, in this order and nothing else:
      stops offering the key, the key stops counting as a live worker, and a `nits_to_ticket`
      that arrives later is handed to a replacement instead of being swallowed by an entry that
      still looks alive.
-   * **closed without merging** → `D ledger put <KEY> status=done --by worker --note "PR closed
-     without merging"`. **Not `merged`**, and the reason is that a close is reversible: a pull
+   * **closed without merging** → `D ledger put <KEY> status=done --not-ready closed --by worker
+     --note "PR closed without merging"`. **Not `merged`**, and the reason is that a close is reversible: a pull
      request is closed to re-target a base branch or by a misclick, and `merged` would take the
      key out of play for ever. `done` leaves the reopen able to come back round.
 3. **Say one line to the Dispatcher**, self-contained, naming three things:
@@ -1725,8 +1766,8 @@ Then, in this order and nothing else:
    that can see the conversion and the withdrawal — so there is no `review out-of-play` for you
    to run, and there is no command on your side that could bring it back either.
 2. **Write your status**, so nothing is waiting on you and the key can come back:
-   `D ledger put <KEY> status=done --by worker --note "PR converted to draft"`, or
-   `--note "review request withdrawn"`. **`done`, never `merged`** — and the reason is the
+   `D ledger put <KEY> status=done --not-ready draft --by worker --note "PR converted to draft"`, or
+   `--not-ready withdrawn --note "review request withdrawn"`. **`done`, never `merged`** — and the reason is the
    reason a close without a merge is also `done`: `merged` is this file's word for "never
    dispatched again", and a draft that goes ready has to be able to come back round.
 3. **Say one line to the Dispatcher**, naming the same three things the merge section asks for —

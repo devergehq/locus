@@ -492,7 +492,7 @@ class Take(unittest.TestCase):
     def test_the_ticket_is_started_without_taking_the_review(self):
         self.laptop.take()
         self.laptop.starts("s1")
-        self.laptop.put("status=done")
+        self.laptop.put("status=done", "--not-ready", "closed")
         self.desk(review={"posted": True, "started": True}, work="nits_to_ticket")
         self.laptop.claim()
         before = self.calls("take")
@@ -515,7 +515,7 @@ class Take(unittest.TestCase):
     def test_a_done_session_on_this_very_round_still_counts(self):
         self.laptop.take()
         self.laptop.starts("s1")
-        self.laptop.put("status=done")
+        self.laptop.put("status=done", "--not-ready", "closed")
         self.laptop.claim()
         self.assertEqual(self.laptop.take()["session_id"], "s1")
 
@@ -546,7 +546,7 @@ class Take(unittest.TestCase):
     def test_a_new_round_after_a_finished_one_starts(self):
         self.laptop.take()
         self.laptop.starts("s1")   # and it is still in Allele's list, waiting
-        self.laptop.put("status=done")
+        self.laptop.put("status=done", "--not-ready", "closed")
         self.desk(review={"id": 14, "head_sha": "bbb2222", "taken": None})
         self.laptop.claim()
         self.laptop.put("head_sha=bbb2222")

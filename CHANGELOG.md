@@ -13,6 +13,15 @@ refuses to build when they disagree.
 
 ### Added
 
+- **Building and reviewing check the work against every active rule** (DEV-2228). Before a pull request
+  is marked ready, and before a review is reported as ready, one fresh session lists what the change adds
+  and how the project already does it, then answers every active rule of your Rulebook: broken, holds,
+  doesn't apply or can't tell. What is broken gets fixed, raised, or set aside with a reason you are shown.
+  The Dispatcher's ledger refuses `status=done` while a rule has no answer. Without `rulebook` nothing
+  changes.
+- **Reviews ask two design questions** (DEV-2228): does the project already have a way to do this, and
+  does one type stand for several kinds of thing? A reviewer also looks for the same mistake on earlier
+  pull requests, and proposes a rule only when it was found on two.
 - **Agents say which rules helped and which got in the way** (DEV-2092). At the end of a job, the LEARN
   phase and the Dispatcher's workers ask two questions about your Rulebook: which rules changed what
   was done, and which cost time, even if following them was right. Until now only the good side was

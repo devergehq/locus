@@ -119,6 +119,7 @@ Rules
 - If you do look something else up, **say so in the answer**. We would rather know than guess.
 - Your session may have started with a few lessons from the Floor. If one touches this problem, name
   it under `looked_up`.
+- Do not run `rulebook` or read its rules: they would steer you to an answer.
 - Do not try to work out what was decided. Lay out the genuine option space.
 - Options must be materially different approaches, not variations in naming.
 - Change nothing: no commits, no branches, no pull requests, no issues. Write one file, the answer.
@@ -181,6 +182,15 @@ Read the change here as a **design**. The question is whether this is the right 
 problem, not whether it is correct — that is the code review, two steps later. A patch on a
 symptom, a schema that will need changing again, or a workaround for something fixable upstream
 belongs here and in **Problem fit** at the top of the posted review, never as a nit at the bottom.
+
+**Ask two questions of every change, and write the answers down:**
+
+1. **Does the project already have a way to do this?** List each thing the change adds that decides,
+   stores, lists, grants or computes something, and search for how the project does that kind of thing
+   today. A second way beside the first is a finding, unless the change says why the first won't do. Before
+   you set it aside, open the existing one and check that your reason is true of it.
+2. **Does one type stand for several kinds of thing?** A field that is always empty for some of its
+   users, or a type field that decides which other fields count, says that it does.
 
 A departure from the ticket is not a finding on its own. Say what was chosen and why; if the why
 does not hold, *that* is the finding.

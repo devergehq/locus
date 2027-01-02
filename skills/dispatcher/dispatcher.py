@@ -61,6 +61,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -6715,6 +6716,12 @@ def cmd_label(args) -> None:
         # that was never reconciled against the workspace.
         raise SystemExit(f"'{args.label}' has no label id in config.json. Re-run "
                          f"`dispatcher.py init --instance <slug> --team-key KEY` to mint it.")
+    held = ledger_get(args.issue) if LINEAR_KEY.match(args.issue) else None
+    if args.label == "done" and held and key_mode(args.issue, held) in RULE_STAGES \
+            and held.get("status") != "done":
+        # The label is the report colleagues see, so it follows the ledger, which checks the rules.
+        raise SystemExit(f"{args.issue}: put status=done in the ledger first. That checks that every "
+                         f"active rule has an answer; then set the label.")
     issue = linear(cfg, LABEL_Q, {"id": args.issue})["issue"]
     group = cfg["linear"]["label_group_id"]
     target = labels[args.label]["id"] if args.label != "none" else None
@@ -6906,6 +6913,57 @@ def cmd_brief(args) -> None:
 - The Dispatcher that sent you is reachable at the reply address allele gave you above. Report to it on every status change.
 
 Start now: read the two brief files, then begin.""")
+
+
+# --------------------------------------------------------------------------- the rule pass
+# Work is reported ready by `ledger put <KEY> status=done`, so that is where a rule without an answer
+# stops it (DEV-2228). What counts as an answer is `review-craft`'s rule_lint.py to say, not this file's.
+
+RULE_STAGES = {"implement": ("build", "integrate"), "review": ("review",)}
+# The endings of a pass that report nothing as ready. `sub-issues` is a parent whose work is in its
+# children: each of those was checked on its own.
+NOT_READY = ("merged", "closed", "draft", "withdrawn", "sub-issues")
+
+
+def rules_answered(key: str, entry: dict | None, fields: dict, record, not_ready: str | None) -> str | None:
+    """The note for the ledger when `status=done` may be written; None when no rule pass is asked for.
+
+    Exits with the reason when it may not. An entry that is already `done` was checked when it became
+    so; a new `head_sha` is new work to report, and is checked again.
+    """
+    if fields.get("status") != "done" or not entry:
+        return None
+    merged = {**entry, **fields}
+    mode = key_mode(key, merged)
+    if mode not in RULE_STAGES:
+        return None
+    new_head = fields.get("head_sha") and not same_commit(str(fields["head_sha"]), str(entry.get("head_sha") or ""))
+    if entry.get("status") == "done" and not new_head and not record:
+        return None
+    if not_ready:
+        return f"rules not checked: nothing reported ready ({not_ready})"
+    if not shutil.which("rulebook"):
+        return "rules not checked: rulebook is not installed"
+    how = ("`review-craft`'s rule-pass.md says how. A pass that ends without reporting work ready says "
+           f"why instead: --not-ready {'|'.join(NOT_READY)}")
+    url = PR_URL.search(str(merged.get("pr_url") or ""))
+    repo = merged.get("repo") or (url and url.group(1))
+    head = fields.get("head_sha")
+    lacks = [name for name, value in (("rules=<the rule pass record>", record),
+                                      ("head_sha=<the commit it is about>", head),
+                                      ("pr_url=<the pull request>", repo)) if not value]
+    if lacks:
+        raise SystemExit(f"{key}: not reported ready, the active rules have no answers yet. "
+                         f"Add {', '.join(lacks)}. {how}")
+    lint = CODE_DIR.parent / "review-craft" / "rule_lint.py"
+    command = [sys.executable, str(lint), str(record), "--repo", str(repo), "--head", str(head)]
+    for stage in RULE_STAGES[mode]:
+        command += ["--stage", stage]
+    done = subprocess.run(command, capture_output=True, text=True)
+    print(done.stdout, end="")
+    if done.returncode:
+        raise SystemExit(f"{done.stderr}{key}: not reported ready, the rule pass is not complete. {how}")
+    return f"rules: {done.stdout.strip().splitlines()[-1]}"
 
 
 # --------------------------------------------------------------------------- taking a review
@@ -7468,7 +7526,15 @@ def cmd_ledger(args) -> None:
                 fields[k] = v
         if "status" in fields and (ledger_get(args.key) or {}).get("desk_asked"):
             fields.setdefault("desk_asked", None)   # the question of `take` is answered
-        entry = ledger_put(args.key, fields, note=args.note, by=args.by)
+        record = fields.pop("rules", None)   # a path to a file that goes away: checked, not kept
+        rules = rules_answered(args.key, ledger_get(args.key), fields, record, args.not_ready)
+        if record and not rules:
+            raise SystemExit("rules= is checked with status=done on a review or an implement key that is "
+                             "already in the ledger. Nothing was written.")
+        note = "; ".join(part for part in (args.note, rules) if part) or None
+        entry = ledger_put(args.key, fields, note=note, by=args.by)
+        if rules and rules.startswith("rules not checked"):
+            print(rules)
         print(f"{args.key}: {entry.get('status')}")
 
 
@@ -8699,6 +8765,8 @@ def main() -> None:
     p.add_argument("--all", action="store_true")
     p.add_argument("--note")
     p.add_argument("--by")
+    p.add_argument("--not-ready", dest="not_ready", choices=NOT_READY,
+                   help="with status=done: the pass ends without reporting work ready, and why")
     p.set_defaults(fn=cmd_ledger)
 
     p = sub.add_parser("label", parents=[common])
