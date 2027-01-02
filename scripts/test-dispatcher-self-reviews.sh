@@ -121,7 +121,7 @@ ok "  and opens no round"                              "$(opens)" 0
 put gh-portal-10 status=discarded --by dispatcher
 pr 10 head=ccc0010; tick; lapse; tick
 ok "  also when its session was discarded"             "$(nothing)$(opens)" 00
-put gh-portal-10 status=done --by dispatcher
+put gh-portal-10 status=done --not-ready closed --by dispatcher
 pr 10 draft=true; left
 pr 10 draft=false ready=$LAST; tick
 ok "draft then ready again asks for the next review"   "$(offers)" 1

@@ -76,7 +76,7 @@ The Dispatcher set your working label when it claimed the ticket. From then on, 
 | Situation | Command | Also |
 |---|---|---|
 | You need a human answer | `D label <KEY> needs-input` | Ask the question(s) in one comment first. `D ledger put <KEY> status=needs-input`. Message the Dispatcher. Keep working on anything the answer doesn't block; when a reply `comment` arrives, restore your working label and carry on. |
-| Your pass is finished | `D label <KEY> done` | Answer the two questions in **The rulebook** first. `D ledger put <KEY> status=done` plus any `pr_url=`. Message the Dispatcher. |
+| Your pass is finished | `D ledger put <KEY> status=done` plus any `pr_url=`, then `D label <KEY> done` | Answer the two questions in **The rulebook** first. In `implement` and `review` the ledger refuses while an active rule has no answer: your brief's rule pass step says what to add. Message the Dispatcher. |
 | You cannot finish | `D label <KEY> failed` | A comment saying what you tried and where it stopped. `D ledger put <KEY> status=failed`. Message the Dispatcher. |
 
 Ask rather than guess on **business rules, money, tax, compliance, or anything a customer or a
@@ -112,7 +112,12 @@ follow the active rules it returns. A proposed rule is not in force; only the us
 
 - A rule changed what you did: `rulebook applied R7 --on <PR or ticket> --note "what it changed"`.
 - A rule got in the way: `rulebook hindered R7 --on <PR or ticket> --note "what it cost"`.
-- The same mistake turned up in two places: `rulebook propose`, with both as evidence.
+- The same mistake was found on two pull requests: `rulebook evidence` if a rule covers it, and otherwise
+  `rulebook propose` with both as evidence (a review with Review Desk proposes from its findings instead:
+  `review.md`, "Earlier findings, and a new rule"). Found once, it is a finding and not yet a rule: don't propose
+  it, unless your principal asks for the rule.
+- Building and reviewing each have a stage where **every** active rule gets a recorded answer:
+  `review-craft`'s `rule-pass.md`, at the step your brief names.
 
 **When you finish, ask yourself two questions**, and record with the commands above what you haven't
 recorded yet: which rules changed what you did, and which got in the way or cost time, even if
@@ -120,7 +125,9 @@ following them was right? A cost is not a complaint, and not a request to drop t
 good answer to either: say it in your last message to the Dispatcher, and never make up a note to have
 an answer. If you also run the Algorithm, its LEARN phase asks the same two, so answer them once.
 
-Without the binary, carry on. If it is there and fails, say so in one line and carry on.
+Without the binary, carry on. If it is there and fails, say so in one line and carry on. Only the rule
+pass can't do without an answer: tell the Dispatcher that the rulebook fails, and don't report the work as
+ready.
 
 ## Independent help
 
@@ -129,7 +136,7 @@ session with `allele_sessions_create`, composing its prompt with `locus agent co
 different traits from your own. That is the vehicle for a helper. Call it first, every time.
 
 **A blind helper must be told to stay off the Floor.** Write in its prompt that it does not search or
-read the Floor until it has reported. Every session is asked to search there when it starts, and
+read the Floor until it has reported, and does not read the rulebook. Every session is asked to search there when it starts, and
 authors post their decisions there, so one search can give away what you left out of the brief.
 
 **A helper goes in your group.** Your dispatch block's **Allele group** line names it; pass

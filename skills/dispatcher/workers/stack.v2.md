@@ -1522,8 +1522,9 @@ Then one comment on the parent:
   sets `"ignore_bots": true`, so no watcher sees it. Re-entry needs a fresh `auto:merge` on the
   tip. your principal is the only one who can notice, so the closing comment is where he finds out
 
-Then `D label <KEY> done --state "In Review"` → `D ledger put <KEY> status=done` → message the
-Dispatcher.
+Then `D ledger put <KEY> status=done --not-ready sub-issues` → `D label <KEY> done --state "In Review"`
+→ message the Dispatcher. `--not-ready sub-issues` says that this key has no change of its own to check
+against the rules: each child's own `status=done` was refused until its rules were answered.
 
 **`--state "In Review"` is correct and `status=done` means only that your pass is finished.**
 The parent is in review because the stack is in review. It is not verified, and the closing

@@ -66,7 +66,8 @@ PY
 # take <n> <status>: the Dispatcher's claim, with a live session on the review.
 take () {
   put "gh-portal-$1" mode=review status="$2" repo=acme/portal number="$1" author=devdeveloper \
-    session_id="sess-$1" session_name="Review #$1" --by dispatcher
+    session_id="sess-$1" session_name="Review #$1" \
+    $([ "$2" != done ] || echo --not-ready closed) --by dispatcher
   session "sess-$1"
 }
 held () {   # <n>: is the key still one the poller is watching?

@@ -19,7 +19,8 @@ back with no blockers and CI is green **on the ready PR**. Not a draft, not "mos
    Needs Input protocol now, before building.
    If `rulebook` is on PATH, read `rulebook for OWNER/REPO build` now, and `rulebook for OWNER/REPO
    integrate` before you mark the PR ready. Name each rule that changed what you did in the PR's
-   `## Working notes` comment (`R7: what it changed`).
+   `## Working notes` comment (`R7: what it changed`). This is the short read before you build. The
+   finished change is checked against every one of them in step 7b.
 3. **Branch** per the repo's convention — its CLAUDE.md names the pattern and the branch to cut
    from; do not assume `main`. If that branch already exists on the remote, a previous session
    started it: check it out and continue.
@@ -93,13 +94,21 @@ back with no blockers and CI is green **on the ready PR**. Not a draft, not "mos
    creates a run whose jobs all report `skipped` — and `gh pr checks` exits 0 on that, so
    waiting on it returns a green that means "nothing ran". Local is the only answer available
    until step 8, and it is the same set the runner executes.
+7b. **Check the finished change against every active rule.** Follow `review-craft`'s `rule-pass.md`: one
+   fresh session answers each `build` and `integrate` rule, you fix what it found, and it looks again
+   at what the fixes touched. Two rounds at most, then Needs Input. Run the suite again after the last
+   fix. Without `rulebook` on PATH, skip this step.
 8. **Ready it, then read the checks.** `gh pr ready <n>` fires `ready_for_review`, which is what
    starts every check; **that** is the run to read, with `gh pr checks <n> --watch`. Fix real
    failures and push — a push to a ready PR runs them again. A flake gets one re-run, with a note
-   saying so. Only once they are green: `D label <KEY> done --state "In Review"` →
-   `D ledger put <KEY> status=done pr_url=<url>` → one ticket comment: the PR link, what changed,
+   saying so. A fix you push here changes what the rules were checked on: `rule-pass.md`, "After a fix,
+   look again". Only once they are green:
+   `D ledger put <KEY> status=done pr_url=<url> head_sha=<sha> rules=<the rule pass record>`, which
+   refuses while an active rule has no answer → `D label <KEY> done --state "In Review"` → one ticket
+   comment: the PR link, what changed,
    how you verified it, **what you did not verify**, and a two-line self-review summary → message
-   the Dispatcher. Link the self-review in that comment.
+   the Dispatcher. Link the self-review in that comment. Put every finding you set aside under a rule
+   in that message too: the rule, the reason and what you checked.
 
 Do not request reviewers — your principal decides who reviews.
 
@@ -116,7 +125,8 @@ does **not** stop merely because you reported `done` — but it does stop once t
 closed, because at that point there is nothing left on it to hear. Expect a `watch_stopped` with
 `status: done` then, and treat it as the end of the pass rather than a fault.
 
-- `pr_review` / `pr_comment` from a human asking for a change: make it, push, and reply once on
+- `pr_review` / `pr_comment` from a human asking for a change: make it, look again at the rules it touches
+  (`rule-pass.md`, "After a fix, look again"), push, report it as in step 8, and reply once on
   GitHub, signed — start the reply with `🤖 agent:<KEY>/implement` — saying what changed.
 - A judgement call, or a comment you disagree with: don't argue on GitHub. Needs Input on the
   ticket, quoting the comment, and let your principal decide.
