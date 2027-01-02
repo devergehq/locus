@@ -7,8 +7,8 @@ A stage of its own, for building and for reviewing. One fresh session gets the c
 say so to whoever dispatched you, or to the user, because work can't be reported ready on rules nobody
 could read.
 
-**Not one of the Dispatcher's workers?** Then the Algorithm's VERIFY phase sent you here. Follow the
-Building column. Your principal is the user, and there is no ledger.
+**No brief sent you here, only the Algorithm's VERIFY phase?** Then you are building: follow that column.
+Your principal is the user, or the session that dispatched you, and there is no ledger.
 
 | | Building (`implement.md` step 7b, or VERIFY) | Reviewing (`review.md` step 10b) |
 |---|---|---|

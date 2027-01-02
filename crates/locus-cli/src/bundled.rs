@@ -828,6 +828,7 @@ mod drift_tests {
             "Show the last line `rule_lint.py` prints",
             "do it once, where the brief says",
             "No pull request or no `rulebook`: skip this and say nothing.",
+            "Only the `rulebook_*` tools, and nothing on PATH: say in one line that the rules were not checked.",
         ] {
             assert!(verify.contains(needed), "VERIFY no longer says `{needed}`");
         }
@@ -839,7 +840,7 @@ mod drift_tests {
             ),
             (
                 "skills/review-craft/rule-pass.md",
-                "**Not one of the Dispatcher's workers?** Then the Algorithm's VERIFY phase sent you here.",
+                "**No brief sent you here, only the Algorithm's VERIFY phase?** Then you are building",
             ),
             (
                 "skills/review-craft/rule-pass.md",

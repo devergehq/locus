@@ -282,7 +282,8 @@ For each ISC criterion:
 ready for review. Follow `review-craft/rule-pass.md`, in the folder that holds this skill's folder or
 in `~/.locus/skills/`. Show the last line `rule_lint.py` prints in this phase's record. A brief that asks
 for a rule pass means this same one: do it once, where the brief says. No pull request or no `rulebook`:
-skip this and say nothing.
+skip this and say nothing. Only the `rulebook_*` tools, and nothing on PATH: say in one line that the
+rules were not checked.
 
 **Dispatch reclamation check:** every session this run dispatched is either discarded via `allele_sessions_discard` or explicitly recorded as still working with a reason, or handed over to the user. A dispatched session left running holds a slot against the global cap and is invisible work nobody owns.
 
