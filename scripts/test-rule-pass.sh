@@ -155,9 +155,20 @@ class Lint(Case):
         self.unsigned = ["R9"]
         self.active(review=["R1"])
         done = self.lint(holds("R1"))
-        self.assertIn("show  the rulebook lists these as unsigned, and nobody checked them: R9", done.stdout)
+        self.assertIn("show  the rulebook ignored an unsigned entry in the history of R9. "
+                      "In force here, and needing an answer: none", done.stdout)
         self.assertEqual(done.stdout.strip().splitlines()[-1],
-                         "1 active rules answered by fresh session; unsigned, not checked: R9")
+                         "1 active rules answered by fresh session; unsigned: R9")
+
+    def test_an_unsigned_rule_that_is_active_needs_an_answer(self):
+        # The rulebook ignored an entry in its history, and the rule itself is in force.
+        self.unsigned = ["R1", "R9"]
+        self.active(review=["R1", "R2"])
+        self.fails(self.lint(holds("R2")), "R1: no answer")
+        done = self.lint(holds("R1"), holds("R2"))
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("In force here, and needing an answer: R1\n", done.stdout)
+        self.assertNotIn("not checked", done.stdout)
 
     def test_what_cannot_be_read_is_not_a_pass(self):
         answers = holds("R1"), holds("R2")
