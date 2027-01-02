@@ -160,6 +160,8 @@ def main() -> int:
     faults, show = lint(record, active, a.head)
     for line in show:
         print(f"  show  {line}")
+    if unsigned:
+        print(f"  show  the rulebook lists these as unsigned, and nobody checked them: {', '.join(unsigned)}")
     for fault in faults:
         print(f"  FAIL  {fault}")
     if faults:

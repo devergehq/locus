@@ -764,15 +764,19 @@ for i in $(seq $(( <id> > 60 ? <id> - 60 : 1 )) $(( <id> - 1 ))); do
   review-desk --json review show --review "$i" | tr -d '\n'; echo; done | python3 -c '
 import json, sys
 docs = [json.loads(line) for line in sys.stdin if line.strip()]
-for doc in docs:
+found = [doc for doc in docs if "review" in doc]
+for doc in found:
     for f in doc.get("findings") or []:
         r = doc["review"]
         print("%s#%s" % (r["repo"], r["pr"]), "%s/F%s" % (r["id"], f["seq"]), f.get("rule_key") or "-",
               f.get("title") or f["claim"][:120])
-print(len(docs), "earlier reviews read")'
+print(len(found), "earlier reviews read")
+for doc in docs:
+    if doc not in found:
+        print("not read:", json.dumps(doc)[:200])'
 ```
 
-A number that was never used, or that another Mac holds, gives an error line; any other error means the
+A number that was never used is a `not read` line with `not_found`. Any other `not read` line means that the
 search is incomplete, so say so. The same
 mistake means the same cause, not the same words or the same file, and on **another pull request**: a
 second round of this one doesn't count. Then look at `rulebook list`, which shows proposals too:

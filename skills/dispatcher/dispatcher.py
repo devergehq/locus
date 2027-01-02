@@ -6940,7 +6940,7 @@ def rules_answered(key: str, entry: dict | None, fields: dict, record,
                              "Nothing was written.")
         return None
     head = str(fields.get("head_sha") or "")
-    if entry.get("status") == "done" and not record and (
+    if entry.get("status") == "done" and not record and not not_ready and (
             not head or same_commit(head, str(entry.get("rules_head") or ""))):
         return None
     if not_ready:
@@ -7529,6 +7529,8 @@ def cmd_ledger(args) -> None:
                 fields[k] = v
         if "status" in fields and (ledger_get(args.key) or {}).get("desk_asked"):
             fields.setdefault("desk_asked", None)   # the question of `take` is answered
+        if "rules_head" in fields:
+            raise SystemExit("rules_head is written by the check of rules=, not by hand. Nothing was written.")
         record = fields.pop("rules", None)   # a path to a file that goes away: checked, not kept
         rules = rules_answered(args.key, ledger_get(args.key), fields, record, args.not_ready)
         note = args.note

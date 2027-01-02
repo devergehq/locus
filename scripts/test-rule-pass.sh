@@ -154,7 +154,9 @@ class Lint(Case):
     def test_unsigned_rules_are_named_in_the_line_for_the_ledger(self):
         self.unsigned = ["R9"]
         self.active(review=["R1"])
-        self.assertEqual(self.lint(holds("R1")).stdout.strip(),
+        done = self.lint(holds("R1"))
+        self.assertIn("show  the rulebook lists these as unsigned, and nobody checked them: R9", done.stdout)
+        self.assertEqual(done.stdout.strip().splitlines()[-1],
                          "1 active rules answered by fresh session; unsigned, not checked: R9")
 
     def test_what_cannot_be_read_is_not_a_pass(self):
@@ -265,6 +267,9 @@ class Ledger(Case):
         self.working(head_sha=HEAD)
         self.put("gh-web-7", "status=done", "--not-ready", "draft")
         self.refused(self.put("gh-web-7", "status=done", f"head_sha={HEAD}"), "Add rules=", status="done")
+        self.refused(self.put("gh-web-7", f"rules_head={HEAD}"), "not by hand", status="done")
+        self.put("gh-web-7", "status=done", "--not-ready", "closed")
+        self.assertIn("(closed)", self.entry("gh-web-7")["history"][-1]["note"])
 
     def test_a_key_without_an_entry_is_checked_too(self):
         done = self.put("gh-web-8", "mode=review", "repo=acme/web", "status=done", f"head_sha={HEAD}")
