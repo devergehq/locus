@@ -21,35 +21,32 @@ hundred lines, and more than 100 rules, were not tried.
 
 ## 1. Start it
 
-Export the commit, so the session can't change your work and has no history to read the answer from:
+Export the commit, so the session can't change your work and has no history to read the answer from. The
+diff and the rules go in files: typing them into a prompt costs you their whole length, and a rule can get
+lost on the way.
 
 ```bash
 dir=$(mktemp -d "${TMPDIR:-/tmp}/rule-pass.XXXXXX")
 mkdir "$dir/code"
 git archive "<HEAD SHA>" | tar -x -C "$dir/code"
 git diff "<BASE SHA>...<HEAD SHA>" > "$dir/change.diff"
-rulebook for OWNER/REPO <stage>            # building: once for build, once for integrate
+rulebook for OWNER/REPO <stage> > "$dir/rules.txt"   # building: build, then integrate with >>
 ```
 
 Dispatch one session through **"Independent help"** in `_common.md`. Leave `machine` out if your tool has
-it: the paths are on this Mac. Fill the brief below. Paste the rules **whole**, each with its `Prevents:`
-line, and a rule that two stages share only once. Give it nothing else: not the ticket, the description,
-your findings or your doubts. If the prompt is refused as too long, write the rules to `$dir/rules.txt`
-and name the two files instead of pasting them.
+it: the paths are on this computer. Its prompt is the brief below with the angle brackets filled. Give it
+nothing else: not the ticket, the description, your findings or your doubts.
 
 ```markdown
 You are reviewing one change. `<DIR>/code` holds the whole code base with the change applied. You can read
-and search it. Do not run it and change nothing in it. The change is the diff below.
+and search it. Do not run it and change nothing in it. The change is `<DIR>/change.diff`, and the rules are
+in `<DIR>/rules.txt`. Read both to the end before you start; a long file comes in parts.
 
 Work from this brief and that folder only: no ticket, no pull request, no GitHub, no `git`, no web search.
 Do not search or read the Floor, the message board agents share, until you have reported, even though you
 are told to at the start. Do not record anything in the rulebook.
 
-<diff>
-<THE DIFF>
-</diff>
-
-Check the change against each of these rules, one by one.
+Check the change against each of those rules, one by one. A rule that is listed twice is one rule.
 
 First take stock, in writing. List every separate thing the change adds that decides, stores, lists,
 grants or computes something. For each one, search the project for how it already handles that kind of
@@ -59,8 +56,6 @@ it, or there is none. Also say for each new type whether it stands for one kind 
 Then answer the rules from that stock-take. A rule can be broken in more than one place: give one entry
 per finding, so a rule may appear more than once. One problem can break several rules: answer "broken"
 under each of them, not only under the one that fits best.
-
-<THE RULES>
 
 For each rule give exactly one kind of answer:
 - "broken": the change breaks the rule. Say where (file:line) and what is wrong.
