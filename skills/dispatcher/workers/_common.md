@@ -117,7 +117,8 @@ follow the active rules it returns. A proposed rule is not in force; only the us
   `review.md`, "Earlier findings, and a new rule"). Found once, it is a finding and not yet a rule: don't propose
   it, unless your principal asks for the rule.
 - Building and reviewing each have a stage where **every** active rule gets a recorded answer:
-  `review-craft`'s `rule-pass.md`, at the step your brief names.
+  `review-craft`'s `rule-pass.md`, at the step your brief names. If you also run the Algorithm, its VERIFY
+  phase asks for the same pass, so do it once.
 
 **When you finish, ask yourself two questions**, and record with the commands above what you haven't
 recorded yet: which rules changed what you did, and which got in the way or cost time, even if
