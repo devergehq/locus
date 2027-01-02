@@ -19,6 +19,9 @@ refuses to build when they disagree.
   doesn't apply or can't tell. What is broken gets fixed, raised, or set aside with a reason you are shown.
   The Dispatcher's ledger refuses `status=done` while a rule has no answer. Without `rulebook` nothing
   changes.
+- **Sessions you open yourself are asked for it too** (DEV-2311). When the work ends in a pull request, the
+  Algorithm's VERIFY phase asks for the same check before it is ready for review, and shows the result.
+  It is asked, not enforced. A dispatched worker still does it once, and without `rulebook` nothing is asked.
 - **Reviews ask two design questions** (DEV-2228): does the project already have a way to do this, and
   does one type stand for several kinds of thing? A reviewer also looks for the same mistake on earlier
   pull requests, and proposes a rule only when it was found on two.

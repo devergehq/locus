@@ -4,9 +4,13 @@ A stage of its own, for building and for reviewing. One fresh session gets the c
 **every** active rule, and answers each rule. You then deal with what it found.
 
 **No `rulebook` on PATH? Skip this file** and carry on. If it is there and fails, that is not the same:
-say so to whoever dispatched you, because work can't be reported ready on rules nobody could read.
+say so to whoever dispatched you, or to the user, because work can't be reported ready on rules nobody
+could read.
 
-| | Building (`implement.md` step 7b) | Reviewing (`review.md` step 10b) |
+**Not one of the Dispatcher's workers?** Then the Algorithm's VERIFY phase sent you here. Follow the
+Building column. Your principal is the user, and there is no ledger.
+
+| | Building (`implement.md` step 7b, or VERIFY) | Reviewing (`review.md` step 10b) |
 |---|---|---|
 | **When** | The change is finished and committed, before the pull request is marked ready | After your own reading, the blind second lens and the lenses, before the draft. Earlier, the rules would narrow your reading |
 | **Rules of** | `build` and `integrate` | `review` |
@@ -34,9 +38,10 @@ git diff "<BASE SHA>...<HEAD SHA>" > "$dir/change.diff"
 rulebook for OWNER/REPO <stage> > "$dir/rules.txt"   # building: build, then integrate with >>
 ```
 
-Dispatch one session through **"Independent help"** in `_common.md`. Leave `machine` out if your tool has
-it: the paths are on this computer. Its prompt is the brief below with the angle brackets filled. Give it
-nothing else: not the ticket, the description, your findings or your doubts.
+Dispatch one session: a dispatched worker through **"Independent help"** in `_common.md`, any other session
+as the Algorithm's Dispatch section says. Leave `machine` out if your tool has it: the paths are on this
+computer. Its prompt is the brief below with the angle brackets filled. Give it nothing else: not the
+ticket, the description, your findings or your doubts.
 
 ```markdown
 You are reviewing one change. `<DIR>/code` holds the whole code base with the change applied. You can read
@@ -80,7 +85,7 @@ Then reply with one line saying it is written.
 
 **If you can't start a session** (a depth limit, or no way to dispatch), do the pass yourself from the same
 brief, in the same order, and write `"by": "this session"`. Say so when you report: it finds less.
-A full cap is not that case. Wait for a slot, as `_common.md` says.
+A full cap is not that case. Wait for a slot.
 
 ## 2. Deal with each answer
 
@@ -115,12 +120,13 @@ Discard the session when the last round is in, and remove `$dir` once the work i
 ## 4. Check the record, then report
 
 ```bash
-python3 rule_lint.py $dir/answers.json --repo OWNER/REPO --stage review --head <HEAD SHA>
+python3 <this file's folder>/rule_lint.py $dir/answers.json --repo OWNER/REPO --stage review --head <HEAD SHA>
 ```
 
 Building takes `--stage build --stage integrate`. It asks the rulebook for the rules active now, so one
 that was added while you worked has no answer yet. Exit 1 names what is missing. Exit 2 means it could not
-check, which is not a pass.
+check, which is not a pass. Without a ledger nothing else stops you: show the last line it prints, and don't
+mark the pull request ready until it exits 0.
 
 **A dispatched worker hands the record to the ledger, which runs the same check and refuses `status=done`
 without it**: `D ledger put <KEY> status=done head_sha=<HEAD SHA> rules=$dir/answers.json`. Write the commit in full, as

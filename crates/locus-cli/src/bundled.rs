@@ -803,6 +803,56 @@ mod drift_tests {
         }
     }
 
+    /// Only dispatched workers were told to run the rule pass, so a session the
+    /// user opened built and opened a pull request without one, and nobody saw it
+    /// (DEV-2311). VERIFY asks now. Each line is one condition of that: when it
+    /// applies, what it shows, that a worker does it once, and when it says nothing.
+    #[test]
+    fn an_ordinary_session_is_asked_for_the_rule_pass_once() {
+        let root = repo_root();
+        let read = |file: &str| {
+            let text = std::fs::read_to_string(root.join(file)).expect("file missing");
+            text.split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        let spec = read(&format!("algorithm/{}", locus_core::ALGORITHM_FILE));
+        let verify = spec
+            .split_once("### Phase 6: VERIFY")
+            .and_then(|(_, rest)| rest.split_once("### Phase 7: LEARN"))
+            .expect("the Algorithm has no VERIFY phase")
+            .0;
+        for needed in [
+            "when what you built ends in a pull request",
+            "`rulebook` is on PATH",
+            "before the pull request is ready for review",
+            "Follow `review-craft/rule-pass.md`, in the folder that holds this skill's folder or in `~/.locus/skills/`",
+            "Show the last line `rule_lint.py` prints",
+            "do it once, where the brief says",
+            "No pull request or no `rulebook`: skip this and say nothing.",
+        ] {
+            assert!(verify.contains(needed), "VERIFY no longer says `{needed}`");
+        }
+
+        for (file, needed) in [
+            (
+                "skills/dispatcher/workers/_common.md",
+                "its VERIFY phase asks for the same pass, so do it once",
+            ),
+            (
+                "skills/review-craft/rule-pass.md",
+                "**Not one of the Dispatcher's workers?** Then the Algorithm's VERIFY phase sent you here.",
+            ),
+            (
+                "skills/review-craft/rule-pass.md",
+                "don't mark the pull request ready until it exits 0",
+            ),
+        ] {
+            assert!(
+                read(file).contains(needed),
+                "{file} no longer says `{needed}`"
+            );
+        }
+    }
+
     /// The dispatcher is injected next to every single prompt, so its size is
     /// paid on every turn of every session. One kilobyte is the budget the
     /// design set; without a test, prose grows and nobody notices the bill.
