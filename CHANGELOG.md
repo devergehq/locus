@@ -25,6 +25,8 @@ refuses to build when they disagree.
 - **Reviews ask two design questions** (DEV-2228): does the project already have a way to do this, and
   does one type stand for several kinds of thing? A reviewer also looks for the same mistake on earlier
   pull requests, and proposes a rule only when it was found on two.
+- **Reviews search all earlier findings** (DEV-2312), when Review Desk has `finding search` or the tool
+  `review_search`. With an older one they still read the last 60 reviews one by one.
 - **Agents say which rules helped and which got in the way** (DEV-2092). At the end of a job, the LEARN
   phase and the Dispatcher's workers ask two questions about your Rulebook: which rules changed what
   was done, and which cost time, even if following them was right. Until now only the good side was
@@ -35,6 +37,7 @@ refuses to build when they disagree.
 
 ### Fixed
 
+- **The review brief names findings as `rules propose` takes them**: `71/6`, not `71/F6`, which it refuses.
 - **`review_lint.py` can pass a review that found nothing.** It wanted at least one finding, so a
   clean review always failed. The verdict has to say `0 Blockers · 0 Should · 0 Nits`; a review
   without findings that doesn't say so still fails. A review whose findings are all fixed passes

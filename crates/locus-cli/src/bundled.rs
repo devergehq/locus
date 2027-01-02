@@ -766,6 +766,11 @@ mod drift_tests {
                     "neither your findings nor the rules",
                     "13b. **Look for the same mistake on another pull request.**",
                     "Propose a rule for it only if your principal asks",
+                    "review-desk finding search \"retry key\" --json",
+                    "If this Review Desk can't search, use the loop below instead.",
+                    "`--finding <review>/<number>`, such as `71/6`",
+                    "\"%s/%s\" % (r[\"id\"], f[\"seq\"])",
+                    "say that the search was not done",
                 ][..],
             ),
             (
