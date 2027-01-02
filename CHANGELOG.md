@@ -11,6 +11,12 @@ refuses to build when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A mistyped finding search no longer counts as "can't search"** (DEV-2329). On a Mac that has joined another
+  one, exit 64 means that an argument is wrong. The review brief took it for a Millryte that doesn't know the
+  search, and sent the reviewer to the last 60 reviews instead. Exit 77 with its two messages means that.
+
 ## [0.5.38] — 2027-01-02
 
 ### Added
